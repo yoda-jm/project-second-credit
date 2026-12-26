@@ -16,6 +16,8 @@ uniform bool has_marks = false;
 uniform vec4 marks_box = vec4(0.0, 0.0, 1.0, 1.0);  // x, z, width, depth in object space
 uniform vec3 marks_pale : source_color = vec3(0.34, 0.25, 0.17);
 uniform bool by_uv2 = false;
+uniform bool world = false;         // map by world position: neighbouring tiles carry one unbroken surface
+uniform float damp = 0.0;           // broad wet patches: darker and shinier (ground)
 uniform bool has_mask = false;
 uniform bool has_chip = false;
 uniform bool has_scan = true;
@@ -49,8 +51,8 @@ varying vec3 opos;
 varying vec3 onrm;
 
 void vertex() {
-	opos = VERTEX;
-	onrm = NORMAL;
+	opos = world ? (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz : VERTEX;
+	onrm = world ? MODEL_NORMAL_MATRIX * NORMAL : NORMAL;
 }
 
 vec3 unpack(vec3 t) {
@@ -94,7 +96,7 @@ void fragment() {
 		}
 		vec3 tx = unpack(texture(t_nrm, ux).rgb), ty = unpack(texture(t_nrm, uy).rgb), tz = unpack(texture(t_nrm, uz).rgb);
 		vec3 n = on * 1.0 + vec3(0.0, tx.y, tx.x) * w.x + vec3(ty.x, 0.0, ty.y) * w.y + vec3(tz.x, tz.y, 0.0) * w.z;
-		n_view = normalize((VIEW_MATRIX * vec4(MODEL_NORMAL_MATRIX * normalize(n), 0.0)).xyz);
+		n_view = normalize((VIEW_MATRIX * vec4(world ? normalize(n) : MODEL_NORMAL_MATRIX * normalize(n), 0.0)).xyz);
 	}
 	vec3 m = has_mask ? texture(t_mask, UV).rgb : vec3(1.0, 0.0, 0.0);
 	float occ = m.r;
@@ -107,6 +109,11 @@ void fragment() {
 	vec3 col = max(mix(vec3(l), base, saturation), vec3(0.0)) * tint * COLOR.rgb;
 	float r = mix(rough_lo, rough_hi, clamp(rgh, 0.0, 1.0));
 	float met = metallic;
+	if (damp > 0.0) {
+		float wet = smoothstep(0.42, 0.62, texture(t_rgh, opos.xz * 0.043).r * 0.5 + texture(t_rgh, opos.zx * 0.019 + 0.3).r * 0.5 + (0.5 - rgh) * 0.35) * damp;
+		col *= mix(1.0, 0.5, wet);
+		r = mix(r, 0.14, wet);
+	}
 	// oxide, thickest where it is sheltered
 	float ox = clamp((1.0 - occ) * 1.5 + m.b * 0.8 + (rgh - 0.2) * 0.7, 0.0, 1.0) * tarnish;
 	col = mix(col, col * tarnish_col * 2.2, ox);

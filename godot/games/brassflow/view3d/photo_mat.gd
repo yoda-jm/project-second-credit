@@ -4,7 +4,7 @@ extends RefCounted
 ## made of (shaders/photo_surface.gdshader) with the wear mask baked for that model. Materials are shared and cached.
 
 const T := "res://games/brassflow/art/textures/"
-const SURFACE := preload("res://games/brassflow/shaders/photo_surface.gdshader")
+const SURFACE := preload("res://core/art/shaders/photo_surface.gdshader")
 const LIQUID := preload("res://games/brassflow/shaders/glow_liquid.gdshader")
 const GLASS := preload("res://games/brassflow/shaders/photo_glass.gdshader")
 
@@ -36,7 +36,7 @@ const KINDS := {
 		"dirt_col": Color(0.12, 0.06, 0.03), "tarnish": 0.7, "tarnish_col": Color(0.42, 0.34, 0.28), "scratches": 0.8,
 		"fingers": 0.2},
 	"red": {"scan": "paint", "metallic": 0.0, "scale": 0.6, "saturation": 0.0, "tint": Color(1.0, 0.13, 0.09), "contrast": 0.5,
-		"rough_lo": 0.25, "rough_hi": 0.6, "bump": 0.4, "edge": 0.3, "edge_col": Color(0.42, 0.4, 0.38), "edge_rough": 0.4,
+		"rough_lo": 0.25, "rough_hi": 0.6, "bump": 0.4, "edge": 0.12, "edge_col": Color(0.42, 0.4, 0.38), "edge_rough": 0.4,
 		"dirt": 0.7, "coat": 0.4, "coat_rough": 0.15, "scratches": 0.4, "fingers": 0.15, "chip": true},
 	"enamel": {"scan": "", "metallic": 0.0, "tint": Color(0.83, 0.81, 0.74), "rough_lo": 0.18, "rough_hi": 0.18, "bump": 0.0,
 		"edge": 0.0, "dirt": 0.12, "coat": 0.5,
