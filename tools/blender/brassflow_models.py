@@ -93,9 +93,12 @@ from mathutils import Vector, Matrix, noise
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import blastyard_models as K
-from blastyard_models import mat, cyl, sphere, torus, rod, tube, prism, export, reset, finish, select
-from lanternlinks_models import lathe, place, T, Rx, Ry, Rz, link
-from prism_models import empty, export_anim
+import photoreal as P
+from blastyard_models import mat, tube, prism, reset, finish, select
+from lanternlinks_models import place, T, Rx, Ry, Rz, link
+import lanternlinks_models as L
+from photoreal import turned, arc, nut, screw, decal, shade
+from prism_models import empty
 
 TAU = 2 * math.pi
 H = 0.24          # pipe centreline height
@@ -103,6 +106,59 @@ R_CRADLE = 0.16
 R_GLASS = 0.14
 R_GLOW = 0.085
 R_FLANGE = 0.19
+
+
+FINE = True      # smooth outlines and softened edges; off for the far room
+BAKE = "--nobake" not in sys.argv
+# --bake=a,b: only these masks are baked again (the unwrap is the same every run, so the others stay valid)
+ONLY = next((a[7:].split(",") for a in sys.argv if a.startswith("--bake=")), None)
+TEX = None
+
+
+def cyl(r, depth, loc, material, rot=(0, 0, 0), r2=None, verts=16, bevel=0.0, segs=1, scale=None):
+    if FINE and verts > 6:
+        verts = max(verts, 32 if r > 0.06 else 20)
+    if FINE and not bevel:
+        bevel = min(0.01, 0.18 * min(r, r2 if r2 else r), 0.2 * depth)
+        segs = 2
+    return K.cyl(r, depth, loc, material, rot=rot, r2=r2, verts=verts, bevel=bevel, segs=segs, scale=scale)
+
+
+def sphere(r, loc, material, scale=(1, 1, 1), segs=12, rings=8, rot=(0, 0, 0)):
+    if FINE:
+        segs, rings = (28, 16) if r > 0.04 else (16, 10)
+    return K.sphere(r, loc, material, scale=scale, segs=segs, rings=rings, rot=rot)
+
+
+def torus(r, thick, loc, material, rot=(0, 0, 0), verts=24, minor=6, scale=None):
+    if FINE:
+        verts, minor = max(verts * 2, 48), max(minor, 10)
+    return K.torus(r, thick, loc, material, rot=rot, verts=verts, minor=minor, scale=scale)
+
+
+def rod(a, b, r, material, r2=None, verts=10):
+    if FINE and verts > 6:
+        verts = max(verts, 32 if r > 0.06 else 16)
+    return K.rod(a, b, r, material, r2=r2, verts=verts)
+
+
+def lathe(profile, material, segs=24, **kw):
+    return L.lathe(profile, material, segs=max(segs, 56) if FINE else segs, **kw)
+
+
+def mask_path(name):
+    return os.path.join(K.OUT, "..", "textures", "mask_%s.jpg" % name)
+
+
+def export(root, name, children=()):
+    """Bakes the model's wear mask (all its solid parts share one), then writes the .glb."""
+    solid = [o for o in [root] + [c for c, _ in children] if o.type == "MESH" and not any(
+        "glow" in s.material.name or "glass" in s.material.name for s in o.material_slots) or o is root]
+    solid = [o for o in solid if o.type == "MESH"]
+    if BAKE and name != "spill":
+        P.bake(solid, mask_path(name), 1024 if name in ("block", "cursor") else 2048, samples=20,
+               dry=ONLY is not None and name not in ONLY)
+    P.export_glb(root, name, children)
 
 
 def join(parts, name, pivot=(0, 0, 0)):
@@ -230,7 +286,7 @@ def gear(r, teeth, thick, material, hub=None, spokes=5, name="gear", rim=None, d
     me = bpy.data.meshes.new(name)
     bm.to_mesh(me)
     bm.free()
-    parts = [finish(link(me, name), material, smooth=0)]
+    parts = [finish(link(me, name), material, bevel=min(0.006, thick * 0.12), segs=2, smooth=35)]
     if hole:
         hm = hub or material
         rh = max(r * 0.17, 0.02)
@@ -241,26 +297,28 @@ def gear(r, teeth, thick, material, hub=None, spokes=5, name="gear", rim=None, d
             mid = (rh + r_in) / 2 + 0.002
             ln = r_in - rh + rim * 0.5
             o = box((ln, max(r * 0.09, 0.012), thick * 0.7), (mid * math.cos(a), mid * math.sin(a), 0), material,
-                    rot=(0, 0, a), bevel=0)
+                    rot=(0, 0, a), bevel=thick * 0.12, segs=2)
             parts.append(o)
     return join(parts, name)
 
 
 def gauge(r, face, brass, needle, iron=None, ticks=9, depth=0.03):
-    """A round pressure gauge facing Blender +Z, centred on the origin: bezel, face, ticks, needle, glass dome."""
-    parts = [cyl(r, depth, (0, 0, 0), brass, verts=20),
-             torus(r * 0.93, r * 0.12, (0, 0, depth / 2), brass, verts=20, minor=5),
-             cyl(r * 0.86, 0.004, (0, 0, depth / 2 + 0.001), face, verts=20)]
-    tick_m = iron or needle
-    for k in range(ticks):
-        a = math.radians(225 - 270 * k / (ticks - 1))
-        rr = r * 0.68
-        parts.append(box((r * 0.18, r * 0.05, 0.004), (rr * math.cos(a), rr * math.sin(a), depth / 2 + 0.004),
-                         tick_m, rot=(0, 0, a), bevel=0))
-    a = math.radians(60)
-    parts.append(box((r * 0.75, r * 0.07, 0.005), (r * 0.3 * math.cos(a), r * 0.3 * math.sin(a), depth / 2 + 0.008),
-                     needle, rot=(0, 0, a), bevel=0))
-    parts.append(cyl(r * 0.1, 0.01, (0, 0, depth / 2 + 0.009), brass, verts=8))
+    """A round pressure gauge facing Blender +Z, centred on the origin: a turned case with a stepped bezel, a printed
+    dial (Decal UVs), a counterweighted needle on a boss, and a glass over it."""
+    h = depth / 2
+    b = r * 0.1
+    parts = [turned((0, 0, -h), (0, 0, 1), [(0, r * 0.86), (h * 0.3, r * 0.95), (h * 1.2, r * 0.95), (h * 1.3, r * 1.0)]
+                    + arc(2 * h, r * 0.96, b, 20, 160, 8) + [(2 * h - b * 0.2, r * 0.845), (h * 1.5, r * 0.84)], brass)]
+    f = K.cyl(r * 0.86, 0.002, (0, 0, h * 0.75), face, verts=40)
+    decal(f, lambda p, n: (0.5 + p.x / (r * 1.84), 0.5 + p.y / (r * 1.84)))
+    parts.append(f)
+    a = math.radians(70)
+    d = Vector((math.cos(a), math.sin(a), 0))
+    z = Vector((0, 0, h * 1.05))
+    parts.append(K.rod(-d * r * 0.22 + z, d * r * 0.68 + z, r * 0.045, needle, r2=r * 0.012, verts=8))
+    parts.append(turned((0, 0, h * 0.7), (0, 0, 1), [(0, r * 0.1), (h * 0.55, r * 0.1), (h * 0.7, r * 0.06)], brass, segs=20))
+    parts.append(turned((0, 0, h * 1.5), (0, 0, 1), [(0, r * 0.85), (b * 0.25, r * 0.6), (b * 0.35, r * 0.3), (b * 0.38, 0)],
+                        mat("gauge_glass", (0.9, 0.95, 0.95), 0.03, alpha=0.08), segs=40, smooth=80))
     return join(parts, "gauge")
 
 
@@ -290,18 +348,28 @@ def rivet(loc, r, material):
 # ------------------------------------------------------------------ pipe pieces
 
 def tile(M):
-    parts = [box((0.94, 0.94, 0.05), (0, 0, 0.025), M["plate"], bevel=0.008)]
-    for sx, sy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-        if sx:
-            parts.append(box((0.04, 0.94, 0.056), (sx * 0.45, 0, 0.028), M["trim"], bevel=0.006))
-        else:
-            parts.append(box((0.86, 0.04, 0.056), (0, sy * 0.45, 0.028), M["trim"], bevel=0.006))
+    """The base: a cast-iron plate in a mitred brass angle frame, slotted screws in the corners."""
+    parts = [box((0.9, 0.9, 0.044), (0, 0, 0.022), M["plate"], bevel=0.005, segs=2)]
+    o, i, z = 0.47, 0.425, 0.056
+    for k in range(4):
+        bm = bmesh.new()
+        prof = [(o, 0.0), (o, z - 0.007), (o - 0.002, z - 0.002), (o - 0.007, z), (i + 0.006, z), (i + 0.0015, z - 0.0015),
+                (i, z - 0.006), (i, 0.03)]
+        rows = [[bm.verts.new((d, s * d, h)) for d, h in prof] for s in (-1, 1)]
+        for j in range(len(prof) - 1):
+            bm.faces.new((rows[0][j], rows[1][j], rows[1][j + 1], rows[0][j + 1]))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        me = bpy.data.meshes.new("trim")
+        bm.to_mesh(me)
+        bm.free()
+        t = finish(link(me, "trim"), M["trim"], smooth=50)
+        if t.data.polygons[3].normal.z < 0:
+            t.data.flip_normals()
+        t.matrix_world = Rz(k * math.pi / 2)
+        parts.append(t)
     for sx in (-1, 1):
         for sy in (-1, 1):
-            parts.append(rivet((sx * 0.4, sy * 0.4, 0.05), 0.022, M["trim"]))
-    # a faint engraved diagonal line pattern: two thin brass inlays on the plate
-    parts.append(box((0.8, 0.012, 0.004), (0, -0.3, 0.051), M["trim"], bevel=0))
-    parts.append(box((0.8, 0.012, 0.004), (0, 0.3, 0.051), M["trim"], bevel=0))
+            parts += screw((sx * 0.375, sy * 0.375, 0.044), 0.026, M["trim"], M["iron"], turn=sx * 1.1 + sy * 0.7)
     return parts
 
 
@@ -310,8 +378,13 @@ def run(path, M, collars=(0.25, 0.75), flanges=(True, True)):
     Returns (metal parts, glass object, glow object)."""
     pts = [Vector(p) for p in path]
     parts = [sweep(pts, trough_profile(R_CRADLE, R_CRADLE - 0.016, 116), M["copper"], "cradle", smooth=50)]
-    glass = sweep(pts, ring_profile(R_GLASS, 20), M["glass"], "glass", smooth=80, cap=False)
-    glow = sweep(pts, ring_profile(R_GLOW, 12), M["glow"], "glow_path", smooth=80)
+    for sgn in (-1, 1):  # the sheet's rolled lips
+        a = math.radians(90 + sgn * 58)
+        lip = [((R_CRADLE - 0.007) * math.cos(a) + 0.0115 * math.cos(TAU * k / 10),
+                (R_CRADLE - 0.007) * math.sin(a) + 0.0115 * math.sin(TAU * k / 10)) for k in range(10)]
+        parts.append(sweep(pts, lip, M["copper"], "lip", smooth=80))
+    glass = sweep(pts, ring_profile(R_GLASS, 36), M["glass"], "glass", smooth=80, cap=False)
+    glow = sweep(pts, ring_profile(R_GLOW, 20), M["glow"], "glow_path", smooth=80)
     acc = [0.0]
     for i in range(1, len(pts)):
         acc.append(acc[-1] + (pts[i] - pts[i - 1]).length)
@@ -324,43 +397,62 @@ def run(path, M, collars=(0.25, 0.75), flanges=(True, True)):
                 return pts[i - 1].lerp(pts[i], k), (pts[i] - pts[i - 1]).normalized()
         return pts[-1], (pts[-1] - pts[-2]).normalized()
 
-    for f in collars:
+    def frame(t):
+        side = t.cross(Vector((0, 0, 1)))
+        side = side.normalized() if side.length > 1e-5 else Vector((1, 0, 0))
+        return side, side.cross(t).normalized()
+
+    for f in collars:  # a clamp band: two beads and a groove, closed by a bolt through two lugs
         p, t = at(f)
-        parts.append(rod(p - t * 0.022, p + t * 0.022, 0.172, M["brass"], verts=20))
-        parts.append(rod(p - t * 0.008, p + t * 0.008, 0.18, M["brass"], verts=20))
+        parts.append(turned(p - t * 0.026, t, [(0, 0.145), (0, 0.168)] + arc(0.009, 0.17, 0.009, 180, 20, 5)
+                            + [(0.021, 0.169), (0.031, 0.169)] + arc(0.043, 0.17, 0.009, 160, 0, 5) + [(0.052, 0.145)],
+                            M["brass"]))
+        side, up = frame(t)
+        q = p + 0.178 * (0.72 * side + 0.69 * up) * (1 if side.y < 0 or abs(side.y) < 0.2 else -1)
+        if (q - p).z < 0:
+            q = p + (p - q)
+        n = (q - p).normalized()
+        w = n.cross(t).normalized()
+        for s2 in (-1, 1):
+            c = q + w * s2 * 0.013
+            lug = box((0.036, 0.009, 0.045), (0, 0, 0), M["brass"], bevel=0.003, segs=2)
+            m3 = Matrix((t, w, n)).transposed().to_4x4()
+            placed(lug, Matrix.Translation(c) @ m3)
+            parts.append(lug)
+        parts += nut(q + w * 0.018 + n * 0.006, w, 0.011, M["iron"], segs=10)
+        parts.append(turned(q - w * 0.018 + n * 0.006, -w, [(0, 0.011), (0.007, 0.011), (0.009, 0.008)], M["iron"], segs=12))
     for end, use in zip((0, 1), flanges):
         if not use:
             continue
         p, t = (pts[0], (pts[1] - pts[0]).normalized()) if end == 0 else (pts[-1], (pts[-1] - pts[-2]).normalized())
         inward = t if end == 0 else -t
-        parts.append(rod(p, p + inward * 0.045, R_FLANGE, M["brass"], verts=24))
-        parts.append(rod(p + inward * 0.045, p + inward * 0.075, 0.172, M["brass"], r2=0.165, verts=20))
-        side = t.cross(Vector((0, 0, 1)))
-        side = side.normalized() if side.length > 1e-5 else Vector((1, 0, 0))
-        up = side.cross(t).normalized()
+        parts.append(turned(p + inward * 0.001, inward,
+                            [(0, 0.09), (0, 0.186), (0.004, 0.19), (0.017, 0.19), (0.019, 0.187), (0.022, 0.187), (0.024, 0.19),
+                             (0.036, 0.19), (0.04, 0.186), (0.04, 0.186)]
+                            + [(0.041, 0.174)] + [(0.04 + 0.03 * k / 5, 0.158 + 0.014 * (1 - k / 5) ** 2.2) for k in range(6)]
+                            + arc(0.078, 0.158, 0.008, 180, 0, 6) + [(0.086, 0.145)], M["brass"], segs=56))
+        side, up = frame(t)
         for k in range(6):
             a = TAU * k / 6 + math.pi / 6
-            q = p + inward * 0.045 + 0.155 * (math.cos(a) * side + math.sin(a) * up)
-            parts.append(rod(q, q + inward * 0.018, 0.016, M["iron"], verts=6))
+            q = p + inward * 0.04 + 0.172 * (math.cos(a) * side + math.sin(a) * up)
+            parts += nut(q, inward, 0.0135, M["iron"], turn=k * 0.9, segs=12)
     return parts, glass, glow
 
 
 def saddle(p, t, M, bottom=0.05):
-    """A brass saddle bracket under the pipe at p (Blender), across the tangent t."""
+    """A turned brass pillar on a round foot carrying the pipe at p (Blender)."""
     p = Vector(p)
-    side = t.cross(Vector((0, 0, 1))).normalized()
-    h = p.z - R_CRADLE + 0.02 - bottom
-    out = [box((0.07, 0.07, 0.02), (p.x, p.y, bottom + 0.01), M["trim"], bevel=0.005)]
-    o = box((0.05, 0.05, h), (p.x, p.y, bottom + h / 2), M["brass"], bevel=0.006)
-    out.append(o)
-    return out
+    h = p.z - R_CRADLE + 0.012 - bottom + 0.006
+    b = bottom - 0.006
+    return [turned((p.x, p.y, b), (0, 0, 1), [(0, 0.055), (0.008, 0.055), (0.012, 0.051), (0.016, 0.036), (0.024, 0.026)]
+                   + [(max(0.028, h - 0.02), 0.024), (h, 0.044)], M["brass"], segs=28)]
 
 
-def straight_path(n=12):
+def straight_path(n=4):
     return [(-0.5 + i / n, 0, H) for i in range(n + 1)]
 
 
-def corner_path(n=16):
+def corner_path(n=24):
     pts = []
     for i in range(n + 1):
         a = (math.pi / 2) * i / n
@@ -439,7 +531,7 @@ def source():
     parts = [box((0.94, 0.94, 0.09), (0, 0, 0.045), M["iron"], bevel=0.012)]
     for sx in (-1, 1):
         for sy in (-1, 1):
-            parts.append(rivet((sx * 0.4, sy * 0.4, 0.09), 0.024, M["brass"]))
+            parts += nut((sx * 0.4, sy * 0.4, 0.09), (0, 0, 1), 0.026, M["brass"], turn=sx + sy * 0.4)
     parts.append(lathe([(0.0, 0.2), (0.33, 0.2), (0.37, 0.17), (0.39, 0.12), (0.39, 0.09), (0.0, 0.09)][::-1][::-1],
                        M["brass"], segs=28, name="foot"))
     for z in (0.32, 0.6):
@@ -450,12 +542,14 @@ def source():
                          rot=(0, 0, a + math.pi / 2), bevel=0.006))
         for z in (0.26, 0.46, 0.66, 0.82):
             parts.append(rivet((0.325 * math.cos(a), 0.325 * math.sin(a), z), 0.012, M["iron"]))
-    parts.append(lathe([(0.0, 1.06), (0.08, 1.05), (0.2, 1.01), (0.3, 0.94), (0.37, 0.88), (0.37, 0.85),
-                        (0.33, 0.85), (0.0, 0.85)], M["brass"], segs=28, name="dome"))
-    parts.append(torus(0.36, 0.018, (0, 0, 0.87), M["copper"], verts=28, minor=5))
+    parts.append(lathe([(0.0, 1.075), (0.07, 1.075), (0.078, 1.07), (0.082, 1.056)]
+                       + [(0.335 * math.sin(math.radians(a)), 0.9 + 0.155 * math.cos(math.radians(a))) for a in range(16, 91, 6)]
+                       + [(0.338, 0.893), (0.345, 0.888), (0.366, 0.887), (0.372, 0.882), (0.372, 0.856), (0.366, 0.85), (0.0, 0.85)],
+                       M["brass"], segs=28, name="dome"))
+    parts.append(torus(0.366, 0.014, (0, 0, 0.838), M["copper"], verts=28, minor=5))
     for k in range(12):
-        a = TAU * k / 12
-        parts.append(rivet((0.365 * math.cos(a), 0.365 * math.sin(a), 0.9), 0.012, M["iron"]))
+        a = TAU * k / 12 + 0.13
+        parts += nut((0.357 * math.cos(a), 0.357 * math.sin(a), 0.887), (0, 0, 1), 0.013, M["iron"], turn=k, segs=12)
     # the whistle and a safety valve
     parts.append(cyl(0.035, 0.12, (0.0, 0.05, 1.1), M["brass"], verts=12))
     parts.append(cyl(0.05, 0.06, (0.0, 0.05, 1.19), M["brass"], r2=0.03, verts=12))
@@ -477,8 +571,11 @@ def source():
     parts.append(w)
     parts += saddle((0.42, 0, H), Vector((1, 0, 0)), M, bottom=0.09)
     # a copper feed pipe down the back
-    parts.append(tube([(0.0, 0.3, 0.95), (0.0, 0.42, 0.88), (0.0, 0.43, 0.6), (0.0, 0.43, 0.2), (0.0, 0.35, 0.12)],
-                      [0.03] * 5, M["copper"], verts=10, caps=True))
+    dp = P.bend([(0.0, 0.2, 0.99), (0.0, 0.3, 1.02), (0.0, 0.4, 0.97), (0.0, 0.43, 0.85), (0.0, 0.43, 0.5), (0.0, 0.43, 0.24),
+                 (0.0, 0.4, 0.15), (0.0, 0.33, 0.13)])
+    parts.append(tube(dp, [0.028] * len(dp), M["copper"], verts=20, caps=False))
+    parts.append(turned((0, 0.185, 0.99), (0, 0.95, 0.28), [(0, 0.05), (0.02, 0.052), (0.03, 0.045), (0.05, 0.036)], M["brass"], segs=24))
+    parts.append(turned((0, 0.43, 0.52), (0, 0, 1), [(0, 0.03), (0.002, 0.038), (0.04, 0.038), (0.042, 0.03)], M["brass"], segs=24))
     tank = cyl(0.3, 0.68, (0, 0, 0.52), sglass, verts=28)
     tank.name = "glass"
     tank.data.name = "glass"
@@ -502,7 +599,7 @@ def block():
         for sy in (-1, 1):
             parts.append(box((0.22, 0.05, 0.13), (sx * 0.36, sy * 0.445, 0.065), bbrass, bevel=0.01))
             parts.append(box((0.05, 0.22, 0.13), (sx * 0.445, sy * 0.36, 0.065), bbrass, bevel=0.01))
-            parts.append(cyl(0.028, 0.03, (sx * 0.4, sy * 0.4, 0.13), bolt, verts=6))
+            parts += nut((sx * 0.4, sy * 0.4, 0.12), (0, 0, 1), 0.028, bolt, turn=sx * 0.5 + sy)
     for k in range(8):  # a ring of rivets
         a = TAU * k / 8 + 0.2
         parts.append(rivet((0.39 * math.cos(a) * 0.6, 0.39 * math.sin(a) * 0.6, 0.12), 0.016, bolt))
@@ -552,9 +649,16 @@ def dispenser():
     copper = mat("dispenser_copper", (0.86, 0.45, 0.28), 0.32, 1.0)
     glow = mat("dispenser_glow", (1.0, 0.72, 0.3), 0.3, emit=5.0)
     red = mat("valve_red", (0.62, 0.07, 0.04), 0.3, coat=0.6)
-    parts = [gbox(1.2, 0.15, 6.3, 0, -0.075, -0.35, iron, bevel=0.02)]
+    steel = mat("tool_steel", (0.55, 0.57, 0.6), 0.3, 1.0)
+    parts = [gbox(1.2, 0.05, 6.3, 0, -0.125, -0.35, iron, bevel=0.012)]
+    for k in range(39):  # rollers between two side channels
+        z = -2.42 + k * 0.135
+        parts.append(turned(B(-0.54, -0.056, z), (1, 0, 0), [(0, 0.02), (0.02, 0.02), (0.021, 0.046), (0.028, 0.052), (1.052, 0.052),
+                            (1.059, 0.046), (1.06, 0.02), (1.08, 0.02)], steel, segs=18))
+    for sx in (-1, 1):
+        parts.append(gbox(0.06, 0.15, 6.3, sx * 0.57, -0.075, -0.35, iron, bevel=0.01))
     for z in (-2.5, -1.5, -0.5, 0.5, 1.5, 2.5):  # slot dividers
-        parts.append(gbox(1.14, 0.03, 0.04, 0, 0.015, z, brass, bevel=0.006))
+        parts.append(gbox(1.14, 0.016, 0.03, 0, 0.008, z, brass, bevel=0.005, segs=2))
     for sx in (-1, 1):
         parts.append(gbox(0.06, 0.12, 6.1, sx * 0.57, 0.06, -0.35, brass, bevel=0.01))
         parts.append(rod(B(sx * 0.6, 0.32, -3.3), B(sx * 0.6, 0.32, 2.75), 0.025, brass, verts=10))
@@ -588,6 +692,22 @@ def dispenser():
         parts.append(gbox(2 * hw, 0.05, 0.04, 0, y, z1, brass, bevel=0.008))
         parts.append(gbox(0.04, 0.05, z1 - z0, -hw, y, (z0 + z1) / 2, brass, bevel=0.008))
         parts.append(gbox(0.04, 0.05, z1 - z0, hw, y, (z0 + z1) / 2, brass, bevel=0.008))
+    for y in (0.35, 0.7):  # rivets through the straps
+        f = y
+        hw = 0.6 + 0.2 * f + 0.042
+        z0, z1 = -3.5 - 0.25 * f - 0.042, -2.55 + 0.25 * f + 0.042
+        for k in range(6):
+            x = -hw + 0.1 + k * (2 * hw - 0.2) / 5
+            for z, d in ((z0, 1), (z1, -1)):
+                parts.append(turned(B(x, y, z), (0, d, 0), [(-0.004, 0.016), (0.002, 0.016), (0.007, 0.012), (0.01, 0)], brass, segs=12))
+        for k in range(5):
+            z = z0 + 0.12 + k * (z1 - z0 - 0.24) / 4
+            for s2 in (-1, 1):
+                parts.append(turned(B(s2 * hw, y, z), (s2, 0, 0), [(-0.004, 0.016), (0.002, 0.016), (0.007, 0.012), (0.01, 0)], brass,
+                                    segs=12))
+    for sx in (-1, 1):  # corner angles
+        for zl, zh in ((-3.5, -3.75), (-2.55, -2.3)):
+            parts.append(rod(B(sx * 0.605, 0.0, zl), B(sx * 0.805, 1.0, zh), 0.03, brass, verts=12))
     parts.append(gbox(1.7, 0.06, 0.06, 0, 1.0, -3.77, brass))
     parts.append(gbox(1.7, 0.06, 0.06, 0, 1.0, -2.28, brass))
     # the front: a brass lip, a lamp strip and an arrow pointing +x towards the board
@@ -615,7 +735,7 @@ def dispenser():
         e = empty("slot_%d" % i)
         e.location = B(0, 0, 2 - i)
         slots.append((e, root))
-    export_anim(root, "dispenser", [(fg, root)] + slots, anim=False)
+    export(root, "dispenser", [(fg, root)] + slots)
 
 
 def spill():
@@ -801,6 +921,7 @@ def workshop():
                   mat("bottle_amber", (0.8, 0.45, 0.1), 0.05, alpha=0.6),
                   mat("bottle_blue", (0.15, 0.3, 0.75), 0.05, alpha=0.6),
                   mat("bottle_clear", (0.85, 0.9, 0.9), 0.05, alpha=0.35)]
+    tube_glass = mat("tube_glass", (0.85, 0.9, 0.9), 0.05, alpha=0.35)
     children = []
     root = empty("workshop")
 
@@ -809,7 +930,16 @@ def workshop():
         return o
 
     # ---- the bench
-    bench = [gbox(23.0, 0.6, 14.9, 5.0, -0.45, 3.05, M["wood"], bevel=0.06, segs=2)]
+    bench = []
+    n = 9
+    wd = 14.9 / n
+    for i in range(n):  # separate boards, each cut from another part of the scanned wood
+        z = 3.05 - 14.9 / 2 + (i + 0.5) * wd
+        o = gbox(23.0, 0.6, wd - 0.022, 5.0, -0.45 + (rnd.uniform(-0.008, 0.0)), z, M["wood"], bevel=0.022, segs=3)
+        ou, ov, flip = rnd.random(), rnd.random(), rnd.choice((-1, 1))
+        decal(o, lambda p, nn: (ou + flip * p.x / 7.0, ov + (p.y + (p.z if abs(nn.z) < 0.5 else 0)) / 7.0))
+        shade(o, rnd.uniform(0.55, 1.0))
+        bench.append(o)
     for z in (-4.43, 10.53):
         bench.append(gbox(23.1, 0.14, 0.06, 5.0, -0.2, z, M["bench_brass"], bevel=0.01))
     for x in (-6.53, 16.53):
@@ -828,29 +958,72 @@ def workshop():
     child(join(bench, "bench"))
 
     # ---- the board
-    child(join([gbox(10.0, 0.15, 7.0, 5.0, -0.075, 3.5, M["leather"], bevel=0.005)], "board_bed"))
+    # leather panels, one per cell, padded: they sink towards the brass strips between them
+    bm = bmesh.new()
+    N = 10
+    at = [0.0, 0.018, 0.04, 0.075, 0.13, 0.5, 0.87, 0.925, 0.96, 0.982, 1.0]
+    for cx in range(10):
+        for cz in range(7):
+            g = []
+            for i in range(N + 1):
+                g.append([])
+                for j in range(N + 1):
+                    e = min(at[i], 1 - at[i], at[j], 1 - at[j])
+                    k = max(0.0, 1 - e / 0.13)
+                    g[-1].append(bm.verts.new(B(cx + at[i], -0.002 - 0.03 * k ** 2.6 * (1 + 0.5 * noise.noise(
+                        Vector(((cx + at[i]) * 7, (cz + at[j]) * 7, 0)))), cz + at[j])))
+            for i in range(N):
+                for j in range(N):
+                    bm.faces.new((g[i][j], g[i][j + 1], g[i + 1][j + 1], g[i + 1][j]))
+    bm.normal_update()  # the pads are separate patches: turn each face up by itself
+    bmesh.ops.reverse_faces(bm, faces=[f for f in bm.faces if f.normal.z < 0])
+    me = bpy.data.meshes.new("pad")
+    bm.to_mesh(me)
+    bm.free()
+    pad = finish(link(me, "pad"), M["leather"], smooth=80)
+    pad = join([pad], "board_bed")
+    hides = [[(rnd.random(), rnd.random(), rnd.randrange(4), rnd.uniform(0.74, 1.0)) for _ in range(7)] for _ in range(10)]
+    me = pad.data
+    lay = me.uv_layers.get("Decal") or me.uv_layers.new(name="Decal", do_init=False)
+    sh = me.color_attributes.new("Shade", "BYTE_COLOR", "CORNER")
+    for poly in me.polygons:
+        ou, ov, q, v = hides[min(9, max(0, int(poly.center.x)))][min(6, max(0, int(-poly.center.y)))]
+        for li in poly.loop_indices:
+            c = me.vertices[me.loops[li].vertex_index].co
+            x, y = ((c.x, c.y), (-c.y, c.x), (-c.x, -c.y), (c.y, -c.x))[q]
+            lay.data[li].uv = (ou + x / 1.15, ov + y / 1.15)
+            sh.data[li].color = (v, v, v, 1)
+    child(pad)
     grid = []
     for c in range(11):
-        grid.append(gbox(0.03, 0.006, 7.0, float(c), 0.001, 3.5, M["grid"], bevel=0))
+        grid.append(gbox(0.026, 0.03, 7.0, float(c), -0.016, 3.5, M["grid"], bevel=0.005, segs=2))
     for r in range(8):
-        grid.append(gbox(10.0, 0.006, 0.03, 5.0, 0.001, float(r), M["grid"], bevel=0))
+        grid.append(gbox(10.0, 0.03, 0.026, 5.0, -0.0165, float(r), M["grid"], bevel=0.005, segs=2))
     child(join(grid, "board_grid"))
     frame = []
-    for z in (-0.17, 7.17):
-        frame.append(gbox(10.64, 0.22, 0.3, 5.0, -0.04, z, M["board_brass"], bevel=0.03, segs=2))
+    for z in (-0.17, 7.17):  # a moulded bar: a flat between two raised beads
+        frame.append(gbox(10.64, 0.21, 0.3, 5.0, -0.045, z, M["board_brass"], bevel=0.012, segs=3))
+        for dz in (-0.118, 0.118):
+            frame.append(K.rod(B(-0.1, 0.056, z + dz), B(10.1, 0.056, z + dz), 0.027, M["board_brass"], verts=16))
     for x in (-0.17, 10.17):
-        frame.append(gbox(0.3, 0.22, 7.04, x, -0.04, 3.5, M["board_brass"], bevel=0.03, segs=2))
+        frame.append(gbox(0.3, 0.21, 7.04, x, -0.045, 3.5, M["board_brass"], bevel=0.012, segs=3))
+        for dx in (-0.118, 0.118):
+            frame.append(K.rod(B(x + dx, 0.056, -0.1), B(x + dx, 0.056, 7.1), 0.027, M["board_brass"], verts=16))
     for x in [-0.17 + 10.34 * i / 10 for i in range(11)]:
         for z in (-0.17, 7.17):
-            frame.append(rivet(B(x, 0.07, z), 0.04, M["iron"]))
+            frame += screw(B(x, 0.066, z), 0.042, M["board_brass"], M["iron"], turn=x * 3 + z)
     for z in [-0.17 + 7.34 * i / 7 for i in range(8)]:
         for x in (-0.17, 10.17):
-            frame.append(rivet(B(x, 0.07, z), 0.04, M["iron"]))
+            frame += screw(B(x, 0.066, z), 0.042, M["board_brass"], M["iron"], turn=x * 3 + z)
     for x in (-0.17, 10.17):
         for z in (-0.17, 7.17):
-            frame.append(cyl(0.24, 0.08, B(x, 0.1, z), M["board_brass"], verts=16, bevel=0.02))
+            frame.append(turned(B(x, 0.05, z), (0, 0, 1), [(0, 0.25), (0.03, 0.25)] + arc(0.036, 0.236, 0.014, 60, -20, 4)
+                                + [(0.05, 0.21), (0.056, 0.2), (0.062, 0.2)] + [(0.062 + 0.085 * math.sin(math.radians(a)),
+                                0.19 * math.cos(math.radians(a))) for a in range(0, 91, 9)], M["board_brass"], segs=56))
     child(join(frame, "board_frame"))
 
+    global FINE
+    FINE = False
     # ---- the room: walls with arched windows, floor
     room = []
     back = gbox(34.0, 24.0, 0.6, 5.0, 2.5, WALL_Z - 0.3, M["brick"], bevel=0)
@@ -901,9 +1074,9 @@ def workshop():
             p0 = Vector(B(x, WIN_SILL + WIN_SPRING, z))
             p1 = Vector(B(x + r * math.cos(a), WIN_SILL + WIN_SPRING + r * math.sin(a), z))
             room.append(rod(p0, p1, 0.04, M["win_iron"], verts=6))
-        arc = [B(x + (r - 0.04) * math.cos(math.pi * k / 16), WIN_SILL + WIN_SPRING + (r - 0.04) * math.sin(math.pi * k / 16),
+        bow = [B(x + (r - 0.04) * math.cos(math.pi * k / 16), WIN_SILL + WIN_SPRING + (r - 0.04) * math.sin(math.pi * k / 16),
                  z) for k in range(17)]
-        room.append(tube(arc, [0.045] * 17, M["win_iron"], verts=6, caps=False))
+        room.append(tube(bow, [0.045] * 17, M["win_iron"], verts=6, caps=False))
         rr2 = r * 0.55
         arc2 = [B(x + rr2 * math.cos(math.pi * k / 12), WIN_SILL + WIN_SPRING + rr2 * math.sin(math.pi * k / 12), z)
                 for k in range(13)]
@@ -1072,6 +1245,7 @@ def workshop():
         e.location = B(x, y - 0.1, z)
         children.append((e, root))
 
+    FINE = True
     # ---- the vat of glow at the back left
     vx, vz = -4.2, -2.9
     vat = [lathe([(0.0, 0.25), (1.0, 0.25), (1.05, 0.15), (1.05, -0.15), (0.0, -0.15)][::-1][::-1], M["brass"], segs=28,
@@ -1114,38 +1288,106 @@ def workshop():
         placed(o, T(B(x, y, z)) @ Rz(yaw))
         return o
 
-    def wrench(size):
-        p = [box((1.0 * size, 0.12 * size, 0.04 * size), (0, 0, 0.02 * size), M["steel"], bevel=0.01)]
-        for sx in (-1, 1):
-            p.append(cyl(0.12 * size, 0.045 * size, (sx * 0.5 * size, 0, 0.022 * size), M["steel"], verts=14))
-        p.append(box((0.12 * size, 0.09 * size, 0.05 * size), (0.58 * size, 0, 0.025 * size), M["wood"], bevel=0))
-        return join(p, "wrench")
+    def solid(o, others, op):
+        for c in others:
+            m = o.modifiers.new("b", "BOOLEAN")
+            m.operation, m.object, m.solver = op, c, "EXACT"
+            select(o)
+            bpy.ops.object.modifier_apply(modifier=m.name)
+            bpy.data.objects.remove(c, do_unlink=True)
+        return o
 
-    # blueprints on the right margin, a wrench and a hammer on them
-    bp = gbox(4.0, 0.01, 3.0, 13.4, y0 + 0.005, 3.0, M["paper"], bevel=0)
-    props.append(bp)
-    for k in range(9):
-        props.append(gbox(3.6 if k % 3 else 2.2, 0.004, 0.03, 13.3 + (0.6 if k % 3 == 0 else 0), y0 + 0.012,
-                          1.8 + k * 0.28, M["paper_line"], bevel=0))
-    for rr in (0.7, 0.45):
-        props.append(torus(rr, 0.016, (0, 0, 0), M["paper_line"], verts=32, minor=3, scale=(1, 1, 0.25)))
-        lay(props[-1], 14.4, 3.4, y=y0 + 0.012)
-    props.append(lay(wrench(1.6), 12.4, 5.3, 0.4))
-    props.append(lay(wrench(1.1), 15.3, 1.5, -1.2))
-    ham = [box((0.22, 0.6, 0.22), (0, 0.0, 0.11), M["iron"], bevel=0.02),
-           rod((0, 0, 0.11), (1.5, 0.0, 0.11), 0.06, M["handle"], verts=8)]
-    props.append(lay(join(ham, "hammer"), 13.0, 6.9, 2.6))
-    # an oil can
-    can = lathe([(0.0, 0.62), (0.08, 0.62), (0.1, 0.5), (0.35, 0.32), (0.4, 0.25), (0.4, 0.02), (0.38, 0.0),
-                 (0.0, 0.0)], M["brass"], segs=16, name="can")
-    spout = rod((0.0, 0.0, 0.55), (0.75, 0.0, 1.15), 0.03, M["brass"], r2=0.012, verts=8)
-    props.append(lay(join([can, spout], "oilcan"), 15.4, 5.6, 2.2))
+    def wrench(size):
+        """A forged combination spanner: a waisted shank with sunk panels, a jaw at 15 degrees, a 12-point ring."""
+        st = M["steel"]
+        o = K.box((0.96, 0.095, 0.05), (0, 0, 0.03), st, bevel=0.012, segs=2)
+        jaw = K.cyl(0.155, 0.062, (0.52, 0, 0.031), st, verts=64, scale=(1.08, 0.92, 1))
+        ring = K.cyl(0.108, 0.062, (-0.52, 0, 0.031), st, verts=64)
+        o = solid(o, [jaw, ring], "UNION")
+        slot = K.box((0.3, 0.145, 0.3), (0.67, 0.022, 0), st, rot=(0, 0, math.radians(15)), bevel=0)
+        seat = K.cyl(0.0725, 0.3, (0.527, -0.016, 0), st, verts=6, rot=(0, 0, math.radians(15)))
+        hole = K.cyl(0.068, 0.3, (-0.52, 0, 0), st, verts=12)
+        cuts = [slot, seat, hole]
+        for z in (0.058, 0.002):
+            cuts.append(K.box((0.66, 0.05, 0.014), (0, 0, z), st, bevel=0.005))
+        o = solid(o, cuts, "DIFFERENCE")
+        o = finish(o, st, bevel=0.0055, segs=2, smooth=40)
+        o.scale = (size,) * 3
+        select(o)
+        bpy.ops.object.transform_apply(scale=True)
+        tx = P.stamp("S.C.W.   17", 0.046 * size, 0.004 * size, st)
+        tx.location.z = 0.0505 * size
+        return join([o, tx], "wrench")
+
+    # the blueprint on the right margin: a sheet that remembers its folds, one corner curling up
+    bm = bmesh.new()
+    nx, nz = 64, 48
+    g = []
+    for i in range(nx + 1):
+        g.append([])
+        for j in range(nz + 1):
+            u, v = i / nx, j / nz
+            h = 0.012 + sum(0.035 * max(0, 1 - abs(u - f) / 0.12) ** 2 for f in (0.25, 0.75)) \
+                - 0.0 * v + 0.03 * max(0, 1 - abs(v - 0.5) / 0.14) ** 2
+            h += 0.012 * noise.noise(Vector((u * 5, v * 4, 2.0)))
+            c1 = max(0.0, (u + (1 - v)) - 1.62) / 0.38
+            c2 = max(0.0, ((1 - u) + v) - 1.7) / 0.3
+            h += 0.42 * c1 ** 2 + 0.3 * c2 ** 2
+            x = 11.55 + 4.0 * u - 0.25 * c1 ** 2 + 0.15 * c2 ** 2
+            z = 1.35 + 3.0 * v + 0.2 * c1 ** 2 - 0.15 * c2 ** 2
+            g[-1].append(bm.verts.new(B(x, y0 + max(h, 0.004), z)))
+    uvd = bm.loops.layers.uv.new("Decal")
+    for i in range(nx):
+        for j in range(nz):
+            f = bm.faces.new((g[i][j], g[i][j + 1], g[i + 1][j + 1], g[i + 1][j]))
+            for lp, (a, b2) in zip(f.loops, ((i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j))):
+                lp[uvd].uv = (a / nx, 1 - b2 / nz)
+    me = bpy.data.meshes.new("sheet")
+    bm.to_mesh(me)
+    bm.free()
+    M["paper"].use_backface_culling = False
+    sheet = finish(link(me, "sheet"), M["paper"], smooth=80)
+    if sheet.data.polygons[0].normal.z < 0:
+        sheet.data.flip_normals()
+    props.append(place([sheet], T(B(13.5, 0, 2.85)) @ Rz(-0.07) @ T(B(-13.5, 0, -2.85)))[0])
+    props.append(lay(wrench(1.7), 12.5, 5.35, 0.4))
+    props.append(lay(wrench(1.15), 14.6, 1.7, -1.2, y=y0 + 0.05))
+    # a ball-peen hammer: forged head, an oval ash handle wedged through it
+    head = turned((0, -0.34, 0.16), (0, 1, 0), [(0, 0.12), (0.012, 0.135), (0.13, 0.135), (0.15, 0.125), (0.18, 0.085),
+                  (0.24, 0.08), (0.27, 0.1), (0.42, 0.1), (0.45, 0.08), (0.48, 0.07)] +
+                  [(0.58 - 0.105 * math.cos(math.radians(a)), 0.105 * math.sin(math.radians(a))) for a in range(42, 181, 12)],
+                  M["steel"])
+    hp = [(-0.13, 0.055), (0.0, 0.055), (0.12, 0.052), (0.35, 0.047), (0.7, 0.058), (1.1, 0.07), (1.5, 0.072), (1.72, 0.062)]
+    shaft = tube([(x, 0, 0.16) for x, _ in hp], [r for _, r in hp], M["handle"], verts=24)
+    shaft.scale = (1, 0.78, 1.15)
+    shaft.location.z = 0.16 - 0.16 * 1.15
+    select(shaft)
+    bpy.ops.object.transform_apply(location=True, scale=True)
+    decal(shaft, lambda p, nn: (p.x / 9.0, 0.62 + (p.y + p.z) / 2.2))
+    wedge = box((0.012, 0.085, 0.012), (-0.187, 0, 0.16), M["steel"], rot=(0, 0, 0.12), bevel=0.002)
+    ham = join([head, shaft, wedge], "hammer")
+    props.append(lay(ham, 13.0, 6.9, 2.6))
+    # an oil can: spun body with a rolled foot, a knurled collar, a drawn spout and a strap handle
+    can = turned((0, 0, 0), (0, 0, 1), [(0.004, 0), (0.0, 0.37), (0.004, 0.395), (0.018, 0.402), (0.032, 0.395), (0.036, 0.388),
+                 (0.22, 0.388), (0.27, 0.38)] + [(0.27 + 0.22 * k / 8, 0.38 - 0.27 * (k / 8) ** 0.75) for k in range(1, 9)]
+                 + [(0.52, 0.1), (0.53, 0.0)], M["brass"], segs=64)
+    collar = [turned((0, 0, 0.5), (0, 0, 1), [(0, 0.1), (0.004, 0.118), (0.07, 0.118), (0.076, 0.11), (0.08, 0.05)], M["brass"], segs=48)]
+    for k in range(24):
+        a = TAU * k / 24
+        collar.append(K.rod((0.118 * math.cos(a), 0.118 * math.sin(a), 0.508), (0.118 * math.cos(a), 0.118 * math.sin(a), 0.566), 0.008,
+                            M["brass"], verts=6))
+    sp = P.bend([(0, 0, 0.56), (0.02, 0, 0.68), (0.14, 0, 0.86), (0.42, 0, 1.08), (0.78, 0, 1.24)])
+    spout = tube(sp, [0.045 - 0.031 * i / (len(sp) - 1) for i in range(len(sp))], M["brass"], verts=20, caps=False)
+    hd = P.bend([(-0.36, 0, 0.27), (-0.5, 0, 0.36), (-0.52, 0, 0.55), (-0.36, 0, 0.62), (-0.11, 0, 0.54)])
+    props.append(lay(join([can, spout, tube(hd, [0.02] * len(hd), M["brass"], verts=12)] + collar, "oilcan"), 15.4, 5.6, 2.2))
     # a mug of coffee
-    mugp = [lathe([(0.0, 0.0), (0.26, 0.0), (0.27, 0.6), (0.24, 0.6), (0.24, 0.05), (0.0, 0.05)][::-1], M["mug"],
-                  segs=18, name="mug"),
-            cyl(0.235, 0.02, (0, 0, 0.5), M["coffee"], verts=18),
-            torus(0.15, 0.04, (0.3, 0, 0.3), M["mug"], rot=(math.pi / 2, 0, 0), verts=12, minor=5)]
-    props.append(lay(join(mugp, "mug"), 11.4, 8.4, 0.8))
+    mugp = [turned((0, 0, 0), (0, 0, 1), [(0.02, 0), (0.02, 0.36), (0.0, 0.37), (0.0, 0.4), (0.03, 0.43), (0.09, 0.44), (0.86, 0.44)]
+                   + arc(0.875, 0.435, 0.02, -60 + 90, 270, 8) + [(0.8, 0.412), (0.1, 0.41), (0.06, 0.36), (0.06, 0)], M["mug"],
+                   segs=64),
+            K.cyl(0.411, 0.01, (0, 0, 0.68), M["coffee"], verts=48),
+            tube(P.bend([(0.42, 0, 0.7), (0.54, 0, 0.73), (0.66, 0, 0.68), (0.7, 0, 0.5), (0.64, 0, 0.3), (0.53, 0, 0.21),
+                         (0.42, 0, 0.19)]), [0.043] * 49, M["mug"], verts=20)]
+    props.append(lay(join(mugp, "mug"), 11.6, 8.5, 0.8))
     # a bench vice at the front right corner
     vice = [box((0.9, 0.7, 0.35), (0, 0, 0.17), M["iron"], bevel=0.03),
             box((0.9, 0.22, 0.5), (0, 0.3, 0.6), M["iron"], bevel=0.03),
@@ -1157,15 +1399,23 @@ def workshop():
     props.append(lay(join(vice, "vice"), 15.2, 8.6, math.radians(90)))
     # spare pipe pieces and screws on the left margin, a toolbox
     for k, (x, z, yaw) in enumerate(((-4.7, 1.6, 0.3), (-3.4, 2.4, 1.2), (-4.6, 6.2, -0.4), (-3.2, 7.6, 2.0))):
-        p = [rod((-0.5, 0, 0.17), (0.5, 0, 0.17), 0.16, M["steam"], verts=14),
-             rod((-0.5, 0, 0.17), (-0.45, 0, 0.17), 0.19, M["brass"], verts=14),
-             rod((0.45, 0, 0.17), (0.5, 0, 0.17), 0.19, M["brass"], verts=14)]
+        p = [turned((-0.5, 0, 0.19), (1, 0, 0), [(0.45, 0.13), (0.0, 0.13), (0.0, 0.16), (1.0, 0.16), (1.0, 0.13), (0.55, 0.13)],
+                    M["steam"])]
+        for e in (0, 1):
+            p.append(turned((-0.5 + e, 0, 0.19), (1 - 2 * e, 0, 0), [(-0.002, 0.13), (-0.002, 0.186), (0.002, 0.19), (0.036, 0.19),
+                            (0.04, 0.186), (0.041, 0.17), (0.06, 0.163), (0.09, 0.161)], M["brass"], segs=56))
         props.append(lay(join(p, "spare"), x, z, yaw))
     for k in range(22):
         x, z = -4.2 + rnd.uniform(-1.6, 1.6), 4.4 + rnd.uniform(-0.9, 0.9)
-        props.append(lay(join([cyl(0.06, 0.03, (0, 0, 0.015), M["brass"], verts=6),
-                               rod((0, 0, 0.02), (0.22, 0, 0.03), 0.022, M["steel"], verts=5)], "screw"), x, z,
-                         rnd.uniform(0, TAU)))
+        th = [(0, 0.0), (0, 0.05), (0.02, 0.058), (0.05, 0.022)]
+        for i in range(11):
+            th += [(0.07 + i * 0.018, 0.017), (0.079 + i * 0.018, 0.026 - 0.0006 * i)]
+        if k % 3:
+            sc = join([turned((0, 0, 0.026), (1, 0, 0.12), th + [(0.29, 0.004)], M["brass"] if k % 2 else M["steel"], segs=14)],
+                      "screw")
+        else:
+            sc = join(nut((0, 0, 0), (0, 0, 1), rnd.uniform(0.05, 0.075), M["brass"] if k % 2 else M["steel"]), "screw")
+        props.append(lay(sc, x, z, rnd.uniform(0, TAU)))
     tb = [box((2.2, 1.0, 0.7), (0, 0, 0.35), M["red"], bevel=0.04),
           box((2.26, 1.06, 0.08), (0, 0, 0.7), M["iron"], bevel=0.02),
           rod((-0.7, 0, 0.75), (-0.7, 0, 1.05), 0.04, M["iron"], verts=6),
@@ -1184,13 +1434,31 @@ def workshop():
     coil = [B(8.0 + 0.45 * math.cos(a), y0 + 0.12 + 0.05 * a, -2.4 + 0.45 * math.sin(a)) for a in
             [k * 0.35 for k in range(72)]]
     props.append(tube(coil, [0.055] * len(coil), M["steam"], verts=8))
-    crate = [box((1.4, 1.0, 0.6), (0, 0, 0.3), M["shelf"], bevel=0.03)]
+    crate = []
+    for sy in (-1, 1):
+        for k in range(3):
+            crate.append(box((1.4, 0.05, 0.185), (0, sy * 0.475, 0.1 + k * 0.2), M["shelf"], bevel=0.008))
+    for sx in (-1, 1):
+        for k in range(3):
+            crate.append(box((0.05, 0.9, 0.185), (sx * 0.675, 0, 0.1 + k * 0.2), M["shelf"], bevel=0.008))
+        for sy in (-1, 1):
+            crate.append(box((0.08, 0.08, 0.62), (sx * 0.61, sy * 0.41, 0.31), M["shelf"], bevel=0.008))
+    crate.append(box((1.34, 0.94, 0.05), (0, 0, 0.03), M["shelf"], bevel=0))
+    for o in crate:
+        ou = rnd.random()
+        decal(o, lambda q, nn: (ou + (q.x + q.y) / 4.0, ou * 3 + (q.z + q.y * 0.2) / 4.0))
     for k in range(7):
-        crate.append(rod((-0.5 + k * 0.16, -0.2, 0.3), (-0.5 + k * 0.16, 0.6, 1.0), 0.06, glass_mats[3], verts=8))
+        crate.append(rod((-0.5 + k * 0.16, -0.2, 0.3), (-0.5 + k * 0.16, 0.6, 1.0), 0.06, tube_glass, verts=8))
     props.append(lay(join(crate, "crate"), 9.8, -2.6, 0.1))
     child(join(props, "props"))
 
-    export_anim(root, "workshop", children, anim=False)
+    if BAKE:
+        kids = {c.name: c for c, _ in children}
+        for n, size, wide in (("bench", 2048, 0.8), ("board_bed", 1024, 0.5), ("board_frame", 1024, 0.3), ("props", 2048, 0.5),
+                              ("machine", 1024, 0.5), ("vat", 1024, 0.5), ("pipes", 1024, 0.4)):
+            P.bake([kids[n]], mask_path(n), size, wide=wide, edge=0.03, tight=0.16 if n == "bench" else 0.07, samples=24, margin=0.0015,
+                   dry=ONLY is not None and n not in ONLY)
+    P.export_glb(root, "workshop", children)
 
 
 JOBS = {"pipe_straight": pipe_straight, "pipe_corner": pipe_corner, "pipe_cross": pipe_cross, "source": source,
@@ -1201,6 +1469,7 @@ if __name__ == "__main__":
     K.OUT = args[0]
     os.makedirs(K.OUT, exist_ok=True)
     for k, fn in JOBS.items():
-        if not args[1:] or k in args[1:]:
+        names = [a for a in args[1:] if not a.startswith("--")]
+        if not names or k in names:
             reset()
             fn()

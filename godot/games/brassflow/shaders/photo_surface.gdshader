@@ -1,0 +1,147 @@
+shader_type spatial;
+// A photographed surface: a tiling CC0 scan (colour, normal, roughness) laid over any model, then aged by the model's own
+// baked mask (tools/blender/photoreal.py: R occlusion, G convex edges, B cavities). Handling rubs the edges bright,
+// grime settles in the corners, and scratches and finger marks break up the shine. Mapped triplanar in object space, or
+// by UV2 where the model carries its own mapping (boards, dials, sheets). Our own shader (CC BY-SA 4.0).
+
+uniform sampler2D t_col : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D t_nrm : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D t_rgh : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D t_mask : hint_default_white, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D t_detail : hint_default_black, filter_linear_mipmap_anisotropic, repeat_enable;  // R scratches G fingers B smears
+uniform sampler2D t_chip : hint_default_black, filter_linear_mipmap_anisotropic, repeat_enable;
+
+uniform sampler2D t_marks : hint_default_black, filter_linear_mipmap_anisotropic, repeat_disable;  // R stains G cuts B dust
+uniform bool has_marks = false;
+uniform vec4 marks_box = vec4(0.0, 0.0, 1.0, 1.0);  // x, z, width, depth in object space
+uniform bool by_uv2 = false;
+uniform bool has_mask = false;
+uniform bool has_chip = false;
+uniform bool has_scan = true;
+uniform float scale = 1.0;          // tiles per metre (triplanar)
+uniform vec3 tint : source_color = vec3(1.0);
+uniform float saturation = 1.0;
+uniform float contrast = 1.0;       // of the scan's colour about its mean
+uniform vec3 mean : source_color = vec3(0.5);
+uniform float metallic : hint_range(0, 1) = 0.0;
+uniform float specular = 0.5;
+uniform float rough_lo = 0.1;       // the scan's roughness (0..1) is spread over lo..hi
+uniform float rough_hi = 0.6;
+uniform float bump = 1.0;
+uniform vec3 edge_col : source_color = vec3(0.9, 0.75, 0.45);
+uniform float edge_metal = 1.0;
+uniform float edge_rough = 0.18;
+uniform float edge = 0.5;
+uniform vec3 dirt_col : source_color = vec3(0.05, 0.035, 0.02);
+uniform float dirt = 0.7;
+uniform float tarnish = 0.0;        // broad blotches of oxide on metal
+uniform vec3 tarnish_col : source_color = vec3(0.32, 0.2, 0.1);
+uniform float scratches = 0.0;
+uniform float fingers = 0.0;
+uniform float coat = 0.0;           // lacquer or enamel
+uniform float coat_rough = 0.08;
+uniform float detail_scale = 0.9;
+instance uniform float seed = 0.0;  // moves the scan, so twin pieces differ
+
+varying vec3 opos;
+varying vec3 onrm;
+
+void vertex() {
+	opos = VERTEX;
+	onrm = NORMAL;
+}
+
+vec3 unpack(vec3 t) {
+	vec3 n = t * 2.0 - 1.0;
+	n.xy *= bump;
+	return n;
+}
+
+void fragment() {
+	vec3 base;
+	float rgh;
+	vec3 det;
+	float chip = 0.0;
+	vec3 on = normalize(onrm);
+	vec3 n_view = NORMAL;
+	vec3 p = opos + vec3(seed * 3.17, seed * 1.73, seed * 2.39);
+	if (by_uv2) {
+		base = has_scan ? texture(t_col, UV2).rgb : vec3(1.0);
+		rgh = texture(t_rgh, UV2).r;
+		det = texture(t_detail, UV2 * 2.7).rgb;
+		if (has_chip) { chip = texture(t_chip, UV2).r; }
+		vec3 t = unpack(texture(t_nrm, UV2).rgb);
+		// the frame of UV2, from derivatives
+		vec3 dpx = dFdx(VERTEX), dpy = dFdy(VERTEX);
+		vec2 dux = dFdx(UV2), duy = dFdy(UV2);
+		vec3 px = cross(dpy, NORMAL), py = cross(NORMAL, dpx);
+		vec3 T = px * dux.x + py * duy.x;
+		vec3 B = px * dux.y + py * duy.y;
+		float inv = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-12));
+		n_view = normalize(T * inv * t.x + B * inv * t.y + NORMAL * max(t.z, 0.2));
+	} else {
+		vec3 w = pow(abs(on), vec3(6.0));
+		w /= w.x + w.y + w.z;
+		vec2 ux = p.zy * scale, uy = p.xz * scale, uz = p.xy * scale;
+		base = texture(t_col, ux).rgb * w.x + texture(t_col, uy).rgb * w.y + texture(t_col, uz).rgb * w.z;
+		rgh = texture(t_rgh, ux).r * w.x + texture(t_rgh, uy).r * w.y + texture(t_rgh, uz).r * w.z;
+		float ds = detail_scale / scale;
+		det = texture(t_detail, ux * ds).rgb * w.x + texture(t_detail, uy * ds).rgb * w.y + texture(t_detail, uz * ds).rgb * w.z;
+		if (has_chip) {
+			chip = texture(t_chip, ux).r * w.x + texture(t_chip, uy).r * w.y + texture(t_chip, uz).r * w.z;
+		}
+		vec3 tx = unpack(texture(t_nrm, ux).rgb), ty = unpack(texture(t_nrm, uy).rgb), tz = unpack(texture(t_nrm, uz).rgb);
+		vec3 n = on * 1.0 + vec3(0.0, tx.y, tx.x) * w.x + vec3(ty.x, 0.0, ty.y) * w.y + vec3(tz.x, tz.y, 0.0) * w.z;
+		n_view = normalize((VIEW_MATRIX * vec4(MODEL_NORMAL_MATRIX * normalize(n), 0.0)).xyz);
+	}
+	vec3 m = has_mask ? texture(t_mask, UV).rgb : vec3(1.0, 0.0, 0.0);
+	float occ = m.r;
+	float wear = smoothstep(0.18, 0.62, m.g + (rgh - 0.3) * 0.3 + det.b * 0.25) * edge;
+	float grime = smoothstep(0.12, 0.75, m.b * (0.75 + 0.8 * rgh)) * dirt;
+
+	// the scan, re-tinted
+	base = mean + (base - mean) * contrast;
+	float l = dot(base, vec3(0.3, 0.55, 0.15));
+	vec3 col = max(mix(vec3(l), base, saturation), vec3(0.0)) * tint * COLOR.rgb;
+	float r = mix(rough_lo, rough_hi, clamp(rgh, 0.0, 1.0));
+	float met = metallic;
+	// oxide, thickest where it is sheltered
+	float ox = clamp((1.0 - occ) * 1.5 + m.b * 0.8 + (rgh - 0.2) * 0.7, 0.0, 1.0) * tarnish;
+	col = mix(col, col * tarnish_col * 2.2, ox);
+	r += ox * 0.2;
+	// bare metal at the edges, and where the paint has chipped
+	float bare = max(wear, has_chip ? smoothstep(0.35, 0.65, chip * 0.6 + m.g * 0.9) * edge : 0.0);
+	col = mix(col, edge_col, bare);
+	met = mix(met, edge_metal, bare);
+	r = mix(r, edge_rough, bare);
+	// marks
+	float sc = det.r * scratches;
+	r += sc * 0.35 + (det.g - 0.2) * fingers;
+	col *= 1.0 + sc * 0.4;
+	if (has_marks && on.y > 0.5) {
+		vec3 k = texture(t_marks, (opos.xz - marks_box.xy) / marks_box.zw).rgb;
+		col = mix(col, col * vec3(0.24, 0.2, 0.18), clamp(k.r * 1.25, 0.0, 0.92));
+		r = mix(r, r * 0.6, k.r * step(k.r, 0.6));
+		col = mix(col, vec3(0.34, 0.25, 0.17), k.g * 0.45);
+		r += k.g * 0.25;
+		col = mix(col, vec3(0.42, 0.36, 0.28), k.b * 0.32);
+		r = mix(r, 0.95, k.b * 0.7);
+	}
+	// grime
+	col = mix(col, dirt_col, grime);
+	met = mix(met, 0.0, grime * 0.85);
+	r = mix(r, 0.85, grime);
+
+	ALBEDO = col;
+	METALLIC = met;
+	SPECULAR = specular;
+	NORMAL = n_view;
+	// where the surface bends inside a pixel, its highlight widens instead of sparkling
+	vec3 nx = dFdx(n_view), ny = dFdy(n_view);
+	float bendy = min(0.5 * (dot(nx, nx) + dot(ny, ny)), 0.22);
+	ROUGHNESS = clamp(sqrt(r * r + bendy), 0.04, 1.0);
+	AO = occ;
+	AO_LIGHT_AFFECT = 0.55;
+	CLEARCOAT = coat * (1.0 - bare) * (1.0 - grime);
+	CLEARCOAT_ROUGHNESS = coat_rough + det.g * 0.15 * fingers;
+}

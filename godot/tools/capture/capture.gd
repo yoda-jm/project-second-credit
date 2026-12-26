@@ -4,6 +4,8 @@ extends Node
 ## Frames are counted from the end: frame N (the last) is always saved, then N-every, N-2*every, ...
 ## --warp=W fast-forwards: the first W frames run at 10x time scale (so they cover 10*W frames of game time),
 ## which gets a slow software capture to a late moment quickly. --nohud=1 hides every CanvasLayer (clean card shots).
+## --cam=x,y,z,tx,ty,tz,fov looks from a fixed camera (close-ups of assets), keeping the scene's own depth of field off.
+## The mean frame time over the second half of the run is printed ("capture: 8.1 ms/frame"): real with --gpu and no --every.
 
 var _frames: int = 60
 var _every: int = 60
@@ -11,6 +13,9 @@ var _out: String = ""
 var _frame: int = 0
 var _warp: int = 0
 var _nohud := false
+var _cam := PackedFloat64Array()
+var _cam_node: Camera3D
+var _t0 := 0
 
 
 func _ready() -> void:
@@ -26,6 +31,7 @@ func _ready() -> void:
 			"out": _out = kv[1]
 			"warp": _warp = maxi(0, kv[1].to_int())
 			"nohud": _nohud = kv[1] == "1"
+			"cam": _cam = kv[1].split_floats(",")
 	if _out.is_empty():
 		push_error("capture: --out=<dir> is required")
 		get_tree().quit(2)
@@ -47,7 +53,14 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	_frame += 1
+	Engine.max_fps = 0  # Settings caps at the display rate: not for a measure
 	Engine.time_scale = 10.0 if _frame <= _warp else 1.0
+	if _cam.size() == 7:
+		_look()
+	if _frame == _frames / 2:
+		_t0 = Time.get_ticks_usec()
+	elif _frame == _frames - 1 and _t0 > 0:
+		print("capture: %.1f ms/frame" % ((Time.get_ticks_usec() - _t0) / 1000.0 / maxi(1, _frame - _frames / 2)))
 	if (_frames - _frame) % _every == 0:
 		if _nohud:
 			for layer in get_tree().root.find_children("*", "CanvasLayer", true, false):
@@ -57,3 +70,13 @@ func _process(_delta: float) -> void:
 		image.save_png(_out.path_join("frame%05d.png" % _frame))
 	if _frame >= _frames:
 		get_tree().quit()
+
+
+func _look() -> void:
+	if _cam_node == null:
+		_cam_node = Camera3D.new()
+		_cam_node.near = 0.02
+		_cam_node.fov = _cam[6]
+		get_tree().root.add_child(_cam_node)
+	_cam_node.look_at_from_position(Vector3(_cam[0], _cam[1], _cam[2]), Vector3(_cam[3], _cam[4], _cam[5]))
+	_cam_node.make_current()

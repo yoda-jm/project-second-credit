@@ -71,6 +71,7 @@ var _flywheel: Node3D
 var _fly_speed := 0.0
 var _inlet_arrow: MeshInstance3D
 var _inlet_base := Vector3.ZERO
+var _piece_count := 0
 var _twist := 0.0              ## the front piece's quarter turn, easing out
 
 
@@ -206,7 +207,9 @@ func _tube(curve: Callable) -> ArrayMesh:
 func _model(name: String) -> Node3D:
 	var path := M + name + ".glb"
 	if ResourceLoader.exists(path):
-		return (load(path) as PackedScene).instantiate()
+		var n := (load(path) as PackedScene).instantiate() as Node3D
+		FlowPhotoMat.dress(n, name)
+		return n
 	return null
 
 
@@ -271,6 +274,8 @@ func _piece_node(piece: String) -> Node3D:
 				gp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				root.set_meta(gn, gp)
 		n.rotation.y = turns(piece) * PI * 0.5
+		_piece_count += 1
+		FlowPhotoMat.set_seed(n, fmod(_piece_count * 0.377, 7.0))
 	root.add_child(n)
 	return root
 
@@ -397,6 +402,7 @@ func _build_level(e: FlowEngine) -> void:
 	if _outlet:
 		_outlet.material_override = _glow_mat
 		_outlet.set_instance_shader_parameter("fill", 0.0)
+	_tank_light(sh)
 	_build_engine(e)
 	# the cursor
 	_cursor = _model("cursor")
@@ -413,6 +419,19 @@ func _build_level(e: FlowEngine) -> void:
 	_ghost_piece = ""
 	if _cam_pos == Vector3.ZERO:
 		_place_camera(1.0, true)
+
+
+## The liquid lights the brass, the plate and the leather round its tank.
+func _tank_light(at: Node3D) -> OmniLight3D:
+	var l := OmniLight3D.new()
+	l.light_color = Color(0.3, 1.0, 0.66)
+	l.light_energy = 0.9
+	l.omni_range = 2.4
+	l.omni_attenuation = 1.4
+	l.position = Vector3(0, 0.5, 0)
+	l.light_specular = 0.4
+	at.add_child(l)
+	return l
 
 
 ## The engine the glow must reach: a second boiler, empty, its port turned to the inlet, a flywheel that spins up
@@ -446,10 +465,11 @@ func _build_engine(e: FlowEngine) -> void:
 	tm.inner_radius = 0.3
 	tm.outer_radius = 0.38
 	rim.mesh = tm
-	rim.material_override = _mat(COPPER, 0.25, 1.0)
+	rim.material_override = FlowPhotoMat.get_material("copper", "")
 	_flywheel.add_child(rim)
 	for k in 3:
 		var sp := _box(Vector3(0.62, 0.04, 0.05), BRASS, 0.3, 1.0)
+		sp.material_override = FlowPhotoMat.get_material("brass", "")
 		sp.rotation.y = k * PI / 3.0
 		_flywheel.add_child(sp)
 	holder.add_child(_flywheel)
