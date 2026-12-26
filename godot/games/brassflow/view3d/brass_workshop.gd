@@ -56,8 +56,8 @@ var _moon_spots: Array[SpotLight3D] = []
 func environment() -> Dictionary:
 	return {
 		"env_energy": 0.9, "env_turn": 0.0,
-		"sun_color": Color("#ffd9a8"), "sun_rotation": Vector3(-50, -38, 0), "sun_energy": 3.3,
-		"ambient_energy": 0.36,
+		"sun_color": Color("#ffd9a8"), "sun_rotation": Vector3(-50, -38, 0), "sun_energy": 2.7,
+		"ambient_energy": 0.26,
 		"fog_color": Color("#3a2a20"), "fog_density": 0.006, "fog_sun_scatter": 0.0,
 		"exposure": 1.0, "glow_intensity": 0.6, "glow_threshold": 1.0, "saturation": 1.08, "contrast": 1.06,
 		"night": true,
@@ -254,7 +254,7 @@ func _add_lights() -> void:
 		l.light_energy = 0.55 if i < 3 else 0.5
 		l.omni_range = 13.0
 		l.omni_attenuation = 1.2
-		l.light_specular = 0.8
+		l.light_specular = 0.25
 		add_child(l)
 		_lamps.append(l)
 		i += 1
@@ -272,6 +272,17 @@ func _add_lights() -> void:
 		s.light_specular = 0.4
 		add_child(s)
 		_moon_spots.append(s)
+	# the work lamp: a warm pool over the board that dies away towards the ends of the bench
+	var pool := SpotLight3D.new()
+	pool.name = "pool"
+	pool.look_at_from_position(Vector3(3.2, 11.0, 8.5), Vector3(4.6, 0.0, 3.4))
+	pool.light_color = Color(1.0, 0.84, 0.64)
+	pool.light_energy = 5.0
+	pool.spot_range = 24.0
+	pool.spot_angle = 34.0
+	pool.spot_angle_attenuation = 0.7
+	pool.light_specular = 0.3
+	add_child(pool)
 	_alarm_light = OmniLight3D.new()
 	_alarm_light.name = "alarm_light"
 	_alarm_light.position = _anchor("alarm_light")

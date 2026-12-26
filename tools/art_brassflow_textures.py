@@ -215,7 +215,7 @@ def bench_marks():
         for _ in range(6):
             r = rnd.uniform(0.05, 0.42)
             cx, cy = at(x + rnd.gauss(0, 0.22), z + rnd.gauss(0, 0.16))
-            dd.ellipse([cx - r * k, cy - r * k * 0.8, cx + r * k, cy + r * k * 0.8], fill=rnd.randrange(40, 115))
+            dd.ellipse([cx - r * k, cy - r * k * 0.8, cx + r * k, cy + r * k * 0.8], fill=rnd.randrange(60, 170))
     dark = dark.filter(ImageFilter.GaussianBlur(7))
     dd = ImageDraw.Draw(dark)
     for x, z, r in ((12.1, 9.3, 0.42), (14.9, 7.4, 0.42), (-2.6, 9.6, 0.42), (3.4, 9.3, 0.42), (3.75, 9.05, 0.42), (15.4, 5.6, 0.41)):
@@ -279,7 +279,7 @@ def board_marks():
     nn = np.asarray(Image.fromarray((noise(w, 300, 15) * 255).astype("uint8")).crop((0, 0, w, h)), dtype=float) / 255
     yy, xx = np.mgrid[0:h, 0:w] / k
     e = np.minimum(np.abs(xx - np.round(xx)), np.abs(yy - np.round(yy)))
-    dust = np.clip(1 - e / 0.09, 0, 1) ** 1.5 * (0.2 + 0.8 * nn) * 255
+    dust = np.clip(1 - e / 0.09, 0, 1) ** 1.5 * (0.05 + 0.3 * nn) * 255
     Image.fromarray(np.stack([np.asarray(dark), pale * (0.4 + 0.6 * nn), dust], -1).clip(0, 255).astype("uint8")).save(
         os.path.join(OUT, "board_marks.jpg"), quality=90, subsampling=0)
 

@@ -490,8 +490,8 @@ def pipe_corner():
     w = wheel(0.1, M["red"], M["brass"])
     placed(w, T((-0.28, -0.28, 0.25)))
     parts.append(w)
-    parts.append(tube([(-0.28, -0.22, 0.12), (-0.2, -0.12, 0.13), (-0.1, -0.02, 0.18)], [0.014] * 3, M["copper"],
-                      verts=6))
+    parts.append(tube(list(P.bend([(-0.28, -0.25, 0.12), (-0.2, -0.15, 0.125), (-0.09, -0.07, 0.17), (0.0, 0.0, 0.26), (0.06, 0.06, 0.31)])), [0.016] * len(P.bend([(-0.28, -0.25, 0.12), (-0.2, -0.15, 0.125), (-0.09, -0.07, 0.17), (0.0, 0.0, 0.26), (0.06, 0.06, 0.31)])), M["copper"],
+                      verts=12))
     root = join(parts, "pipe_corner")
     export(root, "pipe_corner", [(glass, root), (glow, root)])
 
@@ -573,16 +573,17 @@ def source(engine=False):
     parts.append(w)
     parts += saddle((0.42, 0, H), Vector((1, 0, 0)), M, bottom=0.09)
     # a copper feed pipe down the back
-    dp = P.bend([(0.0, 0.2, 0.99), (0.0, 0.3, 1.02), (0.0, 0.4, 0.97), (0.0, 0.43, 0.85), (0.0, 0.43, 0.5), (0.0, 0.43, 0.24),
+    dp = P.bend([(0.0, 0.178, 1.0), (0.0, 0.205, 1.085), (0.0, 0.28, 1.13), (0.0, 0.375, 1.09), (0.0, 0.428, 0.97), (0.0, 0.43, 0.85), (0.0, 0.43, 0.5), (0.0, 0.43, 0.24),
                  (0.0, 0.4, 0.15), (0.0, 0.33, 0.13)])
     parts.append(tube(dp, [0.028] * len(dp), M["copper"], verts=20, caps=False))
-    parts.append(turned((0, 0.185, 0.99), (0, 0.95, 0.28), [(-0.03, 0.058), (0.004, 0.06), (0.014, 0.056), (0.022, 0.046), (0.05, 0.037), (0.055, 0.03)], M["brass"], segs=24))
+    parts.append(turned((0, 0.185, 1.029), (0, 0.293, 0.956), [(-0.014, 0.062), (0.007, 0.062), (0.012, 0.057), (0.013, 0.044), (0.036, 0.041), (0.042, 0.036), (0.043, 0.028)], M["brass"], segs=24))
     parts.append(turned((0, 0.43, 0.52), (0, 0, 1), [(0, 0.03), (0.002, 0.038), (0.04, 0.038), (0.042, 0.03)], M["brass"], segs=24))
-    tank = cyl(0.3, 0.68, (0, 0, 0.52), sglass, verts=28)
+    parts.append(turned((0, 0.415, 0.185), (0, -0.55, -0.83), [(0, 0.03), (0.004, 0.044), (0.03, 0.044), (0.036, 0.05), (0.075, 0.05)], M["brass"], segs=32))
+    tank = cyl(0.3, 0.68, (0, 0, 0.52), sglass, verts=80)
     tank.name = "glass"
     tank.data.name = "glass"
     glass = join([tank, oglass], "glass")
-    tg = cyl(0.28, 0.61, (0, 0, 0.19 + 0.305), tglow, verts=24)
+    tg = cyl(0.28, 0.61, (0, 0, 0.19 + 0.305), tglow, verts=80)
     tg = join([tg], "tank_glow", pivot=(0, 0, 0.19))
     oglow.name = "outlet_glow"
     oglow.data.name = "outlet_glow"
@@ -740,14 +741,13 @@ def dispenser():
     parts.append(gbox(2 * mw + 0.12, 0.07, 0.05, 0, mh + 0.03, zf(mh) + 0.005, brass, bevel=0.01))
     parts.append(gbox(1.3, 0.03, 1.12, 0, 0.66, -3.03, iron, bevel=0.004))
     heap = random.Random(12)
-    for k in range(13):
-        layer = 0 if k < 7 else 1
-        x, z = heap.uniform(-0.3, 0.3), -3.03 + ((k % 7) - 3) * 0.125 + heap.uniform(-0.02, 0.02)
-        yaw, l, r = heap.uniform(-0.22, 0.22) + (0.5 if layer else 0), heap.uniform(0.26, 0.36), heap.uniform(0.045, 0.065)
-        if layer:
-            x, z = x * 0.6, -3.03 + (k - 9.5) * 0.13
-        d = Vector((math.cos(yaw), math.sin(yaw), heap.uniform(-0.06, 0.06)))
-        c = Vector(B(x, 0.735 + layer * 0.12, z))
+    for k in range(9):  # five below, four in the hollows between them
+        layer = 0 if k < 5 else 1
+        r, l = heap.uniform(0.098, 0.108), heap.uniform(0.44, 0.54)
+        x, z = heap.uniform(-0.07, 0.07), -3.03 + ((k - 2) * 0.245 if not layer else (k - 6.5) * 0.245)
+        yaw = heap.uniform(-0.03, 0.03) if not layer else heap.uniform(-0.09, 0.09)
+        d = Vector((math.cos(yaw), math.sin(yaw), heap.uniform(-0.012, 0.012)))
+        c = Vector(B(x, 0.797 + layer * 0.172, z))
         parts.append(rod(tuple(c - d * l), tuple(c + d * l), r, copper if k % 3 else brass, verts=20))
         for e in (-1, 1):
             parts.append(turned(tuple(c + d * e * (l - 0.05)), tuple(d * e), [(0, r + 0.002), (0.004, r + 0.014), (0.046, r + 0.014), (0.052, r + 0.004), (0.052, r * 0.72), (0.01, r * 0.7)], brass, segs=24))
@@ -1003,11 +1003,20 @@ def workshop():
     wd = 14.9 / n
     for i in range(n):  # separate boards, each cut from another part of the scanned wood
         z = 3.05 - 14.9 / 2 + (i + 0.5) * wd
-        o = gbox(23.0, 0.6, wd - 0.022, 5.0, -0.45 + (rnd.uniform(-0.008, 0.0)), z, M["wood"], bevel=0.022, segs=3)
-        ou, ov, flip = rnd.random(), rnd.random(), rnd.choice((-1, 1))
-        decal(o, lambda p, nn: (ou + flip * p.x / 6.0, ov + (p.y + (p.z if abs(nn.z) < 0.5 else 0)) / 4.6))
-        shade(o, rnd.uniform(0.5, 1.0))
-        bench.append(o)
+        cuts = [-6.5] + sorted([-6.5 + 23.0 * (k + rnd.uniform(0.3, 0.7)) / 2 for k in range(2)][i % 2:] if i % 4 != 3 else []) + [16.5]
+        for x0, x1 in zip(cuts, cuts[1:]):  # butted end to end, never quite level, nailed at the ends
+            top = -0.15 - rnd.uniform(0.0, 0.006)
+            o = gbox(x1 - x0 - 0.02, 0.6, wd - rnd.uniform(0.016, 0.04), (x0 + x1) / 2, top - 0.3, z, M["wood"], bevel=0.03, segs=3)
+            placed(o, T(B((x0 + x1) / 2, top, z)) @ Rx(rnd.uniform(-0.003, 0.003)) @ T(-Vector(B((x0 + x1) / 2, top, z))))
+            ou, ov, flip = rnd.random(), rnd.random(), rnd.choice((-1, 1))
+            decal(o, lambda p, nn: (ou + flip * p.x / 4.4, ov + (p.y + (p.z if abs(nn.z) < 0.5 else 0)) / 3.0))
+            v, warm = rnd.uniform(0.42, 1.0), rnd.uniform(-0.1, 0.1)
+            shade(o, (v * (1 + warm * 0.4), v, v * (1 - warm)))
+            bench.append(o)
+            for xe in (x0 + 0.16, x1 - 0.16):
+                for dz in (-0.55, 0.05, 0.6):
+                    bench.append(turned(B(xe + rnd.uniform(-0.04, 0.04), top - 0.006, z + dz + rnd.uniform(-0.06, 0.06)), (0, 0, 1),
+                                        [(0, 0.03), (0.006, 0.03), (0.009, 0.024), (0.009, 0)], M["iron"], segs=14))
     for z in (-4.43, 10.53):
         bench.append(gbox(23.1, 0.14, 0.06, 5.0, -0.2, z, M["bench_brass"], bevel=0.01))
     for x in (-6.53, 16.53):
@@ -1028,8 +1037,8 @@ def workshop():
     # ---- the board
     # leather panels, one per cell, padded: they sink towards the brass strips between them
     bm = bmesh.new()
-    N = 10
-    at = [0.0, 0.018, 0.04, 0.075, 0.13, 0.5, 0.87, 0.925, 0.96, 0.982, 1.0]
+    N = 14
+    at = [0.0, 0.018, 0.04, 0.075, 0.13, 0.22, 0.35, 0.5, 0.65, 0.78, 0.87, 0.925, 0.96, 0.982, 1.0]
     for cx in range(10):
         for cz in range(7):
             g = []
@@ -1038,7 +1047,7 @@ def workshop():
                 for j in range(N + 1):
                     e = min(at[i], 1 - at[i], at[j], 1 - at[j])
                     k = max(0.0, 1 - e / 0.13)
-                    g[-1].append(bm.verts.new(B(cx + at[i], -0.002 - 0.03 * k ** 2.6 * (1 + 0.5 * noise.noise(
+                    g[-1].append(bm.verts.new(B(cx + at[i], -0.002 - 0.002 * ((2 * at[i] - 1) ** 2 + (2 * at[j] - 1) ** 2) - 0.024 * k ** 2.6 * (1 + 0.3 * noise.noise(
                         Vector(((cx + at[i]) * 7, (cz + at[j]) * 7, 0)))), cz + at[j])))
             for i in range(N):
                 for j in range(N):
@@ -1432,7 +1441,7 @@ def workshop():
     select(shaft)
     bpy.ops.object.transform_apply(location=True, scale=True)
     decal(shaft, lambda p, nn: (p.x / 9.0, 0.62 + (p.y + p.z) / 2.2))
-    wedge = box((0.012, 0.085, 0.012), (-0.187, 0, 0.16), M["steel"], rot=(0, 0, 0.12), bevel=0.002)
+    wedge = box((0.012, 0.075, 0.012), (-0.128, 0, 0.16), M["steel"], rot=(0, 0, 0.12), bevel=0.002)
     ham = join([head, shaft, wedge], "hammer")
     props.append(lay(ham, 13.0, 6.9, 2.6))
     # an oil can: spun body with a rolled foot, a knurled collar, a drawn spout and a strap handle
@@ -1450,11 +1459,11 @@ def workshop():
     props.append(lay(join([can, spout, tube(hd, [0.02] * len(hd), M["brass"], verts=12)] + collar, "oilcan"), 15.4, 5.6, 2.2))
     # a mug of coffee
     mugp = [turned((0, 0, 0), (0, 0, 1), [(0.02, 0), (0.02, 0.36), (0.0, 0.37), (0.0, 0.4), (0.03, 0.43), (0.09, 0.44), (0.86, 0.44)]
-                   + arc(0.875, 0.435, 0.02, -60 + 90, 270, 8) + [(0.8, 0.412), (0.1, 0.41), (0.06, 0.36), (0.06, 0)], M["mug"],
+                   + [(0.878, 0.442), (0.89, 0.434), (0.895, 0.42), (0.892, 0.404), (0.88, 0.394), (0.86, 0.39), (0.1, 0.388), (0.06, 0.34), (0.06, 0)], M["mug"],
                    segs=64),
-            K.cyl(0.411, 0.01, (0, 0, 0.68), M["coffee"], verts=48),
-            tube(P.bend([(0.42, 0, 0.7), (0.54, 0, 0.73), (0.66, 0, 0.68), (0.7, 0, 0.5), (0.64, 0, 0.3), (0.53, 0, 0.21),
-                         (0.42, 0, 0.19)]), [0.043] * 49, M["mug"], verts=20)]
+            turned((0, 0, 0.6), (0, 0, 1), [(0, 0), (0, 0.4), (0.086, 0.4), (0.085, 0.389), (0.08, 0.38), (0.076, 0.368), (0.075, 0.34), (0.075, 0)], M["coffee"], segs=96),
+            tube(P.bend([(0.435, 0, 0.7), (0.54, 0, 0.73), (0.66, 0, 0.68), (0.7, 0, 0.5), (0.64, 0, 0.3), (0.53, 0, 0.21),
+                         (0.435, 0, 0.19)]), [0.043] * 49, M["mug"], verts=20)]
     props.append(lay(join(mugp, "mug"), 11.6, 8.5, 0.8))
     # a bench vice at the front right corner
     vice = [box((0.9, 0.7, 0.35), (0, 0, 0.17), M["iron"], bevel=0.03),
@@ -1487,7 +1496,7 @@ def workshop():
     for k in range(46):  # brass and steel swarf round the tools
         cx, cz = rnd.choice(((12.4, 6.3), (13.6, 6.0), (-3.6, 5.2), (4.0, 9.2), (14.6, 4.6)))
         x, z = cx + rnd.gauss(0, 0.75), cz + rnd.gauss(0, 0.55)
-        if -0.6 < x < 10.6 and -0.6 < z < 7.7:
+        if -0.6 < x < 10.6 and -0.6 < z < 7.7 or not (-6.2 < x < 16.2 and -4.0 < z < 10.2):
             continue
         n, r, pitch = rnd.randrange(10, 26), rnd.uniform(0.018, 0.042), rnd.uniform(0.006, 0.014)
         c = [(i * pitch, r * math.cos(i * 0.7), r + r * math.sin(i * 0.7)) for i in range(n)]

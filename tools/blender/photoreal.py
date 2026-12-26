@@ -108,11 +108,12 @@ def decal(o, fn):
 
 
 def shade(o, value):
-    """A grey vertex colour over the whole part: a board or a brick a bit lighter or darker than its neighbour."""
+    """A vertex colour over the whole part, a grey or (r, g, b): a board a bit lighter or warmer than its neighbour."""
+    c = tuple(min(1.0, v) for v in value) if isinstance(value, tuple) else (value,) * 3
     me = o.data
     a = me.color_attributes.get("Shade") or me.color_attributes.new("Shade", "BYTE_COLOR", "CORNER")
     for d in a.data:
-        d.color = (value, value, value, 1)
+        d.color = (*c, 1)
     return o
 
 

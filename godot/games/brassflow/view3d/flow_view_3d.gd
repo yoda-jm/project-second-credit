@@ -566,7 +566,7 @@ func _on_event(kind: String, d: Dictionary) -> void:
 			_shake = maxf(_shake, 0.25)
 		"flow_start":
 			var p := _cell_pos(e.source) + Vector3(0, 1.0, 0)
-			_fx.burst(p, Color(0.9, 0.9, 0.85), 10, 1.0, 1.0, 0.1, 0.0, 1.0, 1.0, "smoke")
+			_fx.burst(p, Color(0.8, 0.8, 0.76, 0.13), 26, 0.8, 1.3, 0.06, 0.0, 1.0, 1.0, "smoke")
 			_fx.flash(_cell_pos(e.source), GLOW, 2.0)
 			_shake = maxf(_shake, 0.3)
 		"fill":
@@ -599,7 +599,7 @@ func _on_event(kind: String, d: Dictionary) -> void:
 			_board.add_child(s)
 			create_tween().tween_property(s, "scale", Vector3.ONE, 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			_fx.burst(p + Vector3(0, 0.3, 0), GLOW, 60, 5.0, 1.0, 0.08, 1.0, -12.0, 1.0, "glow")
-			_fx.burst(p + Vector3(0, 0.4, 0), Color(0.9, 0.95, 0.9), 14, 1.5, 1.4, 0.25, 0.0, 1.0, 1.0, "smoke")
+			_fx.burst(p + Vector3(0, 0.4, 0), Color(0.8, 0.86, 0.8, 0.16), 26, 1.3, 1.5, 0.12, 0.0, 1.0, 1.0, "smoke")
 			_fx.flash(p, GLOW, 4.0)
 			_shake = 1.0
 			_punch = 0.8
@@ -733,10 +733,10 @@ func _place_glow(e: FlowEngine) -> void:
 	_glow_mat.set_shader_parameter("speed", 4.0 if e.fast else 1.0)
 	if _finale:
 		_head_light.light_energy = lerpf(_head_light.light_energy, 1.4, 0.1)
-		_head_light.position = _finale.point(_finale.head()) + Vector3(0, 0.35, 0)
+		_head_light.position = _finale.point(_finale.head() - 0.35) + Vector3(0, 0.75, 0)
 	elif e.flowing and e.phase == F.Phase.PLAY:
 		_head_light.light_energy = lerpf(_head_light.light_energy, 2.2, 0.1)
-		_head_light.position = _head_point(e) + Vector3(0, 0.35, 0)
+		_head_light.position = _head_point(e) + Vector3(0, 0.75, 0)
 	elif e.phase == F.Phase.PLAY:
 		_head_light.light_energy = 0.0
 
@@ -880,8 +880,8 @@ func _arrive(e: FlowEngine) -> void:
 	if _exit_tank:
 		create_tween().tween_property(_exit_tank, "scale:y", 1.0, 1.4).set_trans(Tween.TRANS_SINE)
 	var xp := _cell_pos(e.exit_cell) + Vector3(0, 1.2, 0)
-	_fx.burst(xp + Vector3(-0.3, -0.1, -0.2), Color(0.55, 0.57, 0.55, 0.35), 7, 0.9, 1.1, 0.07, 0.0, 1.2, 1.0, "smoke")
-	_fx.burst(xp, Color(1.0, 0.85, 0.35), 50, 5.0, 1.0, 0.04, 1.0, -6.0, 1.0, "glow")
+	_fx.burst(xp + Vector3(-0.3, -0.1, -0.2), Color(0.75, 0.76, 0.74, 0.12), 24, 0.8, 1.4, 0.05, 0.0, 1.2, 1.0, "smoke")
+	_fx.burst(xp - Vector3(0, 0.9, -0.3), Color(1.0, 0.8, 0.45), 16, 2.6, 0.7, 0.012, 1.0, -6.0, 1.0, "glow")
 	_fx.flash(_cell_pos(e.exit_cell) + Vector3(0, 0.6, 0), GLOW, 2.0)
 
 

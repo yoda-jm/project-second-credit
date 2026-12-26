@@ -235,6 +235,9 @@ Second Credit stands on the work of many people. Everything below is free and op
   repo: the pieces, the workshop, the rules' tuning and the music are our own.
 - Models by `tools/blender/brassflow_models.py`; the glow written as a shader (`godot/games/brassflow/shaders/`);
   sound effects and music by `tools/audio/brassflow_sfx.py` and `brassflow_music.py`.
+- Photographed surfaces (CC0 1.0, thank you): brass, copper, steel, iron, paint, leather, paper, scratches, fingerprints
+  and smears from ambientCG; the bench wood, the bricks and the `artist_workshop` HDRI from Poly Haven. The full list is
+  in `godot/games/brassflow/art/textures/README.md`; packed by `tools/art_brassflow_textures.py`.
 
 ## Game 30 (Ridgefire, working title)
 

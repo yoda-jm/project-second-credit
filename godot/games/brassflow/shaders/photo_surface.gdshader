@@ -42,6 +42,7 @@ uniform float fingers = 0.0;
 uniform float coat = 0.0;           // lacquer or enamel
 uniform float coat_rough = 0.08;
 uniform float detail_scale = 0.9;
+uniform float contact = 0.0;         // how much the occlusion darkens the colour itself: where things stand on this
 instance uniform float seed = 0.0;  // moves the scan, so twin pieces differ
 
 varying vec3 opos;
@@ -97,7 +98,7 @@ void fragment() {
 	}
 	vec3 m = has_mask ? texture(t_mask, UV).rgb : vec3(1.0, 0.0, 0.0);
 	float occ = m.r;
-	float wear = smoothstep(0.18, 0.62, m.g + (rgh - 0.3) * 0.3 + det.b * 0.25) * edge;
+	float wear = smoothstep(0.38, 0.95, m.g + (rgh - 0.45) * 0.7 + (det.b - 0.35) * 0.55) * edge;
 	float grime = smoothstep(0.12, 0.75, m.b * (0.75 + 0.8 * rgh)) * dirt;
 
 	// the scan, re-tinted
@@ -128,6 +129,7 @@ void fragment() {
 		col = mix(col, vec3(0.3, 0.25, 0.19), k.b * 0.12);
 		r = mix(r, 0.9, k.b * 0.45);
 	}
+	col *= mix(1.0, occ * occ, contact);
 	// grime
 	col = mix(col, dirt_col, grime);
 	met = mix(met, 0.0, grime * 0.85);
