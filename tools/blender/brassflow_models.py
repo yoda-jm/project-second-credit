@@ -429,8 +429,8 @@ def run(path, M, collars=(0.25, 0.75), flanges=(True, True)):
         parts.append(turned(p + inward * 0.001, inward,
                             [(0, 0.09), (0, 0.186), (0.004, 0.19), (0.017, 0.19), (0.019, 0.187), (0.022, 0.187), (0.024, 0.19),
                              (0.036, 0.19), (0.04, 0.186), (0.04, 0.186)]
-                            + [(0.041, 0.174)] + [(0.04 + 0.03 * k / 5, 0.158 + 0.014 * (1 - k / 5) ** 2.2) for k in range(6)]
-                            + arc(0.078, 0.158, 0.008, 180, 0, 6) + [(0.086, 0.145)], M["brass"], segs=56))
+                            + [(0.041, 0.174)] + [(0.04 + 0.03 * k / 5, 0.1685 + 0.006 * (1 - k / 5) ** 2.2) for k in range(6)]
+                            + arc(0.078, 0.169, 0.008, 180, 0, 6) + [(0.086, 0.145)], M["brass"], segs=56))
         side, up = frame(t)
         for k in range(6):
             a = TAU * k / 6 + math.pi / 6
@@ -524,7 +524,8 @@ def pipe_cross():
 
 # ------------------------------------------------------------------ source, block, cursor, dispenser, spill
 
-def source():
+def source(engine=False):
+    """The boiler; or, with `engine`, the same vessel with a plain crown for the flywheel to stand on."""
     M = mats()
     sglass = mat("source_glass", (0.8, 0.92, 0.95), 0.03, alpha=0.2)
     tglow = mat("tank_glow", (0.3, 1.0, 0.72), 0.2, emit=3.0)
@@ -550,13 +551,14 @@ def source():
     for k in range(12):
         a = TAU * k / 12 + 0.13
         parts += nut((0.357 * math.cos(a), 0.357 * math.sin(a), 0.887), (0, 0, 1), 0.013, M["iron"], turn=k, segs=12)
-    # the whistle and a safety valve
-    parts.append(cyl(0.035, 0.12, (0.0, 0.05, 1.1), M["brass"], verts=12))
-    parts.append(cyl(0.05, 0.06, (0.0, 0.05, 1.19), M["brass"], r2=0.03, verts=12))
-    parts.append(sphere(0.022, (0.0, 0.05, 1.23), M["brass"]))
-    parts.append(cyl(0.022, 0.1, (-0.16, 0.14, 1.02), M["brass"], verts=8))
-    parts.append(rod((-0.16, 0.14, 1.07), (0.05, 0.2, 1.1), 0.01, M["iron"], verts=6))
-    parts.append(sphere(0.03, (0.06, 0.2, 1.1), M["red"]))
+    if not engine:
+        # the whistle and a safety valve
+        parts.append(cyl(0.035, 0.12, (0.0, 0.05, 1.1), M["brass"], verts=12))
+        parts.append(cyl(0.05, 0.06, (0.0, 0.05, 1.19), M["brass"], r2=0.03, verts=12))
+        parts.append(sphere(0.022, (0.0, 0.05, 1.23), M["brass"]))
+        parts.append(cyl(0.022, 0.1, (-0.16, 0.14, 1.02), M["brass"], verts=8))
+        parts.append(rod((-0.16, 0.14, 1.07), (0.05, 0.2, 1.1), 0.01, M["iron"], verts=6))
+        parts.append(sphere(0.03, (0.06, 0.2, 1.1), M["red"]))
     g = gauge(0.1, M["face"], M["brass"], M["needle"], M["iron"])
     placed(g, T((0.0, -0.26, 0.98)) @ Rx(math.radians(58)))
     parts.append(g)
@@ -574,7 +576,7 @@ def source():
     dp = P.bend([(0.0, 0.2, 0.99), (0.0, 0.3, 1.02), (0.0, 0.4, 0.97), (0.0, 0.43, 0.85), (0.0, 0.43, 0.5), (0.0, 0.43, 0.24),
                  (0.0, 0.4, 0.15), (0.0, 0.33, 0.13)])
     parts.append(tube(dp, [0.028] * len(dp), M["copper"], verts=20, caps=False))
-    parts.append(turned((0, 0.185, 0.99), (0, 0.95, 0.28), [(0, 0.05), (0.02, 0.052), (0.03, 0.045), (0.05, 0.036)], M["brass"], segs=24))
+    parts.append(turned((0, 0.185, 0.99), (0, 0.95, 0.28), [(-0.03, 0.058), (0.004, 0.06), (0.014, 0.056), (0.022, 0.046), (0.05, 0.037), (0.055, 0.03)], M["brass"], segs=24))
     parts.append(turned((0, 0.43, 0.52), (0, 0, 1), [(0, 0.03), (0.002, 0.038), (0.04, 0.038), (0.042, 0.03)], M["brass"], segs=24))
     tank = cyl(0.3, 0.68, (0, 0, 0.52), sglass, verts=28)
     tank.name = "glass"
@@ -584,8 +586,49 @@ def source():
     tg = join([tg], "tank_glow", pivot=(0, 0, 0.19))
     oglow.name = "outlet_glow"
     oglow.data.name = "outlet_glow"
-    root = join(parts, "source")
-    export(root, "source", [(glass, root), (tg, root), (oglow, root)])
+    name = "engine" if engine else "source"
+    root = join(parts, name)
+    export(root, name, [(glass, root), (tg, root), (oglow, root)])
+
+
+def engine():
+    source(True)
+
+
+AXLE = 1.47  # the flywheel's axle: its rim (radius 0.34) clears the crown of the dome (1.075) by 5 cm
+
+
+def engine_wheel():
+    """The engine's flywheel, on its own so that it always faces the player: two bearing stands bolted to the dome, and a
+    cast wheel (child "flywheel", pivot on the axle, axle along Blender Y) that touches nothing but its bearings."""
+    M = dict(mats(), steel=mat("tool_steel", (0.6, 0.6, 0.62), 0.3, metal=1.0))
+    parts = []
+    for sy in (-1, 1):
+        y = sy * 0.13
+        for sx in (-1, 1):
+            foot = Vector((sx * 0.13, y, 0.9 + 0.155 * math.sqrt(1 - (0.184 / 0.335) ** 2)))
+            out = Vector((sx * 0.13 / 0.335 ** 2, y / 0.335 ** 2, (foot.z - 0.9) / 0.155 ** 2)).normalized()
+            parts.append(turned(tuple(foot - out * 0.012), tuple(out), [(0, 0.036), (0.016, 0.036), (0.02, 0.032), (0.026, 0.022)], M["iron"], segs=24))
+            parts.append(rod(tuple(foot), (sx * 0.022, y, AXLE - 0.03), 0.017, M["iron"], r2=0.013, verts=12))
+        parts.append(rod((-0.085, y, 1.2), (0.085, y, 1.2), 0.009, M["iron"], verts=12))
+        parts.append(turned((0, y - 0.026, AXLE), (0, 1, 0), [(0, 0.03), (0.004, 0.043), (0.048, 0.043), (0.052, 0.03)], M["brass"], segs=32))
+        parts.append(turned((0, y, AXLE + 0.038), (0, 0, 1), [(0, 0.014), (0.02, 0.014), (0.022, 0.019), (0.034, 0.019), (0.038, 0.008)], M["brass"], segs=20))
+    root = join(parts, "engine_wheel")
+    # the wheel: a heavy polished rim, five tapering spokes, a hub keyed on a steel axle
+    rim = lathe([(0.284, -0.03), (0.284, 0.03), (0.29, 0.036), (0.3, 0.032), (0.31, 0.04), (0.332, 0.04), (0.34, 0.032),
+                 (0.34, -0.032), (0.332, -0.04), (0.31, -0.04), (0.3, -0.032), (0.29, -0.036), (0.284, -0.03)], M["copper"], segs=72, name="rim")
+    w = [rim, cyl(0.062, 0.11, (0, 0, 0), M["brass"], verts=28), cyl(0.045, 0.14, (0, 0, 0), M["brass"], verts=28),
+         cyl(0.018, 0.36, (0, 0, 0), M["steel"], verts=16)]
+    for k in range(5):
+        a = TAU * k / 5
+        c, n = math.cos(a), math.sin(a)
+        w.append(rod((0.05 * c, 0.05 * n, 0), (0.29 * c, 0.29 * n, 0), 0.024, M["brass"], r2=0.016, verts=14))
+        w.append(turned((0.27 * c, 0.27 * n, 0), (c, n, 0), [(0, 0.018), (0.006, 0.026), (0.02, 0.028)], M["brass"], segs=20))
+    for sz in (-1, 1):
+        w += nut((0, 0, sz * 0.172), (0, 0, sz), 0.02, M["steel"], turn=0.3)
+    fly = join(w, "flywheel")
+    placed(fly, T((0, 0, AXLE)) @ Rx(math.pi / 2))
+    export(root, "engine_wheel", [(fly, root)])
 
 
 def block():
@@ -610,11 +653,11 @@ def block():
             parts.append(box((0.07, 0.012, 0.07), (-0.24 + k * 0.12, sy * 0.472, 0.06), paint, rot=(0, math.radians(35), 0),
                              bevel=0))
     parts.append(cyl(0.05, 0.08, (0, 0, 0.18), bolt, verts=10))
-    cog = gear(0.33, 16, 0.05, cogm, hub=bbrass, spokes=5, name="cog")
-    placed(cog, T((0, 0, 0.15)))
+    cog = gear(0.33, 16, 0.075, cogm, hub=bbrass, spokes=5, name="cog")
+    placed(cog, T((0, 0, 0.175)))
     cog = join([cog], "cog", pivot=(0, 0, 0.15))
-    small = gear(0.15, 7, 0.045, cogm, hub=bbrass, spokes=3, name="cog_small")
-    placed(small, T((0.31, -0.31, 0.15)) @ Rz(math.radians(10)))
+    small = gear(0.15, 7, 0.07, cogm, hub=bbrass, spokes=3, name="cog_small")
+    placed(small, T((0.31, -0.31, 0.175)) @ Rz(math.radians(10)))
     small = join([small], "cog_small", pivot=(0.31, -0.31, 0.15))
     parts.append(cyl(0.035, 0.12, (0.31, -0.31, 0.12), bolt, verts=8))
     root = join(parts, "block")
@@ -667,7 +710,7 @@ def dispenser():
             parts.append(sphere(0.032, B(sx * 0.6, 0.32, z), brass, segs=8, rings=5))
         for z in [-3.2 + 0.4 * i for i in range(15)]:
             parts.append(rivet(B(sx * 0.6, 0.0, z), 0.012, iron))
-    # the hopper at the back (pieces drop in from above)
+    # the hopper at the back: a stock of pipe on its deck, a mouth in the front that the pieces roll out of
     bm = bmesh.new()
     lo = [bm.verts.new(B(x, 0.0, z)) for x, z in ((-0.6, -3.5), (0.6, -3.5), (0.6, -2.55), (-0.6, -2.55))]
     hi = [bm.verts.new(B(x, 1.0, z)) for x, z in ((-0.8, -3.75), (0.8, -3.75), (0.8, -2.3), (-0.8, -2.3))]
@@ -683,13 +726,38 @@ def dispenser():
     sol = hopper.modifiers.new("s", "SOLIDIFY")
     sol.thickness = 0.04
     bpy.ops.object.modifier_apply(modifier=sol.name)
+    mw, mh = 0.5, 0.6  # the mouth: half its width, its height
+    cut = gbox(2 * mw, 2 * mh, 0.6, 0, 0.0, -2.5, copper, bevel=0)
+    select(hopper)
+    bo = hopper.modifiers.new("b", "BOOLEAN")
+    bo.operation, bo.solver, bo.object = "DIFFERENCE", "EXACT", cut
+    bpy.ops.object.modifier_apply(modifier=bo.name)
+    bpy.data.objects.remove(cut)
     parts.append(hopper)
+    zf = lambda y: -2.55 + 0.25 * y + 0.025
+    for sx in (-1, 1):  # its brass frame, riveted on
+        parts.append(rod(B(sx * (mw + 0.02), 0.0, zf(0)), B(sx * (mw + 0.02), mh + 0.02, zf(mh)), 0.024, brass, verts=12))
+    parts.append(gbox(2 * mw + 0.12, 0.07, 0.05, 0, mh + 0.03, zf(mh) + 0.005, brass, bevel=0.01))
+    parts.append(gbox(1.3, 0.03, 1.12, 0, 0.66, -3.03, iron, bevel=0.004))
+    heap = random.Random(12)
+    for k in range(13):
+        layer = 0 if k < 7 else 1
+        x, z = heap.uniform(-0.3, 0.3), -3.03 + ((k % 7) - 3) * 0.125 + heap.uniform(-0.02, 0.02)
+        yaw, l, r = heap.uniform(-0.22, 0.22) + (0.5 if layer else 0), heap.uniform(0.26, 0.36), heap.uniform(0.045, 0.065)
+        if layer:
+            x, z = x * 0.6, -3.03 + (k - 9.5) * 0.13
+        d = Vector((math.cos(yaw), math.sin(yaw), heap.uniform(-0.06, 0.06)))
+        c = Vector(B(x, 0.735 + layer * 0.12, z))
+        parts.append(rod(tuple(c - d * l), tuple(c + d * l), r, copper if k % 3 else brass, verts=20))
+        for e in (-1, 1):
+            parts.append(turned(tuple(c + d * e * (l - 0.05)), tuple(d * e), [(0, r + 0.002), (0.004, r + 0.014), (0.046, r + 0.014), (0.052, r + 0.004), (0.052, r * 0.72), (0.01, r * 0.7)], brass, segs=24))
     for y in (0.35, 0.7):
         f = y / 1.0
         hw = 0.6 + 0.2 * f + 0.02
         z0, z1 = -3.5 - 0.25 * f - 0.02, -2.55 + 0.25 * f + 0.02
         parts.append(gbox(2 * hw, 0.05, 0.04, 0, y, z0, brass, bevel=0.008))
-        parts.append(gbox(2 * hw, 0.05, 0.04, 0, y, z1, brass, bevel=0.008))
+        if y > 0.6:
+            parts.append(gbox(2 * hw, 0.05, 0.04, 0, y, z1, brass, bevel=0.008))
         parts.append(gbox(0.04, 0.05, z1 - z0, -hw, y, (z0 + z1) / 2, brass, bevel=0.008))
         parts.append(gbox(0.04, 0.05, z1 - z0, hw, y, (z0 + z1) / 2, brass, bevel=0.008))
     for y in (0.35, 0.7):  # rivets through the straps
@@ -698,7 +766,7 @@ def dispenser():
         z0, z1 = -3.5 - 0.25 * f - 0.042, -2.55 + 0.25 * f + 0.042
         for k in range(6):
             x = -hw + 0.1 + k * (2 * hw - 0.2) / 5
-            for z, d in ((z0, 1), (z1, -1)):
+            for z, d in ((z0, 1), (z1, -1)) if y > 0.6 else ((z0, 1),):
                 parts.append(turned(B(x, y, z), (0, d, 0), [(-0.004, 0.016), (0.002, 0.016), (0.007, 0.012), (0.01, 0)], brass, segs=12))
         for k in range(5):
             z = z0 + 0.12 + k * (z1 - z0 - 0.24) / 4
@@ -937,8 +1005,8 @@ def workshop():
         z = 3.05 - 14.9 / 2 + (i + 0.5) * wd
         o = gbox(23.0, 0.6, wd - 0.022, 5.0, -0.45 + (rnd.uniform(-0.008, 0.0)), z, M["wood"], bevel=0.022, segs=3)
         ou, ov, flip = rnd.random(), rnd.random(), rnd.choice((-1, 1))
-        decal(o, lambda p, nn: (ou + flip * p.x / 7.0, ov + (p.y + (p.z if abs(nn.z) < 0.5 else 0)) / 7.0))
-        shade(o, rnd.uniform(0.55, 1.0))
+        decal(o, lambda p, nn: (ou + flip * p.x / 6.0, ov + (p.y + (p.z if abs(nn.z) < 0.5 else 0)) / 4.6))
+        shade(o, rnd.uniform(0.5, 1.0))
         bench.append(o)
     for z in (-4.43, 10.53):
         bench.append(gbox(23.1, 0.14, 0.06, 5.0, -0.2, z, M["bench_brass"], bevel=0.01))
@@ -996,9 +1064,9 @@ def workshop():
     child(pad)
     grid = []
     for c in range(11):
-        grid.append(gbox(0.026, 0.03, 7.0, float(c), -0.016, 3.5, M["grid"], bevel=0.005, segs=2))
+        grid.append(gbox(0.044, 0.034, 7.0, float(c), -0.0165, 3.5, M["grid"], bevel=0.014, segs=4))
     for r in range(8):
-        grid.append(gbox(10.0, 0.03, 0.026, 5.0, -0.0165, float(r), M["grid"], bevel=0.005, segs=2))
+        grid.append(gbox(10.0, 0.034, 0.044, 5.0, -0.0168, float(r), M["grid"], bevel=0.014, segs=4))
     child(join(grid, "board_grid"))
     frame = []
     for z in (-0.17, 7.17):  # a moulded bar: a flat between two raised beads
@@ -1416,6 +1484,14 @@ def workshop():
         else:
             sc = join(nut((0, 0, 0), (0, 0, 1), rnd.uniform(0.05, 0.075), M["brass"] if k % 2 else M["steel"]), "screw")
         props.append(lay(sc, x, z, rnd.uniform(0, TAU)))
+    for k in range(46):  # brass and steel swarf round the tools
+        cx, cz = rnd.choice(((12.4, 6.3), (13.6, 6.0), (-3.6, 5.2), (4.0, 9.2), (14.6, 4.6)))
+        x, z = cx + rnd.gauss(0, 0.75), cz + rnd.gauss(0, 0.55)
+        if -0.6 < x < 10.6 and -0.6 < z < 7.7:
+            continue
+        n, r, pitch = rnd.randrange(10, 26), rnd.uniform(0.018, 0.042), rnd.uniform(0.006, 0.014)
+        c = [(i * pitch, r * math.cos(i * 0.7), r + r * math.sin(i * 0.7)) for i in range(n)]
+        props.append(lay(tube(c, [0.0045] * n, M["brass"] if k % 3 else M["steel"], verts=4, caps=False), x, z, rnd.uniform(0, TAU)))
     tb = [box((2.2, 1.0, 0.7), (0, 0, 0.35), M["red"], bevel=0.04),
           box((2.26, 1.06, 0.08), (0, 0, 0.7), M["iron"], bevel=0.02),
           rod((-0.7, 0, 0.75), (-0.7, 0, 1.05), 0.04, M["iron"], verts=6),
@@ -1461,7 +1537,7 @@ def workshop():
     P.export_glb(root, "workshop", children)
 
 
-JOBS = {"pipe_straight": pipe_straight, "pipe_corner": pipe_corner, "pipe_cross": pipe_cross, "source": source,
+JOBS = {"pipe_straight": pipe_straight, "pipe_corner": pipe_corner, "pipe_cross": pipe_cross, "source": source, "engine": engine, "engine_wheel": engine_wheel,
         "block": block, "cursor": cursor, "dispenser": dispenser, "spill": spill, "workshop": workshop}
 
 if __name__ == "__main__":

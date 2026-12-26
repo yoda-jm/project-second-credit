@@ -42,7 +42,8 @@ for name, asset in (("brass", "Metal007"), ("copper", "Metal008"), ("steel", "Me
 # where the scan's paint has flaked off
 save(acg("PaintedMetal002", "Metalness").convert("L"), "paint_chip.jpg")
 for kind, ext in (("diff", "col"), ("nor_gl", "nrm"), ("rough", "rgh")):
-    save(Image.open(os.path.join(SRC, f"wood_table_worn_{kind}.jpg")), f"wood_{ext}.jpg", 88)
+    save(Image.open(os.path.join(SRC, f"dark_wood_{kind}.jpg")), f"wood_{ext}.jpg", 88)
+    save(Image.open(os.path.join(SRC, f"dark_brick_wall_{kind}_2k.jpg")), f"brick_{ext}.jpg", 86)
 # detail: R long scratches, G fingerprints, B smears
 s = ImageChops.lighter(acg("Scratches003", "Opacity").convert("L"), acg("Scratches005", "Opacity").convert("L"))
 save(Image.merge("RGB", (s, acg("Fingerprints002", "Roughness").convert("L"), acg("Smear002", "Roughness").convert("L"))),
@@ -172,6 +173,9 @@ def blueprint():
     text(1605, 1885, "SCALE 1:5", 32)
     ink = np.asarray(im.filter(ImageFilter.GaussianBlur(1.1)), dtype=float) / 255
     ink *= 0.62 + 0.38 * noise(w, 140, 8)  # an uneven print
+    gy, gx = np.mgrid[0:h, 0:w] / w
+    for axis, at in ((gx, 0.25), (gx, 0.5), (gx, 0.75), (gy, 0.5)):
+        ink *= 1 - np.exp(-((axis - at) / 0.006) ** 2) * (0.4 + 0.6 * noise(w, 90, 77))
     f = 0.55 * noise(w, 6, 11) + 0.3 * noise(w, 26, 12) + 0.15 * noise(w, 220, 13)
     base = np.array([0.125, 0.205, 0.31])[None, None] * (0.7 + 0.6 * f[..., None])
     sun = np.clip(noise(w, 3, 41) * 1.6 - 0.6, 0, 1)[..., None] * 0.35  # faded where it lay in the light
@@ -179,7 +183,7 @@ def blueprint():
     grain = np.asarray(acg("Paper001", "Roughness").convert("L").resize((w, h)), dtype=float)[..., None] / 255
     base *= 0.85 + 0.3 * (grain - grain.mean()) / max(grain.std() * 6, 1e-3)
     out = base * (1 - ink[..., None]) + np.array([0.66, 0.74, 0.8]) * ink[..., None]
-    # fold lines rubbed pale, a tea ring, a faded rim
+    # fold lines rubbed pale, the ink cracked off along them, a tea ring, a faded rim
     yy, xx = np.mgrid[0:h, 0:w] / w
     for axis, at in ((xx, 0.25), (xx, 0.5), (xx, 0.75), (yy, 0.5)):
         k = np.exp(-((axis - at) / 0.0022) ** 2) * (0.25 + 0.5 * noise(w, 60, int(at * 100) + 3))
@@ -239,14 +243,119 @@ def bench_marks():
     pale = pale.filter(ImageFilter.GaussianBlur(0.5))
     n1 = np.asarray(Image.fromarray((noise(w, 9, 3) * 255).astype("uint8")).crop((0, 0, w, h)), dtype=float) / 255
     n3 = np.asarray(Image.fromarray((noise(w, 60, 6) * 255).astype("uint8")).crop((0, 0, w, h)), dtype=float) / 255
-    grit = (np.random.default_rng(9).random((h, w)) > 0.985) * 255.0  # single grains, softened a touch
+    grit = (np.random.default_rng(9).random((h, w)) > 0.994) * 255.0  # single grains, softened a touch
     grit = np.asarray(Image.fromarray(grit.astype("uint8")).filter(ImageFilter.GaussianBlur(0.7)), dtype=float) / 255
     dust = np.clip((n1 - 0.3) * 1.4, 0, 1) * (0.28 * n3 + 1.5 * grit)
     im = np.stack([np.asarray(dark), np.asarray(pale), np.clip(dust * 255, 0, 255).astype("uint8")], -1)
     Image.fromarray(im.astype("uint8")).save(os.path.join(OUT, "bench_marks.jpg"), quality=90, subsampling=0)
 
 
+def board_marks():
+    """The leather's use, over the 10 x 7 board: R darker handling, G pale scuffs where plates were dragged, B dust by the strips."""
+    w, h = 1440, 1008
+    k = w / 10.0
+    rnd = random.Random(31)
+    dark, pale = Image.new("L", (w, h), 0), Image.new("L", (w, h), 0)
+    dd, dp = ImageDraw.Draw(dark), ImageDraw.Draw(pale)
+    for _ in range(60):
+        x, y, r = rnd.uniform(0, w), rnd.uniform(0, h), rnd.uniform(0.15, 0.7) * k
+        dd.ellipse([x - r, y - r * 0.7, x + r, y + r * 0.7], fill=rnd.randrange(30, 110))
+    dark = dark.filter(ImageFilter.GaussianBlur(26))
+    for _ in range(420):  # scuffs run along the cells: a plate slides in from the side
+        x, y, a = rnd.uniform(0, w), rnd.uniform(0, h), rnd.choice((0, 1.571)) + rnd.gauss(0, 0.12)
+        l, v = rnd.uniform(0.08, 0.7) * k, rnd.randrange(30, 150)
+        for j in range(rnd.randrange(1, 6)):
+            o = rnd.gauss(0, 5)
+            dp.line([x - o * math.sin(a), y + o * math.cos(a), x + l * math.cos(a) - o * math.sin(a), y + l * math.sin(a) + o * math.cos(a)],
+                    fill=v, width=rnd.choice((1, 1, 2)))
+    for cx in range(10):  # the plates' corners have bitten the same spots over and over
+        for cy in range(7):
+            for sx in (0.04, 0.96):
+                for sy in (0.04, 0.96):
+                    r = rnd.uniform(2, 9)
+                    x, y = (cx + sx) * k, (cy + sy) * k
+                    dp.ellipse([x - r, y - r, x + r, y + r], fill=rnd.randrange(20, 130))
+    pale = np.asarray(pale.filter(ImageFilter.GaussianBlur(1.1)), dtype=float)
+    nn = np.asarray(Image.fromarray((noise(w, 300, 15) * 255).astype("uint8")).crop((0, 0, w, h)), dtype=float) / 255
+    yy, xx = np.mgrid[0:h, 0:w] / k
+    e = np.minimum(np.abs(xx - np.round(xx)), np.abs(yy - np.round(yy)))
+    dust = np.clip(1 - e / 0.09, 0, 1) ** 1.5 * (0.2 + 0.8 * nn) * 255
+    Image.fromarray(np.stack([np.asarray(dark), pale * (0.4 + 0.6 * nn), dust], -1).clip(0, 255).astype("uint8")).save(
+        os.path.join(OUT, "board_marks.jpg"), quality=90, subsampling=0)
+
+
+def read_hdr(path):
+    data = open(path, "rb").read()
+    i = data.index(b"\n\n") + 2
+    j = data.index(b"\n", i)
+    t = data[i:j].split()
+    h, w = int(t[1]), int(t[3])
+    p, out = j + 1, np.zeros((h, w, 4), dtype=np.uint8)
+    for y in range(h):
+        assert data[p] == 2 and data[p + 1] == 2
+        p += 4
+        for c in range(4):
+            x = 0
+            while x < w:
+                n = data[p]
+                if n > 128:
+                    out[y, x:x + n - 128, c] = data[p + 1]
+                    x += n - 128
+                    p += 2
+                else:
+                    out[y, x:x + n, c] = np.frombuffer(data, np.uint8, n, p + 1)
+                    x += n
+                    p += 1 + n
+    return out[..., :3].astype(float) * np.exp2(out[..., 3].astype(float) - 136)[..., None]
+
+
+def write_hdr(path, a):
+    m = a.max(-1)
+    f, e = np.frexp(np.maximum(m, 1e-9))
+    k = np.where(m > 1e-9, f * 256 / np.maximum(m, 1e-9), 0)
+    px = np.concatenate([np.clip(a * k[..., None], 0, 255), np.where(m > 1e-9, e + 128, 0)[..., None]], -1).astype(np.uint8)
+    h, w = m.shape
+    with open(path, "wb") as o:
+        o.write(b"#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y %d +X %d\n" % (h, w))
+        o.write(px.tobytes())
+
+
+def environment():
+    """The room the metal mirrors: the photographed workshop, its white ceiling taken down to dark rafters, a paned skylight and
+    two shaded lamps overhead (what a camera looking down on brass sees in it), and our own dark bench in place of the floor."""
+    a = read_hdr(os.path.join(SRC, "artist_workshop_1k.hdr"))
+    h, w, _ = a.shape
+    el = (0.5 - (np.arange(h) + 0.5) / h)[:, None] * math.pi
+    az = ((np.arange(w) + 0.5) / w * math.tau)[None, :]
+    d = np.stack([np.cos(el) * np.cos(az), np.broadcast_to(np.sin(el), (h, w)), np.cos(el) * np.sin(az)], -1)
+    up = np.clip((np.sin(el) - 0.3) / 0.25, 0, 1)
+    a *= (1 - 0.86 * up)[..., None]
+    y = np.maximum(d[..., 1], 1e-3)
+    cx, cz = d[..., 0] / y, d[..., 2] / y  # the ceiling plane, one unit up
+    a *= np.where((d[..., 1] > 0.3) & (np.abs((cx * 2.2) % 1 - 0.5) < 0.09), 0.35, 1.0)[..., None]  # rafters
+
+    def pane(x0, x1, z0, z1, nx, nz, colour):
+        u, v = (cx - x0) / (x1 - x0), (cz - z0) / (z1 - z0)
+        inside = (d[..., 1] > 0.05) & (u > 0) & (u < 1) & (v > 0) & (v < 1)
+        bar = (np.abs(u * nx - np.round(u * nx)) < 0.05) | (np.abs(v * nz - np.round(v * nz)) < 0.05)
+        sky = np.array(colour) * (0.75 + 0.5 * v[..., None])
+        a[inside & ~bar] = sky[inside & ~bar]
+        a[inside & bar] = (0.02, 0.018, 0.015)
+
+    pane(-0.95, 0.15, -0.75, 0.05, 4, 3, (7.0, 7.6, 8.6))
+    pane(0.75, 1.5, -0.35, 0.55, 2, 3, (3.2, 3.5, 4.0))
+    for x, z in ((0.45, 0.8), (-0.6, 0.95)):
+        r = np.hypot(cx - x, cz - z)
+        a[(d[..., 1] > 0.1) & (r < 0.13)] = (16.0, 10.5, 5.5)
+        a[(d[..., 1] > 0.1) & (r >= 0.13) & (r < 0.2)] = (0.5, 0.3, 0.12)
+    down = np.clip(-np.sin(el) / 0.12, 0, 1)[..., None]
+    bench = np.array([0.055, 0.034, 0.02]) * (0.7 + 0.6 * noise(w, 40, 3)[:h, :, None])
+    write_hdr(os.path.join(OUT, "workshop_env.hdr"), a * (1 - down) + bench * down)
+
+
 dial()
 blueprint()
 bench_marks()
+board_marks()
+environment()
 print("\n".join(f"{os.path.getsize(os.path.join(OUT, f)) // 1024:6d} KB  {f}" for f in sorted(os.listdir(OUT))))

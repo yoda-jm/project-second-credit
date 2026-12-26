@@ -10,19 +10,21 @@ const GLASS := preload("res://games/brassflow/shaders/photo_glass.gdshader")
 
 ## The scans' mean colours, so contrast can be turned up or down about them.
 const MEAN := {"brass": Color(0.80, 0.62, 0.32), "copper": Color(0.71, 0.51, 0.39), "iron": Color(0.37, 0.37, 0.38),
-	"steel": Color(0.58, 0.59, 0.61), "wood": Color(0.35, 0.2, 0.08), "leather": Color(0.24, 0.14, 0.11),
-	"paper": Color(0.96, 0.96, 0.95), "paint": Color(0.2, 0.4, 0.85)}
+	"steel": Color(0.58, 0.59, 0.61), "wood": Color(0.42, 0.19, 0.11), "leather": Color(0.24, 0.14, 0.11),
+	"paper": Color(0.96, 0.96, 0.95), "brick": Color(0.39, 0.33, 0.26), "paint": Color(0.2, 0.4, 0.85)}
 
 ## What things are made of. "scan" picks the texture set; the rest are the shader's uniforms.
 const KINDS := {
-	"brass": {"scan": "brass", "metallic": 1.0, "scale": 0.8, "tint": Color(1.08, 1.12, 1.12), "saturation": 0.92, "contrast": 0.85, "rough_lo": 0.09,
-		"rough_hi": 0.95, "bump": 0.5, "edge": 0.55, "edge_col": Color(0.96, 0.82, 0.52), "edge_rough": 0.16, "dirt": 0.85,
-		"tarnish": 0.75, "tarnish_col": Color(0.6, 0.5, 0.4), "scratches": 0.5, "fingers": 0.18},
-	"copper": {"scan": "copper", "metallic": 1.0, "scale": 0.7, "tint": Color(1.27, 1.14, 1.2), "saturation": 1.15, "contrast": 1.0,
-		"rough_lo": 0.12, "rough_hi": 0.7, "bump": 0.5, "edge": 0.5, "edge_col": Color(0.98, 0.73, 0.58), "edge_rough": 0.18,
-		"dirt": 0.8, "tarnish": 0.8, "tarnish_col": Color(0.58, 0.44, 0.38), "scratches": 0.5, "fingers": 0.2},
-	"iron": {"scan": "iron", "metallic": 0.9, "scale": 1.7, "tint": Color(0.95, 0.91, 0.86), "contrast": 1.4, "rough_lo": 0.3,
-		"rough_hi": 0.9, "bump": 1.2, "edge": 0.5, "edge_col": Color(0.55, 0.54, 0.52), "edge_rough": 0.32, "dirt": 0.7,
+	"brick": {"scan": "brick", "scale": 0.24, "tint": Color(0.9, 0.78, 0.7), "contrast": 0.6, "rough_lo": 0.45, "rough_hi": 1.0,
+		"bump": 1.4, "edge": 0.0, "dirt": 0.5},
+	"brass": {"scan": "brass", "metallic": 1.0, "scale": 0.8, "tint": Color(1.02, 1.08, 1.12), "saturation": 0.8, "contrast": 0.6, "rough_lo": 0.06,
+		"rough_hi": 0.8, "bump": 0.4, "edge": 0.28, "edge_col": Color(0.9, 0.79, 0.54), "edge_rough": 0.16, "dirt": 0.85,
+		"tarnish": 0.8, "tarnish_col": Color(0.5, 0.42, 0.34), "scratches": 0.18, "fingers": 0.18},
+	"copper": {"scan": "copper", "metallic": 1.0, "scale": 0.7, "tint": Color(1.18, 1.0, 0.95), "saturation": 1.1, "contrast": 0.9,
+		"rough_lo": 0.08, "rough_hi": 0.62, "bump": 0.5, "edge": 0.5, "edge_col": Color(0.98, 0.73, 0.58), "edge_rough": 0.18,
+		"dirt": 0.8, "tarnish": 0.8, "tarnish_col": Color(0.52, 0.4, 0.34), "scratches": 0.18, "fingers": 0.2},
+	"iron": {"scan": "iron", "metallic": 0.9, "scale": 2.6, "tint": Color(0.72, 0.7, 0.66), "contrast": 1.3, "rough_lo": 0.26,
+		"rough_hi": 0.8, "bump": 0.8, "edge": 0.5, "edge_col": Color(0.55, 0.54, 0.52), "edge_rough": 0.32, "dirt": 0.7,
 		"dirt_col": Color(0.09, 0.05, 0.03), "scratches": 0.6, "fingers": 0.12},
 	"steel": {"scan": "steel", "metallic": 1.0, "scale": 0.7, "tint": Color(0.95, 0.94, 0.92), "contrast": 1.5, "rough_lo": 0.12,
 		"rough_hi": 0.6, "bump": 0.7, "edge": 0.4, "edge_col": Color(0.85, 0.85, 0.84), "edge_rough": 0.2, "dirt": 0.8,
@@ -34,20 +36,20 @@ const KINDS := {
 	"enamel": {"scan": "", "metallic": 0.0, "tint": Color(0.83, 0.81, 0.74), "rough_lo": 0.18, "rough_hi": 0.18, "bump": 0.0,
 		"edge": 0.7, "edge_col": Color(0.06, 0.06, 0.07), "edge_metal": 0.3, "edge_rough": 0.6, "dirt": 0.5, "coat": 0.5,
 		"scratches": 0.3, "fingers": 0.25},
-	"wood": {"scan": "wood", "by_uv2": true, "tint": Color(0.80, 0.84, 0.86), "contrast": 1.3, "saturation": 0.78, "rough_lo": 0.22,
+	"wood": {"scan": "wood", "by_uv2": true, "tint": Color(0.68, 0.8, 0.72), "contrast": 1.2, "saturation": 0.66, "rough_lo": 0.24,
 		"rough_hi": 0.95, "bump": 1.0, "edge": 0.3, "edge_col": Color(0.42, 0.27, 0.15), "edge_metal": 0.0, "edge_rough": 0.6,
 		"dirt": 0.9, "scratches": 0.5, "fingers": 0.15, "specular": 0.45},
-	"crate": {"scan": "wood", "by_uv2": true, "tint": Color(1.5, 1.35, 1.15), "contrast": 1.2, "saturation": 0.7, "rough_lo": 0.45,
+	"crate": {"scan": "wood", "by_uv2": true, "tint": Color(1.15, 1.45, 1.25), "contrast": 1.0, "saturation": 0.55, "rough_lo": 0.45,
 		"rough_hi": 1.0, "edge": 0.35, "edge_col": Color(0.55, 0.42, 0.28), "edge_metal": 0.0, "edge_rough": 0.8, "dirt": 0.8},
-	"ash": {"scan": "wood", "by_uv2": true, "tint": Color(1.9, 1.75, 1.6), "contrast": 0.8, "saturation": 0.75, "rough_lo": 0.25,
+	"ash": {"scan": "wood", "by_uv2": true, "tint": Color(1.45, 1.8, 1.55), "contrast": 0.6, "saturation": 0.5, "rough_lo": 0.25,
 		"rough_hi": 0.8, "edge": 0.2, "edge_col": Color(0.5, 0.35, 0.2), "edge_metal": 0.0, "edge_rough": 0.5, "dirt": 0.8,
 		"fingers": 0.3},
-	"leather": {"scan": "leather", "by_uv2": true, "saturation": 0.0, "tint": Color(0.24, 0.66, 0.4), "contrast": 1.2,
-		"rough_lo": 0.3, "rough_hi": 0.75, "bump": 1.3, "edge": 0.0, "dirt": 0.75, "scratches": 0.25, "fingers": 0.2,
+	"leather": {"scan": "leather", "by_uv2": true, "saturation": 0.0, "tint": Color(0.34, 0.74, 0.5), "contrast": 1.2,
+		"rough_lo": 0.25, "rough_hi": 0.75, "bump": 1.3, "edge": 0.0, "dirt": 0.45, "scratches": 0.25, "fingers": 0.2,
 		"specular": 0.45},
 	"coffee": {"scan": "", "tint": Color(0.05, 0.024, 0.012), "rough_lo": 0.05, "rough_hi": 0.05, "edge": 0.0, "dirt": 0.0,
 		"specular": 0.5},
-	"paper": {"scan": "paper", "by_uv2": true, "rough_lo": 0.75, "rough_hi": 1.0, "bump": 0.8, "edge": 0.0, "dirt": 0.4,
+	"paper": {"scan": "paper", "by_uv2": true, "rough_lo": 0.75, "rough_hi": 1.0, "bump": 0.12, "edge": 0.0, "dirt": 0.4,
 		"specular": 0.25},
 	"dial": {"scan": "", "by_uv2": true, "rough_lo": 0.55, "rough_hi": 0.55, "bump": 0.0, "edge": 0.0, "dirt": 0.5,
 		"specular": 0.3},
@@ -67,7 +69,7 @@ static func kind_of(mat_name: String) -> String:
 		return NAMES[mat_name]
 	if mat_name.contains("glow") or mat_name.begins_with("bottle"):
 		return ""
-	for k in ["glass", "brass", "copper", "iron", "steel", "red"]:
+	for k in ["brick", "glass", "brass", "copper", "iron", "steel", "red"]:
 		if mat_name.contains(k):
 			return k
 	return ""
@@ -78,7 +80,7 @@ static func get_material(mat_name: String, mask: String) -> Material:
 	var kind := kind_of(mat_name)
 	if kind == "":
 		return null
-	var key := kind + "|" + mask
+	var key := (mat_name if kind in ["wood", "leather", "glass"] else kind) + "|" + mask
 	if _cache.has(key):
 		return _cache[key]
 	var m := ShaderMaterial.new()
@@ -86,6 +88,7 @@ static func get_material(mat_name: String, mask: String) -> Material:
 	if kind == "glass":
 		m.shader = GLASS
 		m.set_shader_parameter("t_detail", load(T + "detail.jpg"))
+		m.set_shader_parameter("bend", 0.012 if mat_name == "source_glass" else 0.035)
 		return m
 	if kind == "liquid":
 		m.shader = LIQUID
@@ -95,6 +98,11 @@ static func get_material(mat_name: String, mask: String) -> Material:
 		m.set_shader_parameter("has_marks", true)
 		m.set_shader_parameter("t_marks", load(T + "bench_marks.jpg"))
 		m.set_shader_parameter("marks_box", Vector4(-6.5, -4.4, 23.0, 14.9))
+	elif mat_name == "board_leather":
+		m.set_shader_parameter("has_marks", true)
+		m.set_shader_parameter("t_marks", load(T + "board_marks.jpg"))
+		m.set_shader_parameter("marks_box", Vector4(0.0, 0.0, 10.0, 7.0))
+		m.set_shader_parameter("marks_pale", Color(0.24, 0.31, 0.25))
 	var d: Dictionary = KINDS["paper" if kind == "print" else kind]
 	for k in d:
 		if k != "scan" and k != "chip":

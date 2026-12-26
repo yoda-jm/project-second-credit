@@ -14,6 +14,7 @@ uniform sampler2D t_chip : hint_default_black, filter_linear_mipmap_anisotropic,
 uniform sampler2D t_marks : hint_default_black, filter_linear_mipmap_anisotropic, repeat_disable;  // R stains G cuts B dust
 uniform bool has_marks = false;
 uniform vec4 marks_box = vec4(0.0, 0.0, 1.0, 1.0);  // x, z, width, depth in object space
+uniform vec3 marks_pale : source_color = vec3(0.34, 0.25, 0.17);
 uniform bool by_uv2 = false;
 uniform bool has_mask = false;
 uniform bool has_chip = false;
@@ -122,10 +123,10 @@ void fragment() {
 		vec3 k = texture(t_marks, (opos.xz - marks_box.xy) / marks_box.zw).rgb;
 		col = mix(col, col * vec3(0.24, 0.2, 0.18), clamp(k.r * 1.25, 0.0, 0.92));
 		r = mix(r, r * 0.6, k.r * step(k.r, 0.6));
-		col = mix(col, vec3(0.34, 0.25, 0.17), k.g * 0.45);
+		col = mix(col, marks_pale, k.g * 0.26);
 		r += k.g * 0.25;
-		col = mix(col, vec3(0.42, 0.36, 0.28), k.b * 0.32);
-		r = mix(r, 0.95, k.b * 0.7);
+		col = mix(col, vec3(0.3, 0.25, 0.19), k.b * 0.12);
+		r = mix(r, 0.9, k.b * 0.45);
 	}
 	// grime
 	col = mix(col, dirt_col, grime);
@@ -139,9 +140,10 @@ void fragment() {
 	// where the surface bends inside a pixel, its highlight widens instead of sparkling
 	vec3 nx = dFdx(n_view), ny = dFdy(n_view);
 	float bendy = min(0.5 * (dot(nx, nx) + dot(ny, ny)), 0.22);
-	ROUGHNESS = clamp(sqrt(r * r + bendy), 0.04, 1.0);
+	// (never a perfect mirror: the key light's glint would overflow the frame buffer and leave black pixels)
+	ROUGHNESS = clamp(sqrt(r * r + bendy), 0.13, 1.0);
 	AO = occ;
 	AO_LIGHT_AFFECT = 0.55;
 	CLEARCOAT = coat * (1.0 - bare) * (1.0 - grime);
-	CLEARCOAT_ROUGHNESS = coat_rough + det.g * 0.15 * fingers;
+	CLEARCOAT_ROUGHNESS = max(coat_rough, 0.13) + det.g * 0.15 * fingers;
 }

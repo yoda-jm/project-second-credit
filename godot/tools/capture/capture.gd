@@ -54,7 +54,10 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	_frame += 1
 	Engine.max_fps = 0  # Settings caps at the display rate: not for a measure
-	Engine.time_scale = 10.0 if _frame <= _warp else 1.0
+	if _frame <= _warp:
+		Engine.time_scale = 10.0
+	elif _frame == _warp + 1:  # after that the game may slow time itself
+		Engine.time_scale = 1.0
 	if _cam.size() == 7:
 		_look()
 	if _frame == _frames / 2:

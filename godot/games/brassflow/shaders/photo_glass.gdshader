@@ -7,7 +7,7 @@ uniform sampler2D t_detail : hint_default_black, filter_linear_mipmap_anisotropi
 uniform sampler2D screen : hint_screen_texture, filter_linear, repeat_disable;
 uniform vec3 tint : source_color = vec3(0.62, 0.86, 0.76);
 uniform float bend = 0.035;
-uniform float marks = 0.6;
+uniform float marks = 0.35;
 varying vec3 opos;
 varying vec3 onrm;
 
@@ -24,7 +24,7 @@ void fragment() {
 	float c = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	float e = 1.0 - c;
 	float f = 0.04 + 0.96 * pow(e, 5.0);
-	float haze = clamp((d.g * 0.5 + d.r * 0.7 + d.b * 0.25) * marks, 0.0, 1.0);
+	float haze = clamp((d.g * 0.6 + d.r * 0.12 + d.b * 0.3) * marks, 0.0, 1.0);
 	// the wall: a dark line, then the bright inner edge, close to the outline
 	float wall = smoothstep(0.55, 0.8, e) * (1.0 - smoothstep(0.86, 0.97, e));
 	float inner = smoothstep(0.5, 0.58, e) * (1.0 - smoothstep(0.58, 0.7, e));

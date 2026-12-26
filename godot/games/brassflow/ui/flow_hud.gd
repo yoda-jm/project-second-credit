@@ -20,6 +20,7 @@ var _turn := 0.0
 ## one-time tips: the cross (the first time one is next), loose ends (the first time the glow flows)
 var _tip := ""
 var _tip_t := 0.0
+var _shown := 0.0
 var _seen := {}
 
 
@@ -71,6 +72,9 @@ func _draw() -> void:
 	if e == null:
 		return
 	var vp := size
+	if game.finale_left > 0.0:
+		_draw_finale(e, vp)
+		return
 	HudKit.panel(self, Rect2(24, 16, 300, 84), ACCENT)
 	HudKit.stat(self, 48, 20, "SCORE", "%07d" % e.score, HudKit.GOLD, HudKit.LEFT)
 	HudKit.panel(self, Rect2(vp.x - 324, 16, 300, 84), ACCENT)
@@ -125,6 +129,18 @@ func _draw() -> void:
 		HudKit.hints(self, Vector2(vp.x * 0.42, vp.y - 50), [["ARROWS", "MOVE"], ["SPACE", "LAY"], ["R", "TURN"], ["F", "FAST FLOW"]])
 	if game.demo:
 		HudKit.text(self, Vector2(vp.x * 0.42, vp.y - 30), "DEMO  -  PRESS ANY KEY TO PLAY", 20, HudKit.INK, HudKit.label_font(), HudKit.CENTER)
+
+
+## Over the end-of-level show: next to nothing, then the result once the engine runs.
+func _draw_finale(e: FlowEngine, vp: Vector2) -> void:
+	if game.finale_arrived:
+		_shown = minf(1.0, _shown + get_process_delta_time() * 1.5)
+		HudKit.banner(self, vp, vp.y * 0.84, "ENGINE RUNNING!", "%d PIECES  -  BONUS %d" % [e.filled, FlowEngine.EXIT_BONUS + maxi(0, e.filled - e.length) * 50],
+			HudKit.GOLD, _shown)
+	else:
+		_shown = 0.0
+	if not game.demo:
+		HudKit.text(self, Vector2(vp.x - 40, vp.y - 28), "ANY KEY  -  SKIP", 16, Color(HudKit.INK, 0.6), HudKit.label_font(), HudKit.RIGHT)
 
 
 ## The board from above, and the dispenser's next pieces at its left.

@@ -55,9 +55,9 @@ var _moon_spots: Array[SpotLight3D] = []
 ## glow_threshold, saturation, contrast, night (true: keep the board's own glows strong).
 func environment() -> Dictionary:
 	return {
-		"env_energy": 0.75, "env_turn": 200.0,
-		"sun_color": Color("#ffd9a8"), "sun_rotation": Vector3(-50, -38, 0), "sun_energy": 2.6,
-		"ambient_energy": 0.42,
+		"env_energy": 0.9, "env_turn": 0.0,
+		"sun_color": Color("#ffd9a8"), "sun_rotation": Vector3(-50, -38, 0), "sun_energy": 3.3,
+		"ambient_energy": 0.36,
 		"fog_color": Color("#3a2a20"), "fog_density": 0.006, "fog_sun_scatter": 0.0,
 		"exposure": 1.0, "glow_intensity": 0.6, "glow_threshold": 1.0, "saturation": 1.08, "contrast": 1.06,
 		"night": true,
@@ -72,7 +72,7 @@ static func make_environment(d: Dictionary) -> Environment:
 	sm.panorama = load("res://games/brassflow/art/textures/workshop_env.hdr")
 	sm.energy_multiplier = d["env_energy"]
 	sky.sky_material = sm
-	sky.radiance_size = Sky.RADIANCE_SIZE_256
+	sky.radiance_size = Sky.RADIANCE_SIZE_512
 	env.sky = sky
 	env.background_mode = Environment.BG_SKY
 	env.sky_rotation = Vector3(0, deg_to_rad(d["env_turn"]), 0)
@@ -111,9 +111,10 @@ static func setup_sun(sun: DirectionalLight3D, d: Dictionary) -> void:
 	sun.light_energy = d["sun_energy"]
 	sun.light_angular_distance = 1.6  # a lamp, not a star: shadows soften as they stretch
 	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 32.0
-	sun.shadow_bias = 0.02
-	sun.shadow_normal_bias = 0.7
+	sun.shadow_bias = 0.045
+	sun.shadow_normal_bias = 1.1
 
 
 func build() -> void:
@@ -141,7 +142,6 @@ func build() -> void:
 	_add_lights()
 	_add_steam()
 	_add_bubbles()
-	_add_probe()
 	_apply(0.0)
 
 
@@ -179,7 +179,7 @@ func _dress(r: Node3D) -> void:
 func _material_for(mn: String, src: Material) -> Material:
 	match mn:
 		"brick":
-			return _shader("brass_brick")
+			return FlowPhotoMat.get_material("brick", "")
 		"floor_wood":
 			var m := _shader("brass_wood")
 			m.set_shader_parameter("tint_a", Color(0.3, 0.17, 0.09))
@@ -251,10 +251,9 @@ func _add_lights() -> void:
 		l.name = "lamp_light_%d" % i
 		l.position = a.position + Vector3(0, -0.35, 0)
 		l.light_color = LAMP
-		l.light_energy = 1.3 if i < 3 else 0.7
+		l.light_energy = 0.55 if i < 3 else 0.5
 		l.omni_range = 13.0
 		l.omni_attenuation = 1.2
-		l.shadow_enabled = i == 1
 		l.light_specular = 0.8
 		add_child(l)
 		_lamps.append(l)
@@ -384,24 +383,6 @@ func _add_bubbles() -> void:
 	pm.color_ramp = gt
 
 
-## What the metal mirrors: the photographed workshop above, and (drawn once) our own bench, board and tools below.
-func _add_probe() -> void:
-	for n in ["bench", "board_bed", "board_grid", "board_frame", "props"]:
-		var mi := root.find_child(n, true, false) as VisualInstance3D
-		if mi:
-			mi.layers |= 1 << 10
-	var p := ReflectionProbe.new()
-	p.position = Vector3(5.0, 3.0, 3.0)
-	p.size = Vector3(26.0, 8.0, 18.0)
-	p.origin_offset = Vector3(0.0, -1.4, 0.0)
-	p.box_projection = true
-	p.cull_mask = 1 << 10
-	p.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
-	p.update_mode = ReflectionProbe.UPDATE_ONCE
-	p.max_distance = 40.0
-	add_child(p)
-
-
 ## 0..1: how close the glow is to spilling. The vents hiss harder, the lamps flicker towards red, the alarm lamp
 ## glows and throbs. Eased on the workshop's clock, so it may be set every frame.
 func alarm(level: float) -> void:
@@ -439,7 +420,7 @@ func _apply(delta: float) -> void:
 	for i in _lamps.size():
 		var l := _lamps[i]
 		l.light_color = lamp_col
-		l.light_energy = (2.4 if i < 3 else 1.6) * flick * (1.0 + 0.03 * sin(_t * 1.7 + i))
+		l.light_energy = (1.2 if i < 3 else 0.9) * flick * (1.0 + 0.03 * sin(_t * 1.7 + i))
 	if _lamp_mat:
 		_lamp_mat.emission = lamp_col
 		_lamp_mat.emission_energy_multiplier = 6.0 * flick
