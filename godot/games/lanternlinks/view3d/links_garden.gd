@@ -11,6 +11,7 @@ const C = preload("res://games/lanternlinks/view3d/links_course.gd")
 const M := "res://games/lanternlinks/art/models/"
 const SH := "res://games/lanternlinks/shaders/"
 const LANTERN := Color(1.0, 0.66, 0.36)
+const SUNWARD := Vector2(-0.77, -0.64)   ## where the sun stands at the start of the evening
 const TURN := 0.0            ## which way the photographed dusk faces: its bright side where the sun goes down
 
 
@@ -41,13 +42,14 @@ func build() -> void:
 	env.glow_enabled = true
 	env.glow_intensity = 0.55
 	env.glow_bloom = 0.02
-	env.glow_hdr_threshold = 1.2
+	env.glow_hdr_threshold = 1.7
 	env.fog_enabled = true
 	env.fog_sky_affect = 0.0
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 1.06
 	env.adjustment_contrast = 1.1
-	env.ssao_radius = 0.45
+	env.ssao_radius = 0.3
+	env.ssao_intensity = 4.0
 	env.ssr_enabled = not Look.compat()
 	env.ssr_max_steps = 48
 	_we = WorldEnvironment.new()
@@ -56,7 +58,9 @@ func build() -> void:
 	sun = DirectionalLight3D.new()
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 30.0
-	sun.shadow_blur = 1.5
+	sun.shadow_blur = 1.2
+	sun.shadow_bias = 0.06
+	sun.shadow_normal_bias = 1.8
 	add_child(sun)
 	moon = DirectionalLight3D.new()
 	moon.shadow_enabled = true
@@ -114,7 +118,7 @@ func build() -> void:
 	_flies.scale_amount_min = 0.6
 	_flies.scale_amount_max = 1.0
 	var q := QuadMesh.new()
-	q.size = Vector2.ONE * 0.06
+	q.size = Vector2.ONE * 0.022
 	_flies.mesh = q
 	_flies.material_override = Fx.material("glow", Color(0.85, 1.0, 0.45))
 	var fade := Gradient.new()
@@ -222,7 +226,7 @@ func dress(course: LinksCourse, index: int) -> void:
 		posts.append(lamp_at - Vector3(0, 0.1, 0))
 		var l := OmniLight3D.new()
 		l.light_color = LANTERN
-		l.omni_range = 4.0
+		l.omni_range = 5.5
 		l.omni_attenuation = 1.4
 		l.position = lamp_at - Vector3(0, 0.05, 0)
 		l.shadow_enabled = k % 3 == 0 and not Look.compat()
@@ -276,7 +280,7 @@ func dress(course: LinksCourse, index: int) -> void:
 	# trees further out, shrubs and rocks near the course, garden pieces
 	var placed: Array[Vector2] = []
 	for k in 16:
-		var p2 := _around(box, rng, 4.8, 13.0, placed, 2.6)
+		var p2 := _around(box, rng, 6.4, 14.0, placed, 2.6)
 		if p2.x > -1000.0:
 			_put(["tree_jacaranda", "tree_oak", "tree_slim"][rng.randi() % 3], p2, rng, rng.randf_range(0.85, 1.25))
 	for k in 18:
@@ -298,7 +302,9 @@ func dress(course: LinksCourse, index: int) -> void:
 				_dress.add_child(sl)
 				_lights.append(sl)
 	_flowers(hole, rng)
-	_grass(box, rng)
+	_grass(box, hole, rng)
+	if not Look.compat():
+		_blades(box, rng)
 	_flies.position = Vector3(w * 0.5, 0.5, h * 0.5)
 	_flies.emission_box_extents = Vector3(w * 0.5 + 2.0, 0.8, h * 0.5 + 2.0)
 	set_time(_tod_target, true)
@@ -324,6 +330,9 @@ func _around(box: Rect2, rng: RandomNumberGenerator, r0: float, r1: float, place
 		var q := p.clamp(box.position, box.end)
 		var d := p.distance_to(q)
 		if d < r0 or d > r1:
+			continue
+		# nothing big between the evening sun and the course
+		if r1 > 6.0 and (p - box.get_center()).normalized().dot(SUNWARD) > 0.8:
 			continue
 		if placed.any(func(o): return o.distance_to(p) < gap):
 			continue
@@ -383,9 +392,7 @@ func _string_lights(posts: Array[Vector3], rng: RandomNumberGenerator) -> void:
 			prev = p
 			if s > 0 and s < n:
 				pts.append(p - Vector3(0, 0.03, 0))
-				var c := Color(1.0, 0.85, 0.6)
-				if rng.randf() < 0.3:
-					c = [Color(1.0, 0.55, 0.5), Color(0.6, 0.85, 1.0), Color(0.75, 1.0, 0.6), Color(1.0, 0.8, 0.4)][rng.randi() % 4]
+				var c := Color.WHITE * rng.randf_range(0.7, 1.0)
 				cols.append(c)
 	mm.instance_count = pts.size()
 	for i in pts.size():
@@ -437,7 +444,7 @@ func _crowd(name: String, xs: Array[Transform3D], shadows := true) -> void:
 ## The beds (the wall cells): ground cover with flowers coming through it, planted in drifts of one kind.
 func _flowers(hole: LinksHole, rng: RandomNumberGenerator) -> void:
 	var xs := {}
-	for n in ["clover_a", "clover_b", "gazania_a", "gazania_b", "periwinkle_a", "periwinkle_b", "mauve_a"]:
+	for n in ["clover_a", "clover_b", "gazania_a", "gazania_b", "periwinkle_a", "periwinkle_b", "mauve_a", "grass_a", "grass_c"]:
 		var a: Array[Transform3D] = []
 		xs[n] = a
 	var drift := FastNoiseLite.new()
@@ -448,29 +455,105 @@ func _flowers(hole: LinksHole, rng: RandomNumberGenerator) -> void:
 			if hole.kind[y * hole.w + x] != H.WALL:
 				continue
 			var bed := _course._bed(x, y) if _course else H.CELL
-			for k in 5:
+			for k in 3:
 				var p := Vector2(x + 0.5 + rng.randf_range(-0.2, 0.2), y + 0.5 + rng.randf_range(-0.2, 0.2)) * H.CELL
-				var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.4, 0.65))
+				var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.32, 0.7))
 				xs[["clover_a", "clover_b"][rng.randi() % 2]].append(Transform3D(b, Vector3(p.x, bed - 0.012, p.y)))
 			var v := drift.get_noise_2d(x, y)
+			for k in 3:
+				var g := Vector2(x + rng.randf(), y + rng.randf()) * H.CELL
+				xs[["grass_a", "grass_c"][k % 2]].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.5, 1.1)), Vector3(g.x, bed - 0.006, g.y)))
+			if rng.randf() < 0.16:      # a little evergreen now and then
+				var low: Node3D = _inst(["bush_round", "bush_tall"][rng.randi() % 2])
+				low.position = Vector3((x + 0.5) * H.CELL, bed - 0.02, (y + 0.5) * H.CELL)
+				low.rotation.y = rng.randf() * TAU
+				low.scale = Vector3.ONE * rng.randf_range(0.22, 0.36)
+				_dress.add_child(low)
+				continue
 			var kinds: Array = ["gazania_a", "gazania_b"] if v < -0.08 else (["periwinkle_a", "periwinkle_b"] if v < 0.12 else ["mauve_a", "mauve_a"])
 			for k in (2 if rng.randf() < 0.75 else 0):
 				var p2 := Vector2(x + 0.5 + rng.randf_range(-0.22, 0.22), y + 0.5 + rng.randf_range(-0.22, 0.22)) * H.CELL
-				var b2 := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.65, 0.95))
+				var b2 := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.55, 1.15))
 				xs[kinds[k]].append(Transform3D(b2, Vector3(p2.x, bed - 0.004, p2.y)))
 	for n in xs:
-		_crowd(n, xs[n], not n.begins_with("clover"))
+		_crowd(n, xs[n], not n.begins_with("clover") and not n.begins_with("grass"))
+
+
+## Short blades all over the lawn round the course: tufts in squares of 2 m, so that what the camera cannot see costs nothing.
+func _blades(box: Rect2, rng: RandomNumberGenerator) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for b in 13:
+		var a := rng.randf() * TAU
+		var at := Vector3(cos(a), 0, sin(a)) * rng.randf() * 0.05
+		var tall := rng.randf_range(0.04, 0.085)
+		var lean := Vector3(cos(a * 3.1), 0, sin(a * 3.1)) * tall * rng.randf_range(0.2, 0.8)
+		var side := Vector3(cos(a * 5.3), 0, sin(a * 5.3)) * 0.0036
+		var u := rng.randf()
+		var mid := at + lean * 0.35 + Vector3(0, tall * 0.6, 0)
+		var tip := at + lean + Vector3(0, tall, 0)
+		for v in [[at - side, 0.0], [at + side, 0.0], [mid + side * 0.8, 0.6], [at - side, 0.0], [mid + side * 0.8, 0.6], [mid - side * 0.8, 0.6],
+				[mid - side * 0.8, 0.6], [mid + side * 0.8, 0.6], [tip, 1.0]]:
+			st.set_normal(Vector3.UP)
+			st.set_uv(Vector2(u, v[1]))
+			st.add_vertex(v[0])
+	var mesh := st.commit()
+	var mat := ShaderMaterial.new()
+	mat.shader = load(SH + "links_blade.gdshader")
+	for m in ["col", "nrm", "rgh"]:
+		mat.set_shader_parameter("t_" + m, load(LinksPhoto.T + "lawn_" + m + ".jpg"))
+	mat.set_shader_parameter("box", Vector4(box.position.x, box.position.y, box.size.x, box.size.y))
+	var area := box.grow(4.5)
+	var step := 2.0
+	var y := area.position.y
+	while y < area.end.y:
+		var x := area.position.x
+		while x < area.end.x:
+			var mid := Vector2(x + step * 0.5, y + step * 0.5)
+			var d := mid.distance_to(mid.clamp(box.position, box.end))
+			var n := int(lerpf(420.0, 90.0, clampf(d / 4.5, 0.0, 1.0)))
+			var xs: Array[Transform3D] = []
+			for k in n:
+				var p := Vector2(x, y) + Vector2(rng.randf(), rng.randf()) * step
+				if box.grow(-0.35).has_point(p):
+					continue
+				var s := rng.randf_range(0.6, 1.25)
+				xs.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s * 1.2, s, s * 1.2)), Vector3(p.x, C.GROUND, p.y)))
+			if not xs.is_empty():
+				var mm := MultiMesh.new()
+				mm.transform_format = MultiMesh.TRANSFORM_3D
+				mm.mesh = mesh
+				mm.instance_count = xs.size()
+				for i in xs.size():
+					mm.set_instance_transform(i, xs[i])
+				var mi := MultiMeshInstance3D.new()
+				mi.multimesh = mm
+				mi.material_override = mat
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				_dress.add_child(mi)
+			x += step
+		y += step
 
 
 ## Longer grass where the mower doesn't reach: thick at the foot of the plinth, thinning out over the lawn.
-func _grass(box: Rect2, rng: RandomNumberGenerator) -> void:
+func _grass(box: Rect2, hole: LinksHole, rng: RandomNumberGenerator) -> void:
 	var xs: Array = [[] as Array[Transform3D], [] as Array[Transform3D], [] as Array[Transform3D]]
-	for k in 2600:
-		var out := box.grow(rng.randf_range(0.03, 1.0) if k % 3 == 0 else rng.randf_range(0.2, 5.0))
-		var p := _perimeter(out, rng.randf() * 1000.0)
-		var tall := rng.randf_range(0.5, 1.0) * (0.95 if k % 3 == 0 else 0.55)
+	var put := func(p: Vector2, tall: float) -> void:
 		var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(tall * 1.3, tall, tall * 1.3))
-		xs[k % 3].append(Transform3D(b, Vector3(p.x, C.GROUND - 0.005, p.y)))
+		xs[rng.randi() % 3].append(Transform3D(b, Vector3(p.x, C.GROUND - 0.005, p.y)))
+	# along every foot of the plinth
+	for y in hole.h:
+		for x in hole.w:
+			if hole.kind[y * hole.w + x] == H.OUT:
+				continue
+			for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var q := Vector2i(x, y) + d
+				if q.x >= 0 and q.y >= 0 and q.x < hole.w and q.y < hole.h and hole.kind[q.y * hole.w + q.x] != H.OUT:
+					continue
+				var mid := (Vector2(x + 0.5, y + 0.5) + Vector2(d) * 0.5) * H.CELL
+				for k in 5:
+					var out := 0.02 + 0.3 * pow(rng.randf(), 2.0)
+					put.call(mid + Vector2(-d.y, d.x) * rng.randf_range(-0.5, 0.5) * H.CELL + Vector2(d) * out, rng.randf_range(0.5, 1.0) * lerpf(1.15, 0.45, out / 0.32))
 	for i in 3:
 		_crowd(["grass_a", "grass_b", "grass_c"][i], xs[i], false)
 
@@ -502,12 +585,17 @@ func _apply() -> void:
 	var sd := Basis.from_euler(Vector3(deg_to_rad(-elev), deg_to_rad(az), 0)) * Vector3(0, 0, 1)
 	sky_mat.set_shader_parameter("sun_dir", sd)
 	sky_mat.set_shader_parameter("gain", _k3(t, Vector3(1.5, 1.12, 0.86), Vector3(1.05, 0.78, 0.8), Vector3(0.022, 0.035, 0.085)))
-	sky_mat.set_shader_parameter("land", _k3(t, Vector3(1.75, 1.35, 0.85), Vector3(0.75, 0.62, 0.62), Vector3(0.035, 0.045, 0.075)))
+	sky_mat.set_shader_parameter("land", _k3(t, Vector3(3.6, 2.7, 1.6), Vector3(1.7, 1.35, 1.25), Vector3(0.035, 0.045, 0.075)))
 	sky_mat.set_shader_parameter("glow", _k3(t, Vector3(1.6, 0.85, 0.3), Vector3(1.3, 0.42, 0.16), Vector3(0.0, 0.0, 0.0)))
 	sky_mat.set_shader_parameter("stars", smoothstep(0.6, 1.0, t))
+	if _course:
+		for u in ["gain", "land"]:
+			_course.water_mat.set_shader_parameter(u, sky_mat.get_shader_parameter(u))
+		if _course.rim_mat:
+			_course.rim_mat.emission_energy_multiplier = smoothstep(0.5, 1.0, t) * 0.5
 	env.ambient_light_color = _k3(t, Color(1.0, 0.86, 0.7), Color(0.75, 0.62, 0.8), Color(0.3, 0.4, 0.75))
 	env.ambient_light_sky_contribution = 0.5
-	env.ambient_light_energy = _k3(t, 1.7, 1.1, 0.3)
+	env.ambient_light_energy = _k3(t, 1.7, 1.15, 0.62)
 	env.background_energy_multiplier = _k3(t, 1.7, 1.1, 0.12)
 	env.tonemap_exposure = _k3(t, 1.1, 1.25, 1.45)
 	env.fog_light_color = _k3(t, Color(1.0, 0.72, 0.45), Color(0.5, 0.36, 0.42), Color(0.02, 0.026, 0.05))
@@ -515,19 +603,20 @@ func _apply() -> void:
 	env.fog_sun_scatter = _k3(t, 0.2, 0.25, 0.0)
 	var lamp := 0.25 + 0.95 * smoothstep(0.05, 0.75, t)
 	for l in _lights:
-		l.light_energy = lamp * 1.4
+		l.light_energy = lamp * 1.4 + smoothstep(0.4, 1.0, t) * 3.2
 	for s in _floods:
-		s.light_energy = smoothstep(0.2, 0.8, t) * 4.5
+		s.light_energy = smoothstep(0.2, 0.8, t) * 7.0
 		s.visible = s.light_energy > 0.01
-	LinksPhoto.paper().set_shader_parameter("power", 0.5 + lamp * 2.0)
+	LinksPhoto.paper().set_shader_parameter("power", 0.12 + lamp * 1.15)
 	for m in _glows:
 		if m is StandardMaterial3D:
 			(m as StandardMaterial3D).emission_energy_multiplier = lamp * 2.2
 	if _bulbs:
-		(_bulbs.material_override as StandardMaterial3D).emission_energy_multiplier = lamp * 2.6
+		var b := 0.8 + lamp * 3.5
+		(_bulbs.material_override as StandardMaterial3D).albedo_color = Color(b, b * 0.72, b * 0.42)
 	if _course:
 		for m2 in _course.glow_mats:
-			m2.emission_energy_multiplier = 0.4 + lamp * 1.6
+			m2.emission_energy_multiplier = maxf(0.0, lamp - 0.15) * 1.7
 	_flies.emitting = t > 0.35
 	_flies.visible = t > 0.3
 

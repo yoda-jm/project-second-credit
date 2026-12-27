@@ -22,8 +22,8 @@ void fragment() {
 	float face = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	float heart = exp(-dot(vec2(up + 0.02, 0.0), vec2(up + 0.02, 0.0)) * 90.0);
 	float lit = (0.25 + 0.95 * heart * pow(face, 1.4)) * (0.82 + 0.3 * fib) * (1.0 - 0.45 * rib);
-	vec3 c = mix(warm * vec3(0.9, 0.62, 0.42), vec3(1.0, 0.83, 0.6), clamp(lit - 0.25, 0.0, 1.0));
-	ALBEDO = vec3(0.75, 0.68, 0.55) * (0.8 + 0.25 * fib) * (1.0 - 0.3 * rib);
+	vec3 c = mix(warm * vec3(0.85, 0.55, 0.33), vec3(1.0, 0.74, 0.44), clamp(lit - 0.25, 0.0, 1.0));
+	ALBEDO = vec3(0.5, 0.42, 0.3) * (0.8 + 0.25 * fib) * (1.0 - 0.3 * rib);
 	EMISSION = c * lit * power;
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.15;

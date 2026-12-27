@@ -27,6 +27,7 @@ var gadget_nodes: Array = []
 var flag: Node3D
 var felt_mat: ShaderMaterial
 var water_mat: ShaderMaterial
+var rim_mat: StandardMaterial3D       ## the cup's rim: lights up a little once it is dark
 var glow_mats: Array[StandardMaterial3D] = []   ## lamps on the gadgets, brighter at night
 var _pipe_arrows: Array[MeshInstance3D] = []
 var _mist: Array[CPUParticles3D] = []
@@ -50,8 +51,12 @@ func build(h: LinksHole) -> void:
 	while holes_uni.size() < 5:
 		holes_uni.append(Vector4(-100, -100, 0, 0))
 	felt_mat.set_shader_parameter("holes", holes_uni)
+	felt_mat.set_shader_parameter("cloud", load(LinksPhoto.T + "cloud.jpg"))
+	felt_mat.set_shader_parameter("turf", load(LinksPhoto.T + "turf_col.jpg"))
+	felt_mat.set_shader_parameter("turf_n", load(LinksPhoto.T + "turf_nrm.jpg"))
 	water_mat = ShaderMaterial.new()
 	water_mat.shader = load(SH + "links_water.gdshader")
+	water_mat.set_shader_parameter("view", load(LinksPhoto.T + "dusk_sky.jpg"))
 	_felt()
 	_walls()
 	_skirts()
@@ -134,6 +139,17 @@ func _face(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, towa
 		_quad(st, a, b, c, d)
 	else:
 		_quad(st, a, d, c, b)
+
+
+## A face of a timber whose grain runs from a to b.
+func _grain_face(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, toward: Vector3) -> void:
+	var along := Vector2(b.x - a.x, b.z - a.z).normalized()
+	var wide := b.distance_to(c)
+	var v := fposmod((a.x + a.z) * 0.37, 0.9)
+	if (b - a).cross(d - a).dot(toward) >= 0.0:
+		_grain_quad(st, a, b, c, d, along, v, wide)
+	else:
+		_grain_quad(st, d, c, b, a, along, v, wide)
 
 
 ## Height of cell i's surface at p (its own floor, so edges don't jump to the neighbour's), and the normal there.
@@ -267,7 +283,7 @@ func _walls() -> void:
 						continue   # an open cell: the rail covers this side
 					if low < top - 0.001:
 						_side(sides, Vector2i(x, y), d, top, low)
-					if nk == H.OUT:
+					if nk == H.OUT or (nk == H.WALL and top - low > 0.05):
 						_cope(coping, Vector2i(x, y), d, top)
 				continue
 			if not _open(k) and k != H.WATER:
@@ -411,11 +427,11 @@ func _diag_rail(rails: SurfaceTool, beds: SurfaceTool, x: int, y: int, d: int) -
 	var B := Vector3(b2.x, top, b2.y)
 	var off := Vector3(into.x, 0, into.y) * RAIL_T
 	var lo := hb - 0.03
-	_face(rails, A, B, B + off, A + off, Vector3.UP)
-	_face(rails, A + off, B + off, B + off - Vector3(0, RAIL_H, 0), A + off - Vector3(0, RAIL_H, 0), off)
+	_grain_face(rails, A, B, B + off, A + off, Vector3.UP)
+	_grain_face(rails, A + off, B + off, B + off - Vector3(0, RAIL_H, 0), A + off - Vector3(0, RAIL_H, 0), off)
 	var fa := Vector3(A.x, lo, A.z)
 	var fb := Vector3(B.x, lo, B.z)
-	_face(rails, fa, fb, B, A, -off)                  # the face toward the open half
+	_grain_face(rails, fa, fb, B, A, -off)                  # the face toward the open half
 	var bed := hb + BED
 	var tri := [Vector3(a.x, bed, a.y), Vector3(b.x, bed, b.y), Vector3(solid_corner.x, bed, solid_corner.y)]
 	var n: Vector3 = (tri[1] - tri[0]).cross(tri[2] - tri[0])
@@ -606,23 +622,30 @@ func _cup() -> void:
 		var q1 := p1 - Vector3(0, depth, 0)
 		for v in [[p0, Vector3(-cos(a0), 0, -sin(a0))], [p1, Vector3(-cos(a1), 0, -sin(a1))], [q1, Vector3(-cos(a1), 0, -sin(a1))],
 				[p0, Vector3(-cos(a0), 0, -sin(a0))], [q1, Vector3(-cos(a1), 0, -sin(a1))], [q0, Vector3(-cos(a0), 0, -sin(a0))]]:
+			st.set_color(Color(1, 1, 1) if v[0].y > top - 0.01 else Color(0.16, 0.15, 0.13))
 			st.set_normal(v[1])
 			st.add_vertex(v[0])
 		# the bottom
 		for v2 in [Vector3(c.x, top - depth, c.y), q1, q0]:
+			st.set_color(Color(0.13, 0.12, 0.1))
 			st.set_normal(Vector3.UP)
 			st.add_vertex(v2)
-	var liner := _mesh(st, _std(Color(0.92, 0.92, 0.9), 0.35), false)
+	var plastic := _std(Color(0.7, 0.69, 0.64), 0.4)
+	plastic.vertex_color_use_as_albedo = true
+	var liner := _mesh(st, plastic, false)
 	liner.name = "cup"
 	# a bright rim ring just over the felt: it catches the light and, at night, glows
 	var ring := MeshInstance3D.new()
 	var tm := TorusMesh.new()
 	tm.inner_radius = H.CUP_R
-	tm.outer_radius = H.CUP_R + 0.012
+	tm.outer_radius = H.CUP_R + 0.014
 	tm.rings = 32
 	ring.mesh = tm
-	var rm := _std(Color(1.0, 0.9, 0.6), 0.3, 0.6, 0.4)
-	glow_mats.append(rm)
+	var rm := _std(Color(0.74, 0.73, 0.68), 0.4)
+	rm.emission_enabled = true
+	rm.emission = Color(1.0, 0.8, 0.5)
+	rm.emission_energy_multiplier = 0.0
+	rim_mat = rm
 	ring.material_override = rm
 	ring.position = Vector3(c.x, top + 0.002, c.y)
 	ring.scale = Vector3(1, 0.3, 1)
@@ -653,6 +676,8 @@ func _cup() -> void:
 	if cloth2:
 		var fm := ShaderMaterial.new()
 		fm.shader = load(SH + "links_flag.gdshader")
+		fm.set_shader_parameter("weave", load(LinksPhoto.T + "burlap_col.jpg"))
+		fm.set_shader_parameter("weave_n", load(LinksPhoto.T + "burlap_nrm.jpg"))
 		cloth2.material_override = fm
 
 
@@ -1028,15 +1053,15 @@ func _mill_interior(n: Node3D) -> void:
 	inner.name = "interior"
 	inner.visible = false
 	n.add_child(inner)
-	var wood := _std(Color(0.45, 0.28, 0.14), 0.6)
-	var iron := _std(Color(0.25, 0.24, 0.23), 0.4, 0.8)
+	var wood := LinksPhoto.photo().material("timber")
+	var iron := LinksPhoto.photo().material("iron")
 	var stone := MeshInstance3D.new()
 	var sc := CylinderMesh.new()
 	sc.top_radius = 0.15
 	sc.bottom_radius = 0.15
 	sc.height = 0.06
 	stone.mesh = sc
-	stone.material_override = _std(Color(0.6, 0.58, 0.55), 0.85)
+	stone.material_override = LinksPhoto.photo().material("stone")
 	stone.position = Vector3(0, 0.58, 0)
 	inner.add_child(stone)
 	var shaft := MeshInstance3D.new()
@@ -1117,7 +1142,7 @@ func _mill_interior(n: Node3D) -> void:
 		sm.radius = 0.06
 		sm.height = 0.14
 		sack.mesh = sm
-		sack.material_override = _std(Color(0.85, 0.8, 0.68), 0.9)
+		sack.material_override = LinksPhoto.photo().material("canvas")
 		sack.position = Vector3(sx, 0.6, -0.05 + (sx + 0.22) * 0.8)
 		inner.add_child(sack)
 	var lamp := MeshInstance3D.new()
@@ -1178,7 +1203,7 @@ func fade_windmills(cam: Vector3, ball: Vector3, delta: float) -> float:
 	return most
 
 
-func update(clock: float, delta: float, near_cup: bool) -> void:
+func update(clock: float, delta: float, near_cup: bool, sunk := false) -> void:
 	for a in _pipe_arrows:
 		a.position.y = float(a.get_meta("base_y")) + 0.05 * sin(clock * 4.0)
 		a.rotation.y = clock * 1.5
@@ -1202,6 +1227,6 @@ func update(clock: float, delta: float, near_cup: bool) -> void:
 			"spinner":
 				n.rotation.y = -P.spinner_angle(g, clock)
 	# the flag lifts out of the cup as a ball comes close
-	_flag_lift = move_toward(_flag_lift, 1.0 if near_cup else 0.0, delta * 2.0)
+	_flag_lift = move_toward(_flag_lift, (3.0 if sunk else 1.0) if near_cup else 0.0, delta * (3.0 if sunk else 2.0))
 	if flag:
-		flag.position.y = hole.cup_h - 0.1 + smoothstep(0.0, 1.0, _flag_lift) * 0.35
+		flag.position.y = hole.cup_h - 0.1 + smoothstep(0.0, 1.0, _flag_lift) * 0.35 + smoothstep(1.0, 3.0, _flag_lift) * 1.6      # and right out of the picture for the close-up

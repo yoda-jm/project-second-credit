@@ -12,9 +12,9 @@ const PLASTER := Color(0.716, 0.71, 0.681)
 const CLOTH := Color(0.55, 0.47, 0.349)
 
 const KINDS := {
-	"timber": {"scan": "plank", "by_uv2": true, "mean": PLANK, "tint": Color(0.36, 0.3, 0.25), "contrast": 1.5, "saturation": 0.7, "rough_lo": 0.4, "rough_hi": 0.95,
+	"timber": {"scan": "plank", "by_uv2": true, "mean": PLANK, "tint": Color(0.31, 0.27, 0.205), "contrast": 1.6, "saturation": 0.5, "rough_lo": 0.4, "rough_hi": 0.95,
 		"bump": 1.4, "edge": 0.4, "edge_col": Color(0.42, 0.31, 0.2), "edge_metal": 0.0, "edge_rough": 0.8, "dirt": 1.0, "dirt_col": Color(0.03, 0.026, 0.016), "contact": 0.7, "specular": 0.35},
-	"rail": {"scan": "floor", "by_uv2": true, "mean": Color(0.376, 0.295, 0.224), "tint": Color(0.85, 0.72, 0.6), "contrast": 1.1, "saturation": 0.8, "rough_lo": 0.4,
+	"rail": {"scan": "floor", "by_uv2": true, "mean": Color(0.376, 0.295, 0.224), "tint": Color(0.62, 0.55, 0.42), "contrast": 1.2, "saturation": 0.5, "rough_lo": 0.4,
 		"rough_hi": 0.95, "bump": 1.3, "edge": 0.0, "dirt": 0.0, "specular": 0.35},
 	"white": {"scan": "plank", "by_uv2": true, "mean": PLANK, "tint": Color(0.6, 0.585, 0.54), "contrast": 0.35, "saturation": 0.15, "rough_lo": 0.35, "rough_hi": 0.75,
 		"bump": 0.7, "edge": 0.6, "edge_col": Color(0.33, 0.26, 0.18), "edge_metal": 0.0, "edge_rough": 0.85, "dirt": 1.0, "dirt_col": Color(0.12, 0.1, 0.065), "contact": 0.6, "chip": true},
@@ -47,7 +47,7 @@ const KINDS := {
 	"canvas": {"scan": "burlap", "mean": CLOTH, "scale": 4.0, "tint": Color(0.62, 0.56, 0.45), "contrast": 0.7, "saturation": 0.3, "rough_lo": 0.85, "rough_hi": 1.0, "bump": 0.8,
 		"edge": 0.0, "dirt": 0.9, "dirt_col": Color(0.17, 0.14, 0.09), "contact": 0.6, "specular": 0.15},
 	"moss": {"scan": "path", "mean": Color(0.568, 0.529, 0.366), "scale": 1.6, "tint": Color(0.12, 0.17, 0.05), "contrast": 1.8, "rough_lo": 0.9, "rough_hi": 1.0, "bump": 1.6, "edge": 0.0, "dirt": 0.6, "contact": 0.8, "specular": 0.1},
-	"soil": {"scan": "bed", "world": true, "mean": Color(0.473, 0.423, 0.356), "scale": 0.9, "tint": Color(0.3, 0.22, 0.15), "contrast": 1.6, "rough_lo": 0.8, "rough_hi": 1.0, "bump": 1.6,
+	"soil": {"scan": "bed", "world": true, "mean": Color(0.473, 0.423, 0.356), "scale": 0.9, "tint": Color(0.24, 0.195, 0.14), "contrast": 1.6, "rough_lo": 0.8, "rough_hi": 1.0, "bump": 1.6,
 		"edge": 0.0, "dirt": 0.0, "specular": 0.15},
 	"pond": {"scan": "bed", "world": true, "mean": Color(0.473, 0.423, 0.356), "scale": 0.7, "tint": Color(0.16, 0.15, 0.09), "contrast": 1.5, "rough_lo": 0.4, "rough_hi": 0.9, "bump": 1.4,
 		"edge": 0.0, "dirt": 0.0},
@@ -68,11 +68,11 @@ const NAMES := {"mill_stone": "stone", "mill_stone_dark": "stone", "mill_plaster
 	"gazebo_white": "white", "gazebo_trim": "green", "gazebo_deck": "timber", "gazebo_stone": "stone", "gazebo_shingle": "shingle", "gazebo_ridge": "shingle", "gazebo_brass": "brass",
 	"gazebo_wire": "iron", "fountain_stone": "stone", "fountain_stone_wet": "wet", "fountain_brass": "brass"}
 
-const PLANTS := {"leaf_tree_jacaranda": ["leaf_tree_jacaranda", Color(0.95, 1.0, 0.8), 0.03], "leaf_tree_oak": ["leaf_tree_oak", Color(0.8, 0.9, 0.7), 0.03],
-	"leaf_tree_slim": ["leaf_tree_slim", Color(0.9, 1.0, 0.8), 0.03], "leaf_bush_round": ["leaf_bush_round", Color(1.0, 1.1, 0.9), 0.01],
-	"leaf_bush_tall": ["leaf_bush_tall", Color(0.9, 1.0, 0.8), 0.015], "scan_flower_gazania": ["leaf_gazania", Color(1, 1, 1), 0.006],
-	"scan_periwinkle_plant": ["leaf_periwinkle", Color(1, 1, 1), 0.006], "scan_leipoldtia_schultzei": ["leaf_mauve", Color(1, 1, 1), 0.004],
-	"scan_celandine_01": ["leaf_clover", Color(0.8, 0.9, 0.75), 0.003], "scan_grass_medium_01": ["leaf_grass", Color(0.95, 1.05, 0.62), 0.008]}
+const PLANTS := {"leaf_tree_jacaranda": ["leaf_tree_jacaranda", Color(0.95, 1.0, 0.8), 0.03], "leaf_tree_oak": ["leaf_tree_oak", Color(0.95, 1.0, 0.65), 0.03],
+	"leaf_tree_slim": ["leaf_tree_slim", Color(0.9, 1.0, 0.8), 0.03], "leaf_bush_round": ["leaf_bush_round", Color(1.15, 1.15, 0.68), 0.01],
+	"leaf_bush_tall": ["leaf_bush_tall", Color(1.05, 1.1, 0.65), 0.015], "scan_flower_gazania": ["leaf_gazania", Color(0.85, 0.9, 0.7), 0.006],
+	"scan_periwinkle_plant": ["leaf_periwinkle", Color(1, 1, 1), 0.006], "scan_leipoldtia_schultzei": ["leaf_mauve", Color(0.7, 0.85, 0.5), 0.004],
+	"scan_celandine_01": ["leaf_clover", Color(0.8, 0.9, 0.75), 0.003], "scan_grass_medium_01": ["leaf_grass", Color(0.9, 0.9, 0.9), 0.008]}
 const SCANS := {"scan_painted_wooden_bench": "scan_bench", "scan_rock_moss_set_02": "scan_rock", "bark": "bark"}
 
 static var _photo: Photo
@@ -124,6 +124,16 @@ static func paper() -> ShaderMaterial:
 	return _paper
 
 
+static func pad() -> StandardMaterial3D:
+	if not _cache.has("pad"):
+		var m := StandardMaterial3D.new()
+		m.albedo_texture = load(T + "pad_col.jpg")
+		m.roughness = 0.4
+		m.metallic_specular = 0.4
+		_cache["pad"] = m
+	return _cache["pad"]
+
+
 static func dress(root: Node, name := "") -> void:
 	photo().dress(root, name)
 	var list := root.find_children("*", "MeshInstance3D", true, false)
@@ -137,8 +147,16 @@ static func dress(root: Node, name := "") -> void:
 				continue
 			var id := src.resource_name
 			if PLANTS.has(id):
-				mi.set_surface_override_material(i, plant(id))
+				var pm := plant(id)
+				if id.begins_with("leaf_") and not pm.has_meta("crown"):
+					var box := mi.mesh.get_aabb()
+					pm.set_meta("crown", true)
+					pm.set_shader_parameter("mid", box.get_center())
+					pm.set_shader_parameter("half_size", box.size * 0.5)
+				mi.set_surface_override_material(i, pm)
 			elif SCANS.has(id):
 				mi.set_surface_override_material(i, scan(id))
+			elif id == "lily_pad":
+				mi.set_surface_override_material(i, pad())
 			elif id == "lantern_paper_glow":
 				mi.set_surface_override_material(i, paper())

@@ -89,8 +89,8 @@ func _build_ball() -> void:
 	var sm := SphereMesh.new()
 	sm.radius = P.R
 	sm.height = P.R * 2.0
-	sm.radial_segments = 32
-	sm.rings = 16
+	sm.radial_segments = 48
+	sm.rings = 24
 	_ball.mesh = sm
 	_ball_ghost = MeshInstance3D.new()
 	_ball_ghost.mesh = sm
@@ -105,26 +105,16 @@ func _build_ball() -> void:
 	_ball_ghost.visible = false
 	_ball.add_child(_ball_ghost)
 	_ball_mat = StandardMaterial3D.new()
-	_ball_mat.albedo_color = Color(0.97, 0.97, 0.95)
+	_ball_mat.albedo_color = Color(0.6, 0.595, 0.565)
 	_ball_mat.roughness = 0.25
 	_ball_mat.clearcoat_enabled = true
 	_ball_mat.clearcoat = 0.8
 	_ball_mat.clearcoat_roughness = 0.1
-	# dimples: a cellular noise as a normal map, mapped in the ball's own space so they roll with it
-	var nt := NoiseTexture2D.new()
-	var fn := FastNoiseLite.new()
-	fn.noise_type = FastNoiseLite.TYPE_CELLULAR
-	fn.frequency = 0.09
-	fn.cellular_return_type = FastNoiseLite.RETURN_DISTANCE
-	nt.noise = fn
-	nt.width = 256
-	nt.height = 128
-	nt.seamless = true
-	nt.as_normal_map = true
-	nt.bump_strength = 6.0
+	# dimples: a normal map over the sphere, so they roll with it (tools/art_lanternlinks_textures.py)
 	_ball_mat.normal_enabled = true
-	_ball_mat.normal_texture = nt
-	_ball_mat.normal_scale = 0.5
+	_ball_mat.normal_texture = load(LinksPhoto.T + "ball_nrm.jpg")
+	_ball_mat.normal_scale = 1.0
+	_ball_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	_ball_mat.emission_enabled = true
 	_ball_mat.emission = Color(1, 1, 1)
 	_ball_mat.emission_energy_multiplier = 0.0
@@ -316,7 +306,7 @@ func _process(delta: float) -> void:
 	var clock := e.clock if e else _time
 	var bpos := _ball_pos()
 	var near := e != null and bpos.distance_to(Vector3(e.hole.cup.x, e.hole.cup_h, e.hole.cup.y)) < 0.9
-	course.update(clock, delta, near)
+	course.update(clock, delta, near, e != null and e.phase == E.Phase.SUNK)
 	# behind a glassy mill the ball also shows as a soft x-ray outline, drawn over everything
 	_ball_ghost.visible = course.fade_windmills(camera.global_position, bpos, delta) > 0.3 and _ball.visible
 	_update_ball(delta, bpos)
@@ -379,11 +369,11 @@ func _update_ball(delta: float, p: Vector3) -> void:
 	_ball.scale = Vector3(1.0 + (1.0 - sq) * 0.5, sq, 1.0 + (1.0 - sq) * 0.5)
 	var lamp := garden.lamp_level()
 	_ball_mat.emission = col.lerp(Color.WHITE, 0.5)
-	_ball_mat.emission_energy_multiplier = maxf(0.0, lamp - 0.3) * 0.3
+	_ball_mat.emission_energy_multiplier = maxf(0.0, lamp - 0.3) * 0.05
 	_ball_light.visible = showing
 	_ball_light.position = p + Vector3(0, 0.08, 0)
 	_ball_light.light_color = col.lerp(Color.WHITE, 0.3)
-	_ball_light.light_energy = maxf(0.0, lamp - 0.3) * 0.45
+	_ball_light.light_energy = maxf(0.0, lamp - 0.3) * 0.15
 	# the trail: recent positions while the ball moves fast
 	var speed := moved.length() / maxf(delta, 1e-4)
 	if showing and speed > 0.4:

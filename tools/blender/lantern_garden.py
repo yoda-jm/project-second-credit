@@ -58,8 +58,10 @@ def cutout(asset, m):
     """The cut-out picture for a material of a downloaded plant (the .gltf leaves it out)."""
     if asset in ("jacaranda_tree", "island_tree_02", "tree_small_02") and "leaves" not in m.name:
         return None
+    if asset.startswith("fir_") and "twigs" not in m.name:
+        return None
     d = os.path.join(SRC, "models", asset)
-    for f in ("leaves_alpha.png", "Alpha.png", "opacity.png", "Mask.png", "opacity.jpg", "Mask.jpg"):
+    for f in ("leaves_alpha.png", "twigs_alpha.png", "Alpha.png", "opacity.png", "Mask.png", "opacity.jpg", "Mask.jpg"):
         if os.path.exists(os.path.join(d, f)):
             return os.path.join(d, f)
     return None

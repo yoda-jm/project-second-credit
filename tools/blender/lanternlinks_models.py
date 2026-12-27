@@ -1190,7 +1190,7 @@ def lily_pad():
         for k in range(NA + 1):
             a = notch / 2 + (TAU - notch) * k / NA
             wob = 1 + 0.03 * math.sin(5 * a)
-            ring.append(bm.verts.new((r * wob * math.cos(a), r * wob * math.sin(a), 0.012 + 0.006 * (i / NR) ** 3)))
+            ring.append(bm.verts.new((r * wob * math.cos(a), r * wob * math.sin(a), 0.004 + (0.009 + 0.005 * math.sin(3 * a + 1) + 0.003 * math.sin(7 * a)) * (i / NR) ** 5)))
         rings.append(ring)
     for k in range(NA):
         bm.faces.new((centre, rings[0][k], rings[0][k + 1]))
@@ -1203,10 +1203,14 @@ def lily_pad():
         pad.data.flip_normals()
     K.select(pad)
     s = pad.modifiers.new("s", "SOLIDIFY")
-    s.thickness = 0.01
+    s.thickness = 0.0035
     s.offset = -1
     bpy.ops.object.modifier_apply(modifier=s.name)
     pad = join([pad], "pad")
+    uv = pad.data.uv_layers.active or pad.data.uv_layers.new()
+    for l in pad.data.loops:            # seen from above
+        c = pad.data.vertices[l.vertex_index].co
+        uv.data[l.index].uv = (0.5 + c.x / 0.262, 0.5 + c.y / 0.262)
     # the lily
     parts = []
     for ring, (n, L, tilt, m, rot0) in enumerate(((8, 0.05, 0.55, white, 0.0), (8, 0.04, 0.95, pinkm, math.pi / 8),

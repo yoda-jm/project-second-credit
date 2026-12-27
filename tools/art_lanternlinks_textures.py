@@ -67,3 +67,72 @@ for n, src, m in (("bark_col", "jacaranda_tree_trunk", "diff"), ("bark_nrm", "ja
 sky = Image.open(os.path.join(PH, "dusk.jpg")).convert("RGB").resize((4096, 2048), Image.LANCZOS)
 sky.save(os.path.join(OUT, "dusk_sky.jpg"), quality=92, subsampling=0)
 shutil.copy(os.path.join(PH, "dusk.hdr"), os.path.join(OUT, "dusk.hdr"))
+
+# the putting carpet: the tufts of a scanned carpet without its colours or stripes
+d = np.asarray(Image.open(os.path.join(PH, "dirty_carpet_diff.jpg")).convert("RGB").resize((1024, 1024), Image.LANCZOS), np.float32) / 255
+g = d[..., 2] * 0.7 + d.min(2) * 0.3                      # its yellow threads vanish in the blue
+g = g / g.mean(1, keepdims=True) * g.mean()
+for k in range(2):                                        # even out slow changes, wrapping round
+    f = np.fft.fft2(g)
+    y, x = np.meshgrid(np.fft.fftfreq(1024) * 1024, np.fft.fftfreq(1024) * 1024, indexing="ij")
+    low = np.exp(-(x * x + y * y) / (2 * 5.0 ** 2)); low[0, 0] = 0
+    g = np.real(np.fft.ifft2(f * (1 - low)))
+g = (g / g.mean() * 0.5).clip(0.04, 1)
+save(Image.fromarray((g * 255).clip(0, 255).astype("uint8")), "turf_col.jpg")
+save(upright(Image.open(os.path.join(PH, "dirty_carpet_nor_gl.jpg"))), "turf_nrm.jpg", 1024)
+
+# a golf ball's dimples as a normal map over a sphere's longitude and latitude: 332 of them on a golden spiral
+W, HH, N = 2048, 1024, 332
+u, v = np.meshgrid((np.arange(W) + 0.5) / W, (np.arange(HH) + 0.5) / HH)
+th, ph = v * np.pi, u * 2 * np.pi
+P = np.stack([np.sin(th) * np.sin(ph), np.cos(th), np.sin(th) * np.cos(ph)], -1)
+E = np.stack([np.cos(ph), 0 * ph, -np.sin(ph)], -1)       # towards +u
+S = np.stack([-np.cos(th) * np.sin(ph), np.sin(th), -np.cos(th) * np.cos(ph)], -1)   # towards -v
+k = np.arange(N) + 0.5
+y = 1 - 2 * k / N
+a = k * np.pi * (3 - 5 ** 0.5)
+C = np.stack([np.sqrt(1 - y * y) * np.sin(a), y, np.sqrt(1 - y * y) * np.cos(a)], -1)
+from_ = np.zeros((HH, W, 3), np.float32); best = np.full((HH, W), -2.0)
+for c in C:
+    dd = P @ c
+    m = dd > best
+    best[m] = dd[m]; from_[m] = c
+ang = np.arccos(best.clip(-1, 1)); R = 0.094
+t = (ang / R).clip(0, 1)
+slope = 0.42 * t * (1 - np.clip((t - 0.8) / 0.2, 0, 1) ** 2 * (3 - 2 * np.clip((t - 0.8) / 0.2, 0, 1)))   # a shallow bowl, its lip rounded
+out = P * best[..., None] - from_; out = P - from_ * 1.0
+out -= P * (out * P).sum(-1, keepdims=True)
+out /= np.linalg.norm(out, axis=-1, keepdims=True) + 1e-9
+nx = -(out * E).sum(-1) * slope; ny = -(out * S).sum(-1) * slope
+nz = np.ones_like(nx); L = np.sqrt(nx * nx + ny * ny + 1)
+n = np.stack([nx / L, ny / L, nz / L], -1) * 0.5 + 0.5
+save(Image.fromarray((n * 255).clip(0, 255).astype("uint8")).resize((1024, 512), Image.LANCZOS), "ball_nrm.jpg", q=95)
+
+# a water lily's pad: veins fanning out from the notch, old edges, a hole or two (made here from noise)
+rng = np.random.default_rng(7)
+def noise(n, size=512):
+    im = Image.fromarray((rng.random((n, n)) * 255).astype("uint8")).resize((size, size), Image.BICUBIC)
+    return np.asarray(im, np.float32) / 255
+y, x = np.meshgrid(np.linspace(-1, 1, 512), np.linspace(-1, 1, 512), indexing="ij")
+r, an = np.hypot(x, y), np.arctan2(y, x)
+blot = noise(6) * 0.5 + noise(17) * 0.3 + noise(60) * 0.2
+wav = an * 9 / np.pi + 0.35 * (noise(9) - 0.5)
+vein = np.exp(-(np.abs((wav + 0.5) % 1 - 0.5) * (r + 0.05) * 26) ** 2) * (r < 0.95)
+fork = np.exp(-(np.abs((wav * 2 + 0.5) % 1 - 0.5) * (r + 0.05) * 20) ** 2) * (r > 0.55)
+c = np.array([0.075, 0.15, 0.035]) * (0.65 + 0.8 * blot)[..., None]
+c = c * (1 - 0.55 * np.maximum(vein, fork * 0.6)[..., None]) + np.array([0.16, 0.2, 0.07]) * 0.55 * np.maximum(vein, fork * 0.6)[..., None]
+old = np.clip((r + 0.5 * (blot - 0.5) - 0.86) / 0.12, 0, 1)[..., None]
+c = c * (1 - old) + np.array([0.24, 0.13, 0.045]) * old
+spot = np.clip((noise(40) - 0.78) / 0.1, 0, 1)[..., None] * 0.7
+c = c * (1 - spot) + np.array([0.17, 0.12, 0.03]) * spot
+srgb = np.where(c < 0.0031, c * 12.92, 1.055 * np.maximum(c, 1e-6) ** (1 / 2.4) - 0.055)
+save(Image.fromarray((srgb * 255).clip(0, 255).astype("uint8")), "pad_col.jpg")
+
+# clouds: seamless noise with as much at every size, for wear, damp and drifts of colour
+N = 512
+g = np.random.default_rng(3).standard_normal((N, N))
+y, x = np.meshgrid(np.fft.fftfreq(N) * N, np.fft.fftfreq(N) * N, indexing="ij")
+r = np.hypot(x, y); r[0, 0] = 1
+g = np.real(np.fft.ifft2(np.fft.fft2(g) * np.where(r < 2, 0, r ** -1.35)))
+g = (g - g.mean()) / g.std()
+save(Image.fromarray(((0.5 + g * 0.17).clip(0, 1) * 255).astype("uint8")), "cloud.jpg", q=93)
