@@ -482,7 +482,7 @@ func _enter_room_set(e: WhiskerEngine) -> void:
 ## An eel that is easy to spot: bigger, with crackling sparks and a flickering blue glow.
 func _make_eel() -> Node3D:
 	var n := _scene("eel")
-	n.scale = Vector3.ONE * 2.0
+	n.scale = Vector3.ONE * 1.7  # its nose stops short of the glass
 	var sparks := CPUParticles3D.new()
 	sparks.amount = 24
 	sparks.lifetime = 0.25
