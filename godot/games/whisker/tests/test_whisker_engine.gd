@@ -140,6 +140,8 @@ func test_fishbowl_catching_all_fish_wins_the_room() -> void:
 		e.cat.pos = r.fish[0]["pos"] - Vector2(0, 0.3)
 		_run(e, E.TICK * 2)
 	assert_int(e.rooms_won).is_equal(1)
+	assert_int(e.phase).is_equal(E.Phase.SAVOUR)  # a moment to look at the room
+	_run(e, E.SAVOUR_SECONDS + 0.1)
 	assert_int(e.phase).is_equal(E.Phase.ALLEY)
 	assert_int(e.score).is_greater(before + n * 150)
 
@@ -240,6 +242,9 @@ func test_third_room_leads_to_the_serenade_and_reaching_the_lady_levels_up() -> 
 	e.rooms_won = E.ROOMS_PER_SERENADE - 1
 	e.room.status = 1
 	_run(e, E.TICK * 2)
+	assert_int(e.phase).is_equal(E.Phase.SAVOUR)
+	e.skip()
+	_run(e, E.TICK * 2)
 	assert_int(e.phase).is_equal(E.Phase.ROOM)
 	assert_int(e.room.kind).is_equal(E.RoomKind.HEARTS)
 	var h := e.room as HeartsRoom
@@ -247,6 +252,8 @@ func test_third_room_leads_to_the_serenade_and_reaching_the_lady_levels_up() -> 
 	_run(e, E.TICK * 2)
 	assert_int(e.serenades).is_equal(1)
 	assert_int(e.level).is_equal(2)
+	e.skip()
+	_run(e, E.TICK * 2)
 	assert_int(e.phase).is_equal(E.Phase.ALLEY)
 
 
@@ -254,6 +261,8 @@ func test_hearts_carry_the_cat() -> void:
 	var e := _room(E.RoomKind.MICE)
 	e.rooms_won = E.ROOMS_PER_SERENADE - 1
 	e.room.status = 1
+	_run(e, E.TICK * 2)
+	e.skip()
 	_run(e, E.TICK * 2)
 	var h := e.room as HeartsRoom
 	h.arrows.clear()

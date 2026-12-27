@@ -221,7 +221,7 @@ static func _scan(pic: String) -> StandardMaterial3D:
 
 
 ## Fur over a skinned body: shells drawn as next passes, so they follow its skeleton. length in the model's metres.
-static func fur(length: float, density: float, leg_top := 0.17, clump := 0.7, root := 0.58) -> Material:
+static func fur(length: float, density: float, leg_top := 0.17, clump := 0.7, root := 0.45) -> Material:
 	var key := "fur %f %f" % [length, density]
 	if _cache.has(key):
 		return _cache[key]
@@ -255,9 +255,9 @@ static func dress(root: Node, id := "") -> void:
 			if name.begins_with("scan_"):
 				mi.set_surface_override_material(i, _scan(name))
 			elif name in ["cat_fur_vc", "lady_cat_fur_vc"]:
-				mi.set_surface_override_material(i, fur(0.012 if name == "cat_fur_vc" else 0.018, 9.0))
+				mi.set_surface_override_material(i, fur(0.012 if name == "cat_fur_vc" else 0.017, 15.0, 0.17, 0.7 if name == "cat_fur_vc" else 0.4, 0.45 if name == "cat_fur_vc" else 0.72))
 			elif name == "dog_coat_vc":
-				mi.set_surface_override_material(i, fur(0.005, 13.0, 0.27, 0.15, 0.86))
+				mi.set_surface_override_material(i, fur(0.0045, 15.0, 0.27, 0.12, 0.8))
 			elif name.begins_with("cheese"):
 				mi.set_surface_override_material(i, cheese(name))
 			elif name == "fish_vc":
@@ -292,14 +292,13 @@ static func dress(root: Node, id := "") -> void:
 				m.metallic = 0.0 if name == "fish_eye" else 0.7
 				m.roughness = 0.13
 				mi.set_surface_override_material(i, m)
-			elif name in ["eye_vc", "skin_vc"]:
+			elif name == "eye_vc":
+				mi.set_surface_override_material(i, own("eye"))
+			elif name == "skin_vc":
 				var m := StandardMaterial3D.new()
 				m.vertex_color_use_as_albedo = true
-				m.roughness = 0.13 if name == "eye_vc" else 0.5
-				m.metallic_specular = 0.6 if name == "eye_vc" else 0.4
-				m.clearcoat_enabled = name == "eye_vc"
-				m.clearcoat = 1.0
-				m.clearcoat_roughness = 0.03
+				m.roughness = 0.5
+				m.metallic_specular = 0.4
 				m.cull_mode = BaseMaterial3D.CULL_DISABLED
 				mi.set_surface_override_material(i, m)
 			elif src is BaseMaterial3D and name.ends_with("_vc"):

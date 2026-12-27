@@ -9,7 +9,7 @@ uniform float shell = 0.0;                  // 0 at the skin, 1 at the longest t
 uniform float len = 0.02;                   // the longest strand, in the model's metres
 uniform float density = 5.0;                // tiles of the strand map per metre, across the lay
 uniform float leg_top = 0.17;               // below this the hair runs down the legs
-uniform float gloss = 0.25;
+uniform float gloss = 0.08;
 uniform float root = 0.58;                  // how dark it is between the hairs
 uniform float clump = 1.0;                  // how much the coat parts into locks
 uniform sampler2D t_strand : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -46,15 +46,19 @@ void fragment() {
 	s /= max(max(w.x, max(w.y, w.z)), 0.4);
 	float lock = texture(t_strand, vec2(p.x + p.y, p.z * 0.4) * 0.8 + 0.3).g;
 	float locks = mix(0.7, smoothstep(0.3, 0.7, lock), clump);
+	// too far away to tell the hairs apart: an even coat, not a sparkle
+	float far = smoothstep(0.045, 0.16, min(length(dFdx(p)), length(dFdy(p))) * 0.5 + max(length(dFdx(p)), length(dFdy(p))) * 0.5);
+	s = mix(s, 0.52, far);
+	locks = mix(locks, 0.55, far);
 	if (shell > 0.0 && s * (0.72 + 0.5 * locks) < 0.06 + shell * 0.6) {
 		discard;
 	}
 	vec3 c = pow(clamp(tint, vec3(0.001), vec3(1.0)), vec3(1.1));   // (multisampling can carry a colour past its ends)
 	float grey = dot(c, vec3(0.33));
 	c = mix(c, vec3(grey) * vec3(1.05, 1.0, 0.92), 0.22 * (1.0 - locks));
-	ALBEDO = c * (0.8 + 0.32 * locks) * mix(root, 1.06, sqrt(max(shell, 0.0)));
+	ALBEDO = c * (0.8 + 0.32 * locks) * mix(mix(root, 0.85, far), 1.0, sqrt(max(shell, 0.0)));
 	ROUGHNESS = 1.0;
-	BACKLIGHT = c * 0.3 * shell;
+	BACKLIGHT = c * 0.12 * shell;
 	AO = mix(root, 1.0, shell);
 	AO_LIGHT_AFFECT = 0.35;
 	// a soft sheen across the strands, the way hair shines

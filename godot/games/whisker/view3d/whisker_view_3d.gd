@@ -41,6 +41,9 @@ var _shake := 0.0
 var _cam_alley := Transform3D()
 var _cam_room := Transform3D()
 var _cam_hearts := Transform3D()
+var _savour := 0.0  ## 0 the room's own view .. 1 close to the cat (a room is won)
+var _savour_t := 0.0
+var _savour_from := Vector3.ZERO
 var _catch_t := 0.0
 var _land_t := 0.0
 
@@ -111,6 +114,8 @@ func _build_world() -> void:
 	add_child(_moon)
 	_camera = Camera3D.new()
 	_camera.fov = 36
+	if RenderingServer.get_current_rendering_method() != "gl_compatibility":
+		_camera.attributes = CameraAttributesPractical.new()
 	_camera.current = true
 	add_child(_camera)
 	_cam_alley = _fit(Vector3(E.W * 0.5, E.H * 0.5 - 0.3, 0), Vector2(E.W + 1.0, E.H + 0.5), Vector3(0, 0.12, 1))
@@ -1140,7 +1145,7 @@ func _on_event(kind: String, d: Dictionary) -> void:
 			_fx.dust(Vector3(d["pos"].x, 0.2, 0.2), 14)
 			_shake = 0.4
 		"room_won":
-			_fx.confetti(Vector3(8, 6, 1))
+			_savour_from = _cat.position
 
 
 func _room_cam(e: WhiskerEngine) -> Transform3D:
@@ -1163,6 +1168,9 @@ func _process(delta: float) -> void:
 	var e := game.engine
 	if e == null:
 		return
+	var real := delta
+	delta *= game.pace()
+	_cat_anim.speed_scale = game.pace()
 	_time += delta
 	_catch_t = maxf(0.0, _catch_t - delta)
 	_land_t = maxf(0.0, _land_t - delta)
@@ -1173,9 +1181,50 @@ func _process(delta: float) -> void:
 		_update_alley(e, delta)
 	_shake = maxf(0.0, _shake - delta * 2.0)
 	var base := _room_cam(e) if _room_set else _cam_alley
+	base = _savour_cam(e, base, real)
 	var s := _shake * _shake * (0.3 if Settings.camera_shake else 0.0)
 	var sway := Vector3(sin(_time * 0.2) * 0.05, sin(_time * 0.15) * 0.03, 0)  # barely: fine textures shimmer when the view moves
 	_camera.transform = Transform3D(base.basis, base.origin + sway + Vector3(sin(_time * 60.0), sin(_time * 53.0), 0) * s)
+
+
+## A room is won: the camera leaves its place, comes down to the cat and drifts round it, with the room soft behind.
+func _savour_cam(e: WhiskerEngine, base: Transform3D, delta: float) -> Transform3D:
+	var on := e.phase == E.Phase.SAVOUR and _room_set != null
+	if on:
+		_savour = move_toward(_savour, 1.0, delta / 1.5)
+		_savour_t += delta
+	else:
+		_savour = 0.0
+		_savour_t = 0.0
+	_camera.fov = 36.0
+	var lens := _camera.attributes as CameraAttributesPractical
+	if lens:
+		lens.dof_blur_far_enabled = on
+	if not on:
+		return base
+	_savour_from = _savour_from.lerp(_cat.position, 1.0 - exp(-delta * 9.0))
+	var hearts := e.room.kind == E.RoomKind.HEARTS
+	var c := _savour_from + Vector3(0.0, 0.42, 0.0)
+	var far := 3.1
+	match e.room.kind:
+		E.RoomKind.HEARTS:
+			c = c.lerp((_room_things["lady"] as Node3D).position + Vector3(0, 0.4, 0), 0.5)
+			far = 3.3
+		E.RoomKind.DOGBOWLS:
+			c += Vector3(0.35, -0.05, 0.0)
+			far = 3.7
+		E.RoomKind.FISHBOWL:
+			far = 3.6
+	var turn := lerpf(0.62, 0.28, smoothstep(0.0, 4.5, _savour_t)) * e.facing
+	var eye := c + Vector3(sin(turn) * far, 0.35 + (0.0 if hearts else 0.15), cos(turn) * far)
+	eye.y = maxf(eye.y, 0.35)
+	var close := Transform3D(Basis(), eye).looking_at(c, Vector3.UP)
+	if lens:
+		lens.dof_blur_far_distance = far + 0.7
+		lens.dof_blur_far_transition = 2.5
+		lens.dof_blur_amount = 0.05 * _savour
+	var k := smoothstep(0.0, 1.0, _savour)
+	return Transform3D(Basis(base.basis.get_rotation_quaternion().slerp(close.basis.get_rotation_quaternion(), k)), base.origin.lerp(close.origin, k))
 
 
 func _layer_z(e: WhiskerEngine) -> float:
@@ -1200,6 +1249,13 @@ func _update_cat(e: WhiskerEngine, delta: float) -> void:
 	var swimming: bool = e.room != null and e.room.swimming(e)
 	_cat.position = Vector3(e.cat.pos.x, e.cat.pos.y, _cat_z)
 	var yaw := PI * 0.5 * e.facing
+	if e.phase == E.Phase.SAVOUR and e.room.kind == E.RoomKind.HEARTS and _room_things.has("lady"):
+		var side := -1.0 if e.cat.pos.x <= (_room_things["lady"] as Node3D).position.x else 1.0   # they sit face to face
+		var lady: Node3D = _room_things["lady"]
+		_cat.position.x = lerpf(e.cat.pos.x, lady.position.x + side * 0.85, smoothstep(0.0, 0.8, _savour_t))
+		_cat.position.z = lady.position.z
+		yaw = -PI * 0.5 * side
+		lady.rotation.y = lerp_angle(lady.rotation.y, PI * 0.5 * side, 1.0 - exp(-delta * 5.0))
 	_cat.rotation.y = lerp_angle(_cat.rotation.y, yaw, 1.0 - exp(-delta * 14.0))
 	var state := "idle"
 	var speed := 1.0
