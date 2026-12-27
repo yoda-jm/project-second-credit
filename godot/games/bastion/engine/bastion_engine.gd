@@ -136,6 +136,15 @@ func owner_at(x: int, y: int) -> int:
 	return owner[i] if cells[i] == Cell.WALL or cells[i] == Cell.CANNON else -1
 
 
+## Does this cell touch ground that somebody has closed off? (for the view)
+func enclosed_near(x: int, y: int) -> bool:
+	for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		var q: Vector2i = Vector2i(x, y) + d
+		if q.x >= 0 and q.y >= 0 and q.x < map.w and q.y < map.h and territory[q.y * map.w + q.x] > 0:
+			return true
+	return false
+
+
 ## Player `p` (versus) may only build in their own region; -1 means anyone (the solo game).
 func buildable(x: int, y: int, p: int = -1) -> bool:
 	if not map.is_land(x, y) or map.castle_at(x, y) >= 0:

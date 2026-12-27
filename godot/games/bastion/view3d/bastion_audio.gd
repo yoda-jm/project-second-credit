@@ -30,6 +30,7 @@ func _ready() -> void:
 	add_child(_music)
 	_music.play()
 	create_tween().tween_property(_music, "volume_db", -9.0, 3.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	game.cue.connect(func(n: String): play(n, -3.0))
 	game.started.connect(func(e): e.event.connect(_on_event))
 	if game.engine:
 		game.engine.event.connect(_on_event)

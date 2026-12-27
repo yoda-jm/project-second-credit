@@ -1,26 +1,41 @@
 class_name BastionView3D
 extends Node3D
-## 3D coastal diorama of a Bastion Coast game. Cell (x, y) sits at (x, 0, y). Reads the engine each frame and
+## The siege table of a Bastion Coast game: an island in a wooden tray of sea, under a workshop window. Cell (x, y) sits
+## at (x, 0, y). Materials: siege_photo.gd; models: tools/blender/bastion_siege.py. Reads the engine each frame and
 ## reacts to its events (shots, impacts, sinking ships). Also turns mouse positions into map cells.
 ## Versus: each player's walls, territory, cursor, cannons and home castle take the player's colour.
 
-const MODELS := "res://games/bastion/art/models/"
+const K := 8  ## texels of the map's fields per cell
+const TUFTS := 26  ## of static grass, a cell
+const RIM := 1.7  ## sea between the map and the tray's edge
 const LAND_H := 0.35
+const FOV := 34.0
 const PLAYER := Color(0.35, 0.65, 1.0)
 
 @export var game: BastionGame
 
 var _camera: Camera3D
-var _land: MultiMeshInstance3D
-var _ground: MeshInstance3D  ## the island as one smooth surface: flat where you build, sandy slopes into the sea
+var _ground: MeshInstance3D  ## the island: a flat grid that siege_ground.gdshader shapes from `field`
+var _ground_mat: ShaderMaterial
+var _field: Image
 var _ground_key := ""  ## the map the ground was built for
-var _walls: MultiMeshInstance3D
-var _rubble: MultiMeshInstance3D
+var _tops: MultiMeshInstance3D  ## the ramparts' walks, one per wall cell
+var _faces: Array[MultiMeshInstance3D] = []  ## their outer sides with the merlons, one per open side (three patterns)
+var _rubble: Array[MultiMeshInstance3D] = []
+var _zone_img: Image
+var _zone_tex: ImageTexture
+var _scar_img: Image
+var _scar_tex: ImageTexture
+var _scar_brush: Image
+var finale: SiegeFinale
+var _lens: CameraAttributesPractical  ## the depth of field of the close-ups
+var _was := []  ## the viewport's own smoothing, given back on leaving
 var _balls: MultiMeshInstance3D
 var _ghost: MultiMeshInstance3D
-var _ghost_mat: StandardMaterial3D
+var _ghost_mat: ShaderMaterial
 var _cross: MeshInstance3D
 var _castles: Array[Node3D] = []
+var _flag_y := 0.0
 var _cannons := {}  ## Vector2i -> Node3D
 var _ships := {}    ## ship id -> Node3D
 var _sinking: Array = []  ## [node, age]
@@ -35,21 +50,21 @@ var _top := 0.0  ## 0 battle framing, 1 placement framing (eased)
 var _top_lin := 0.0
 var _top_goal := 0.0
 var _land_dirty := true
-var _decor := {}  ## prop name -> MultiMeshInstance3D
+var _decor := {}  ## prop name -> its MultiMeshInstance3Ds (leaves and wood)
+var _lots := 4 if Look.compat() else TUFTS
+var _quoins: MultiMeshInstance3D  ## the dressed corners of the walls
+var _tufts: MultiMeshInstance3D  ## static grass on the open turf
+var _sea: MeshInstance3D
 var _sea_mat: ShaderMaterial
-var _zone: MultiMeshInstance3D   ## territory overlay
-var _edge: MultiMeshInstance3D   ## glowing territory border
+var _tray: Node3D  ## the wooden rim and the table it stands on
 var _zone_pulse := 0.0
 var _last_enclosed := 0
 var _wakes := {}  ## ship id -> CPUParticles3D
 var _holes: MultiMeshInstance3D
+var _pegs: MultiMeshInstance3D
 var _blocked_cache := ""
 var _blocked_t := 0.0
 # versus
-var _wall_mat: Material  ## the solo walls
-var _wall_vs_mat: Material  ## the same stone, tinted per instance with the owner's colour
-var _zone_owner := PackedInt32Array()
-var _edge_owner := PackedInt32Array()
 var _crosses: Array[MeshInstance3D] = []  ## one aiming ring per player
 var _marks: Array[MeshInstance3D] = []  ## a coloured ring around each player's home castle
 var _blocked_p: Array[String] = ["", "", ""]
@@ -67,175 +82,164 @@ func _ready() -> void:
 
 
 func _build_world() -> void:
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.25, 0.45, 0.8)
-	sky_mat.sky_horizon_color = Color(0.75, 0.82, 0.9)
-	sky_mat.ground_horizon_color = Color(0.6, 0.7, 0.8)
-	var sky := Sky.new()
-	sky.sky_material = sky_mat
-	var env := Environment.new()
-	env.background_mode = Environment.BG_SKY
-	env.sky = sky
-	Look.sky_ambient(env, Color(0.5, 0.62, 0.8), 0.25)
-	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 0.9
-	env.tonemap_white = 6.0
-	env.glow_enabled = true
-	env.glow_intensity = 0.25
-	env.glow_hdr_threshold = 1.1
-	env.ssao_enabled = true
-	env.ssr_enabled = true  # the sea reflects the coast, castles and ships
-	env.ssr_max_steps = 48
+	_was = [get_viewport().use_taa, get_viewport().msaa_3d, get_viewport().screen_space_aa]
+	if not Look.compat():
+		get_viewport().msaa_3d = Viewport.MSAA_4X
+		get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+	var env := Photo.environment(SiegePhoto.T + "workshop.hdr", 1.0, 0.5, 40.0)
+	env.ssao_radius = 0.6
+	env.tonemap_exposure = 1.15
+	if Look.compat():  # no light bounces there: a flat one, and a gentler curve
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.ambient_light_color = Color(0.86, 0.87, 0.9)
+		env.ambient_light_energy = 0.6
+		env.adjustment_enabled = true
+		env.adjustment_saturation = 0.75
+	env.ssr_enabled = not Look.compat()  # the sea mirrors the coast, castles and ships
+	env.ssr_max_steps = 40
 	env.ssr_fade_in = 0.2
 	env.ssr_fade_out = 2.0
-	env.fog_enabled = true
-	env.fog_light_color = Color(0.7, 0.8, 0.9)
-	env.fog_density = 0.0015
-	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.3
-	env.adjustment_contrast = 1.2
+	env.glow_enabled = true
+	env.glow_intensity = 0.2
+	env.glow_hdr_threshold = 1.2
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-52, -35, 0)
-	sun.light_color = Color(1.0, 0.95, 0.85)
-	sun.light_energy = 1.1
+	sun.rotation_degrees = Vector3(-43, -52, 0)
+	sun.light_color = Color(1.0, 0.95, 0.86)
+	sun.light_energy = 2.7
+	sun.light_angular_distance = 1.1
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 80.0
-	sun.shadow_bias = 0.08
-	sun.shadow_normal_bias = 2.5  # the steep cone roofs otherwise shimmer with shadow acne
-	sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY  # no sun disc in the sky: no hard blob reflected in the sea
+	sun.directional_shadow_max_distance = 75.0
+	sun.shadow_bias = 0.05
+	sun.shadow_normal_bias = 1.8
+	sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+	if Look.compat():
+		sun.light_energy = 1.5
 	add_child(sun)
 	_camera = Camera3D.new()
-	_camera.fov = 40
+	_camera.fov = FOV
 	_camera.current = true
 	add_child(_camera)
 
-	var sea := MeshInstance3D.new()
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(160, 120)
-	plane.subdivide_width = 120
-	plane.subdivide_depth = 90
-	sea.mesh = plane
-	var wm := ShaderMaterial.new()
-	wm.shader = load("res://core/art/shaders/water.gdshader")
-	_sea_mat = wm
-	wm.set_shader_parameter("normal_map", load("res://core/art/textures/water/normal.png"))
-	sea.material_override = wm
-	sea.position = Vector3(20, 0.0, 14)
-	sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(sea)
-
-	var tile := BoxMesh.new()
-	tile.size = Vector3(1.0, LAND_H + 0.3, 1.0)
-	var lm := ShaderMaterial.new()
-	lm.shader = load("res://core/art/shaders/land.gdshader")
-	for t in [["grass", "grass"], ["lush", "grass_lush"], ["sand", "beach_sand"], ["rock", "rock"]]:
-		lm.set_shader_parameter(t[0] + "_albedo", load(Pbr.ROOT + t[1] + "/albedo.jpg"))
-		lm.set_shader_parameter(t[0] + "_normal", load(Pbr.ROOT + t[1] + "/normal.jpg"))
-	_land = _mm(tile, lm, true)
-	_land.visible = false  # replaced by the smooth ground (kept for the ghost and zone layout)
+	_sea = MeshInstance3D.new()
+	_sea_mat = ShaderMaterial.new()
+	_sea_mat.shader = load(SiegePhoto.SH + "siege_sea.gdshader")
+	_sea_mat.set_shader_parameter("waves", load(SiegePhoto.T + "waves_nrm.jpg"))
+	_sea.material_override = _sea_mat
+	_sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_sea)
+	_ground_mat = ShaderMaterial.new()
+	_ground_mat.shader = load(SiegePhoto.SH + "siege_ground.gdshader")
+	for t in ["grass", "rock", "sand", "court"]:
+		_ground_mat.set_shader_parameter(t + "_col", load(SiegePhoto.T + t + "_col.jpg"))
+		_ground_mat.set_shader_parameter(t + "_nrm", load(SiegePhoto.T + t + "_nrm.jpg"))
+	for m: ShaderMaterial in [_ground_mat, _sea_mat]:
+		m.set_shader_parameter("cloud", load(SiegePhoto.T + "cloud.jpg"))
+		m.set_shader_parameter("sand_col", load(SiegePhoto.T + "sand_col.jpg"))
+	_ground_mat.set_shader_parameter("land_h", LAND_H)
 	_ground = MeshInstance3D.new()
-	_ground.material_override = lm
+	_ground.material_override = _ground_mat
+	_ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_ground)
-	_wall_mat = Pbr.material("stone_bricks", Color(1.75, 1.62, 1.42), 1.4)  # pale limestone
-	_wall_vs_mat = Pbr.material("stone_bricks", Color(1.75, 1.62, 1.42), 1.4, 0.0, 1.0, true)
-	_walls = _mm(load(MODELS + "wall.obj"), _wall_mat, false)
-	var rub: StandardMaterial3D = Pbr.material("rock", Color(0.35, 0.3, 0.28), 2.0).duplicate()
-	rub.emission_enabled = true
-	rub.emission = Color(1.0, 0.35, 0.05)
-	rub.emission_energy_multiplier = 0.8
-	_rubble = _mm(load(MODELS + "rubble.obj"), rub, false)
-	var bm := StandardMaterial3D.new()
-	bm.albedo_color = Color(0.1, 0.1, 0.1)
-	bm.metallic = 0.8
-	bm.roughness = 0.3
-	_balls = _mm(load(MODELS + "ball.obj"), bm, false)
-	_ghost_mat = StandardMaterial3D.new()
-	_ghost_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_ghost_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_ghost_mat.vertex_color_use_as_albedo = true
+	_tray = Node3D.new()
+	add_child(_tray)
+
+	_tops = _mm(SiegePhoto.mesh("wall_top"), null)
+	for v in ["a", "b", "c"]:
+		_faces.append(_mm(SiegePhoto.mesh("wall_face_" + v), null))
+	_quoins = _mm(SiegePhoto.mesh("wall_quoin"), null)
+	for v in ["a", "b"]:
+		_rubble.append(_mm(SiegePhoto.mesh("rubble_" + v), null))
+	_balls = _mm(SiegePhoto.mesh("ball"), null)
 	var gbox := BoxMesh.new()
-	gbox.size = Vector3(0.94, 0.5, 0.94)
-	_ghost = _mm(gbox, _ghost_mat, false)
+	gbox.size = Vector3(0.94, 0.6, 0.94)
+	_ghost_mat = _mark_mat(0, Color.WHITE)
+	_ghost = _mm(gbox, _ghost_mat)
 	_ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var zq := QuadMesh.new()
-	zq.size = Vector2(1, 1)
-	zq.orientation = PlaneMesh.FACE_Y
-	var zm := StandardMaterial3D.new()
-	zm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	zm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	zm.vertex_color_use_as_albedo = true
-	zm.albedo_color = Color.WHITE  # the instance colour gives the wash its tint
-	_zone = _mm(zq, zm, false)
-	_zone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var eb := BoxMesh.new()
-	eb.size = Vector3(1.0, 0.06, 0.08)
-	var em := StandardMaterial3D.new()
-	em.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	em.vertex_color_use_as_albedo = true
-	em.albedo_color = Color(1.4, 2.2, 3.5)
-	_edge = _mm(eb, em, false)
-	_edge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var hb := CylinderMesh.new()  # a glowing beacon standing in each hole
-	hb.top_radius = 0.3
-	hb.bottom_radius = 0.42
-	hb.height = 1.6
-	var hm := StandardMaterial3D.new()
-	hm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	hm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	hm.vertex_color_use_as_albedo = true
-	_holes = _mm(hb, hm, false)
+	var disc := PlaneMesh.new()  # a gap in a wall: a peg with a red pennon stands in it, in a pulsing glow
+	disc.size = Vector2(1.6, 1.6)
+	_holes = _mm(disc, _mark_mat(3, Color.WHITE))
+	_pegs = _mm(_peg_mesh(), null)
+	_pegs.multimesh.instance_count = 64
 	_holes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_holes.multimesh.instance_count = 64
-	for prop in ["grass_tuft", "bush", "stones", "pine", "tree"]:
-		var mmi := _mm(_mesh_of(MODELS + prop + ".glb"), null, false)
-		_decor[prop] = mmi
+	for prop in ["tree_broad", "tree_fir", "boulder_a", "boulder_b"]:
+		var list := []
+		for m in SiegePhoto.meshes(prop):
+			list.append(_mm(m, null))
+		_decor[prop] = list
+	_tufts = _mm(SiegePhoto.mesh("tuft"), null)
+	_tufts.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_cross = MeshInstance3D.new()
-	var torus := TorusMesh.new()
-	torus.inner_radius = 0.55
-	torus.outer_radius = 0.7
-	_cross.mesh = torus
-	var cm := StandardMaterial3D.new()
-	cm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	cm.albedo_color = Color(1.0, 0.3, 0.2)
-	cm.emission_enabled = true
-	cm.emission = Color(1.0, 0.3, 0.2)
-	cm.emission_energy_multiplier = 2.0
-	_cross.material_override = cm
+	var sight := PlaneMesh.new()
+	sight.size = Vector2(2.0, 2.0)
+	_cross.mesh = sight
+	_cross.material_override = _mark_mat(1, Color(1.0, 0.36, 0.24))
+	_cross.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_cross)
 	for i in 3:
 		var col: Color = BastionGame.PLAYER_COLORS[i]
 		var ring := MeshInstance3D.new()
-		ring.mesh = torus
-		ring.material_override = _glow_mat(col, 2.5)
+		ring.mesh = sight
+		ring.material_override = _mark_mat(1, col.lightened(0.15))
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		ring.visible = false
 		add_child(ring)
 		_crosses.append(ring)
 		var mark := MeshInstance3D.new()
-		var mt := TorusMesh.new()
-		mt.inner_radius = 1.45
-		mt.outer_radius = 1.7
+		var mt := PlaneMesh.new()
+		mt.size = Vector2(4.2, 4.2)
 		mark.mesh = mt
-		mark.material_override = _glow_mat(col, 1.6)
+		mark.material_override = _mark_mat(2, col.lightened(0.1))
 		mark.visible = false
 		mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mark)
 		_marks.append(mark)
 
 
-static func _glow_mat(col: Color, energy: float) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.albedo_color = col
-	m.emission_enabled = true
-	m.emission = col
-	m.emission_energy_multiplier = energy
+func _exit_tree() -> void:
+	Photo.restore_view(get_viewport(), _was)
+
+
+static func _mark_mat(kind: int, col: Color) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load(SiegePhoto.SH + "siege_mark.gdshader")
+	m.set_shader_parameter("kind", kind)
+	m.set_shader_parameter("tint", col)
 	return m
 
 
-func _mm(mesh: Mesh, mat: Material, colors: bool) -> MultiMeshInstance3D:
+static func _peg_mesh() -> Mesh:
+	var pole := CylinderMesh.new()
+	pole.top_radius = 0.025
+	pole.bottom_radius = 0.035
+	pole.height = 1.3
+	pole.radial_segments = 8
+	var cloth := PrismMesh.new()
+	cloth.size = Vector3(0.42, 0.62, 0.02)
+	var out := ArrayMesh.new()
+	var st := SurfaceTool.new()
+	st.append_from(pole, 0, Transform3D(Basis(), Vector3(0, 0.6, 0)))
+	st.commit(out)
+	st = SurfaceTool.new()
+	st.append_from(cloth, 0, Transform3D(Basis(Vector3.FORWARD, PI * 0.5) , Vector3(0.33, 1.02, 0)))
+	st.commit(out)
+	var wood := StandardMaterial3D.new()
+	wood.albedo_color = Color(0.3, 0.2, 0.12)
+	wood.roughness = 0.8
+	var red := StandardMaterial3D.new()
+	red.albedo_color = Color(0.75, 0.05, 0.03)
+	red.roughness = 0.9
+	red.emission_enabled = true  # it has to be seen in a shadow too
+	red.emission = Color(0.35, 0.02, 0.01)
+	out.surface_set_material(0, wood)
+	out.surface_set_material(1, red)
+	return out
+
+
+func _mm(mesh: Mesh, mat: Material) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
@@ -248,50 +252,8 @@ func _mm(mesh: Mesh, mat: Material, colors: bool) -> MultiMeshInstance3D:
 	return inst
 
 
-static func _mesh_of(path: String) -> Mesh:
-	var root := (load(path) as PackedScene).instantiate()
-	_dress(root)
-	var found: Mesh = null
-	for n in root.find_children("*", "MeshInstance3D", true, false):
-		var mi := n as MeshInstance3D
-		found = mi.mesh.duplicate()
-		for i in found.get_surface_count():
-			var o := mi.get_surface_override_material(i)
-			if o:
-				found.surface_set_material(i, o)
-		break
-	root.free()
-	return found
-
-
-static func _scene_node(path: String) -> Node3D:
-	var n: Node3D = (load(path) as PackedScene).instantiate()
-	_dress(n)
-	return n
-
-
-## Swaps the flat Blender materials of a model for the shared PBR ones, by material name.
-static func _dress(node: Node) -> void:
-	var swap := {
-		"stone": Pbr.material("stone_bricks", Color(1.6, 1.5, 1.35), 2.0),
-		"dark_stone": Pbr.material("rock", Color(0.6, 0.58, 0.56), 2.0),
-		"wood": Pbr.material("planks", Color(0.62, 0.42, 0.26), 2.0),
-		"hull": Pbr.material("planks", Color(0.42, 0.27, 0.16), 1.6),
-		"iron": Pbr.material("metal", Color(0.3, 0.3, 0.33), 2.0, 0.85, 0.7),
-		"pine": Pbr.material("grass", Color(0.35, 0.55, 0.35), 3.0),
-		"leaves": Pbr.material("grass", Color(0.55, 0.8, 0.45), 3.0),
-		"bush": Pbr.material("grass", Color(0.45, 0.7, 0.4), 3.0),
-		"blade": Pbr.material("grass", Color(0.7, 0.95, 0.55), 4.0),
-	}
-	for mi in node.find_children("*", "MeshInstance3D", true, false):
-		var m := mi as MeshInstance3D
-		for i in m.mesh.get_surface_count():
-			var mat := m.mesh.surface_get_material(i)
-			if mat and swap.has(mat.resource_name):
-				m.set_surface_override_material(i, swap[mat.resource_name])
-
-
 func _on_started(e: BastionEngine) -> void:
+	_end_finale()
 	for n in _castles: n.queue_free()
 	for k in _cannons: _cannons[k].queue_free()
 	for k in _ships: _ships[k].queue_free()
@@ -299,45 +261,192 @@ func _on_started(e: BastionEngine) -> void:
 	_cannons.clear()
 	_ships.clear()
 	var n := e.map.w * e.map.h
-	for inst in [_land, _walls, _rubble, _ghost, _zone]:
+	for inst in [_tops, _ghost] + _rubble:
 		inst.multimesh.instance_count = n
-	_edge.multimesh.instance_count = n * 4
-	_zone_owner.resize(n)
-	_edge_owner.resize(n * 4)
-	_walls.material_override = _wall_vs_mat if e.versus else _wall_mat
+	_tufts.multimesh.instance_count = n * _lots
+	_quoins.multimesh.instance_count = n * 2
+	for inst in _faces:
+		inst.multimesh.instance_count = n * 2
 	_last_enclosed = 0
 	_last_cells.clear()
 	for m in _marks:
 		m.visible = false
 	for c in _crosses:
 		c.visible = false
-	_sea_mat.set_shader_parameter("shore_mask", _shore_mask(e))
-	_sea_mat.set_shader_parameter("map_size", Vector2(e.map.w, e.map.h))
+	_scar_img = Image.create(e.map.w * 4, e.map.h * 4, false, Image.FORMAT_L8)
+	_scar_tex = ImageTexture.create_from_image(_scar_img)
+	_zone_img = Image.create(e.map.w, e.map.h, false, Image.FORMAT_RGBA8)
+	_zone_tex = ImageTexture.create_from_image(_zone_img)
+	_ground_mat.set_shader_parameter("scars", _scar_tex)
+	_ground_mat.set_shader_parameter("zone", _zone_tex)
+	_ground_mat.set_shader_parameter("versus", 1.0 if e.versus else 0.0)
+	var key := "%s/%d" % [e.map.name, e.map.w]  # the ground only changes with the map
+	if key != _ground_key:
+		_ground_key = key
+		_lay_ground(e)
 	_balls.multimesh.instance_count = 64
 	for k in _decor:
-		_decor[k].multimesh.instance_count = n
+		for inst in _decor[k]:
+			inst.multimesh.instance_count = n
 	for c in e.map.castles:
-		var node := _scene_node(MODELS + "castle.glb")
+		var node := SiegePhoto.model("castle")
 		node.position = Vector3(c.x + 0.5, LAND_H, c.y + 0.5)
 		add_child(node)
 		_castles.append(node)
+		node.rotation.y = 0.0
+		_flag_y = (node.find_child("flag", true, false) as Node3D).position.y
 	e.event.connect(_on_event)
 	_land_dirty = true
-	_cam_look = Vector3(e.map.w * 0.5 - 0.5, 0, e.map.h * 0.5 + 1.0)
+	_cam_look = Vector3(e.map.w * 0.5 - 0.5, 0, e.map.h * 0.5 + 0.4)
 	_fit_camera(e)
 
 
-## A small texture of the map (1 = land), blurred, so the sea knows where the shallows and the shore are.
-func _shore_mask(e: BastionEngine) -> ImageTexture:
-	var k := 4
-	var img := Image.create(e.map.w * k, e.map.h * k, false, Image.FORMAT_L8)
-	for y in e.map.h * k:
-		for x in e.map.w * k:
-			img.set_pixel(x, y, Color.WHITE if e.map.at(x / k, y / k) != CoastMap.Terrain.WATER else Color.BLACK)
-	for pass_ in 3:  # cheap blur: shrink and grow back
-		img.resize(e.map.w * k / 2, e.map.h * k / 2, Image.INTERPOLATE_BILINEAR)
-		img.resize(e.map.w * k, e.map.h * k, Image.INTERPOLATE_CUBIC)
-	return ImageTexture.create_from_image(img)
+## The map as soft fields for the ground and sea shaders: land (r), rocks (g), the shelf round the coast (b), the trodden
+## ways between the castles (a). Then the grids they are drawn on, and the tray that holds it all.
+func _lay_ground(e: BastionEngine) -> void:
+	var W := e.map.w
+	var H := e.map.h
+	var land := Image.create(W * 2, H * 2, false, Image.FORMAT_RF)
+	var rock := Image.create(W * 2, H * 2, false, Image.FORMAT_RF)
+	var way := Image.create(W * 2, H * 2, false, Image.FORMAT_RF)
+	for y in H * 2:
+		for x in W * 2:
+			var t := e.map.at(x / 2, y / 2)
+			land.set_pixel(x, y, Color(0.0 if t == CoastMap.Terrain.WATER else 1.0, 0, 0))
+			rock.set_pixel(x, y, Color(1.0 if t == CoastMap.Terrain.ROCK else 0.0, 0, 0))
+	for i in e.map.castles.size():  # each castle's own apron, and the way to its nearest neighbours
+		var a := Vector2(e.map.castles[i]) + Vector2(0.5, 0.5)
+		for y in range(-5, 6):
+			for x in range(-5, 6):
+				_dab(way, a + Vector2(x, y) * 0.5, 0.75 * smoothstep(2.6, 1.0, Vector2(x, y).length() * 0.5))
+		for j in range(i + 1, e.map.castles.size()):
+			var b := Vector2(e.map.castles[j]) + Vector2(0.5, 0.5)
+			var side := (b - a).orthogonal().normalized()
+			var n := int(a.distance_to(b) * 3.0)
+			for k in n:
+				var t := float(k) / n
+				_dab(way, a.lerp(b, t) + side * (sin(t * 7.0 + i * 2.0) * 0.8 * sin(t * PI)), 0.8)
+	var shelf := land.duplicate() as Image
+	for i in 3:
+		_soften(land, 1)
+	_soften(rock, 1)
+	_soften(way, 1)
+	for i in 2:
+		_soften(shelf, 2)
+	var field := Image.create(W * K, H * K, false, Image.FORMAT_RGBAF)
+	for im: Image in [land, rock, shelf, way]:
+		im.resize(W * K, H * K, Image.INTERPOLATE_CUBIC)
+	var cloud := (load(SiegePhoto.T + "cloud.jpg") as Texture2D).get_image()
+	if cloud.is_compressed():
+		cloud.decompress()
+	cloud.resize(256, 256, Image.INTERPOLATE_BILINEAR)
+	var noise := func(u: float, v: float) -> float:
+		return cloud.get_pixel(posmod(int(u * 256.0), 256), posmod(int(v * 256.0), 256)).r
+	for y in H * K:
+		for x in W * K:
+			var p := Vector2(x + 0.5, y + 0.5) / K - Vector2(0.5, 0.5)
+			# the coast wanders a little off the map's squares
+			var q := Vector2(noise.call(p.x * 0.061, p.y * 0.061), noise.call(p.y * 0.057 + 0.4, p.x * 0.057 + 0.4)) - Vector2(0.5, 0.5)
+			q += (Vector2(noise.call(p.x * 0.19 + 0.7, p.y * 0.19 + 0.7), noise.call(p.y * 0.21 + 0.1, p.x * 0.21 + 0.1)) - Vector2(0.5, 0.5)) * 0.5
+			q = (q * 1.5 * K + Vector2(x, y)).clamp(Vector2.ZERO, Vector2(W * K - 1, H * K - 1))
+			var l := clampf(land.get_pixelv(q).r, 0, 1)
+			l += 0.11 * noise.call(p.x * 0.13, p.y * 0.13) * smoothstep(0.02, 0.1, l) * smoothstep(0.6, 0.3, l)
+			# land that runs off the map ends in a shore too, within its last half cell
+			var rim: float = float(mini(mini(x, W * K - 1 - x), mini(y, H * K - 1 - y))) / K + 0.25 * (noise.call(p.x * 0.23, p.y * 0.23) - 0.5)
+			l *= smoothstep(0.02, 0.5, rim) if mini(mini(x, W * K - 1 - x), mini(y, H * K - 1 - y)) > 0 else 0.0
+			field.set_pixel(x, y, Color(l, clampf(rock.get_pixelv(q).r, 0, 1), clampf(shelf.get_pixelv(q).r, 0, 1), clampf(way.get_pixelv(q).r, 0, 1)))
+	field.convert(Image.FORMAT_RGBAH)
+	_field = field
+	var tex := ImageTexture.create_from_image(field)
+	for m: ShaderMaterial in [_ground_mat, _sea_mat]:
+		m.set_shader_parameter("field", tex)
+		m.set_shader_parameter("map_size", Vector2(W, H))
+	var mid := Vector3(W * 0.5 - 0.5, 0, H * 0.5 - 0.5)
+	var grid := PlaneMesh.new()
+	grid.size = Vector2(W, H)
+	grid.subdivide_width = W * K - 1
+	grid.subdivide_depth = H * K - 1
+	grid.custom_aabb = AABB(Vector3(-W * 0.5, -1, -H * 0.5), Vector3(W, 2.5, H))
+	_ground.mesh = grid
+	_ground.position = mid
+	var water := PlaneMesh.new()
+	water.size = Vector2(W + RIM * 2, H + RIM * 2)
+	water.subdivide_width = W * 4
+	water.subdivide_depth = H * 4
+	_sea.mesh = water
+	_sea.position = mid
+	for c in _tray.get_children():
+		c.queue_free()
+	var wood := SiegePhoto.photo().material("tray")
+	var hx := W * 0.5 + RIM
+	var hz := H * 0.5 + RIM
+	for r in [[Vector3(hx * 2 + 1.8, 1.7, 0.9), Vector3(0, -0.45, hz + 0.45)], [Vector3(hx * 2 + 1.8, 1.7, 0.9), Vector3(0, -0.45, -hz - 0.45)],
+			[Vector3(0.9, 1.7, hz * 2), Vector3(hx + 0.45, -0.45, 0)], [Vector3(0.9, 1.7, hz * 2), Vector3(-hx - 0.45, -0.45, 0)]]:
+		_tray.add_child(_plank(r[0], mid + r[1], wood))
+	var table := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(150, 110)
+	table.mesh = pm
+	table.position = mid + Vector3(0, -1.3, 0)
+	table.material_override = SiegePhoto.photo().material("table")
+	_tray.add_child(table)
+
+
+## How bare the ground is at `p`: trodden, or falling away to the shore.
+func _way_at(p: Vector3) -> float:
+	var q := Vector2i(((Vector2(p.x, p.z) + Vector2(0.5, 0.5)) * K).floor())
+	if q.x < 0 or q.y < 0 or q.x >= _field.get_width() or q.y >= _field.get_height():
+		return 1.0
+	var c := _field.get_pixelv(q)
+	return 1.0 if c.r < 0.24 or c.g > 0.3 else c.a
+
+
+static func _dab(img: Image, p: Vector2, v: float) -> void:
+	var q := Vector2i(((p + Vector2(0.5, 0.5)) * 2.0).floor())
+	if q.x >= 0 and q.y >= 0 and q.x < img.get_width() and q.y < img.get_height():
+		img.set_pixelv(q, Color(maxf(img.get_pixelv(q).r, v), 0, 0))
+
+
+## A cheap blur, about `r` cells wide (the image has two texels a cell).
+static func _soften(img: Image, r: int) -> void:
+	var w := img.get_width()
+	var h := img.get_height()
+	img.resize(w / 2 / r, h / 2 / r, Image.INTERPOLATE_TRILINEAR if r > 1 else Image.INTERPOLATE_BILINEAR)
+	img.resize(w, h, Image.INTERPOLATE_CUBIC)
+
+
+## A length of the tray's rim, its edges rounded off.
+static func _plank(size: Vector3, at: Vector3, mat: Material) -> MeshInstance3D:
+	var h := size * 0.5
+	var c := 0.12
+	var along_x := size.x > size.z
+	var ring := [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1)]
+	var a := h.z if along_x else h.x
+	var pts: Array[Vector2] = [Vector2(-a, -h.y), Vector2(-a, h.y - c), Vector2(-a + c * 0.3, h.y - c * 0.3), Vector2(-a + c, h.y), Vector2(a - c, h.y), Vector2(a - c * 0.3, h.y - c * 0.3), Vector2(a, h.y - c), Vector2(a, -h.y)]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var ln := h.x if along_x else h.z
+	for i in pts.size() - 1:
+		var q: Array[Vector3] = []
+		for u in [-ln, ln]:
+			for p in [pts[i], pts[i + 1]]:
+				q.append(Vector3(u, p.y, p.x) if along_x else Vector3(p.x, p.y, u))
+		var order := [0, 2, 1, 1, 2, 3]
+		var n := (q[2] - q[0]).cross(q[1] - q[0]).normalized()
+		var out := Vector3(q[0].x + q[1].x, 0, q[0].z + q[1].z) * (Vector3(0, 0, 1) if along_x else Vector3(1, 0, 0)) + Vector3(0, q[0].y + q[1].y, 0)
+		if n.dot(out) > 0.0:
+			order = [0, 1, 2, 1, 3, 2]
+		else:
+			n = -n
+		for k in order:
+			st.set_normal(n if n.dot(out) > 0 else -n)
+			st.set_color(Color.WHITE)
+			st.add_vertex(q[k])
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	mi.position = at
+	return mi
 
 
 ## Two framings of the whole map: angled for the battle, steeper (closer to top-down) for placing cannons and
@@ -353,17 +462,17 @@ func _fit_camera(e: BastionEngine) -> void:
 
 
 func _fit_distance(e: BastionEngine, dir: Vector3) -> float:
-	var corners := [Vector3(-0.5, 0, -0.5), Vector3(e.map.w - 0.5, 0, -0.5), Vector3(-0.5, 0, e.map.h - 0.5),
-		Vector3(e.map.w - 0.5, 0, e.map.h - 0.5)]
+	var corners := [Vector3(-1.5, 0, -1.0), Vector3(e.map.w + 0.5, 0, -1.0), Vector3(0.5, 0, e.map.h - 0.6),
+		Vector3(e.map.w - 1.5, 0, e.map.h - 0.6)]
 	var dist := 12.0
 	var vp := get_viewport().get_visible_rect().size
-	while dist < 80.0:
+	while dist < 95.0:
 		_camera.position = _cam_look + dir * dist
 		_camera.look_at(_cam_look)
 		var ok := true
 		for c in corners:
 			var sp := _camera.unproject_position(c)
-			if _camera.is_position_behind(c) or sp.x < 0 or sp.y < 60 or sp.x > vp.x or sp.y > vp.y - 50:
+			if _camera.is_position_behind(c) or sp.x < 0 or sp.y < 24 or sp.x > vp.x or sp.y > vp.y - 24:
 				ok = false
 				break
 		if ok:
@@ -398,7 +507,7 @@ func _on_event(kind: String, d: Dictionary) -> void:
 	var e := game.engine
 	match kind:
 		"cannon_placed":
-			var node := _scene_node(MODELS + "cannon.glb")
+			var node := SiegePhoto.model("cannon")
 			node.position = Vector3(d["pos"].x + 0.5, LAND_H, d["pos"].y + 0.5)
 			node.scale = Vector3.ONE * 0.01
 			add_child(node)
@@ -412,7 +521,10 @@ func _on_event(kind: String, d: Dictionary) -> void:
 				cyl.bottom_radius = 1.0
 				cyl.height = 0.06
 				base.mesh = cyl
-				base.material_override = _glow_mat(BastionGame.PLAYER_COLORS[d.get("player", 0)], 0.9)
+				var paint := StandardMaterial3D.new()
+				paint.albedo_color = BastionGame.PLAYER_COLORS[d.get("player", 0)].darkened(0.15)
+				paint.roughness = 0.7
+				base.material_override = paint
 				base.position.y = 0.02
 				base.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				node.add_child(base)
@@ -423,6 +535,7 @@ func _on_event(kind: String, d: Dictionary) -> void:
 			_land_dirty = true
 			_shake = maxf(_shake, 0.5)
 			_fx.explosion(Vector3(d["pos"].x + 0.5, LAND_H + 0.5, d["pos"].y + 0.5), 1.6)
+			_scar(Vector2(d["pos"]) + Vector2(0.5, 0.5), 1.8)
 			var node: Node3D = _cannons.get(d["pos"])
 			if node:
 				_cannons.erase(d["pos"])
@@ -441,17 +554,22 @@ func _on_event(kind: String, d: Dictionary) -> void:
 					_fx.dust(Vector3(c.x, LAND_H + 0.3, c.y), 5)
 		"shot":
 			var from: Vector2 = d["from"]
-			_fx.muzzle(Vector3(from.x, LAND_H + 0.6, from.y), d["ours"])
+			var out: Vector2 = (Vector2(d["to"]) - from).normalized() * (0.75 if d["ours"] else 0.4)
+			_fx.muzzle(Vector3(from.x + out.x, LAND_H + (0.62 if d["ours"] else 0.0), from.y + out.y), d["ours"], Vector3(out.x, 0.0, out.y).normalized())
 			if d["ours"]:
 				_shake = maxf(_shake, 0.15)
+				recoil(from)
 		"impact":
 			var at: Vector2 = d["at"]
 			var water: bool = e.map.at(roundi(at.x), roundi(at.y)) == CoastMap.Terrain.WATER
 			_fx.impact(Vector3(at.x, (0.1 if water else LAND_H + 0.2), at.y), water)
+			if not water:
+				_scar(at, 0.85)
 		"wall_destroyed":
 			_land_dirty = true
 			_shake = maxf(_shake, 0.35)
 			_fx.explosion(Vector3(d["at"].x, LAND_H + 0.4, d["at"].y), 0.7)
+			_scar(d["at"], 1.2)
 		"ship_hit":
 			_fx.explosion(Vector3(d["at"].x, 0.5, d["at"].y), 0.6)
 		"ship_sunk":
@@ -460,6 +578,15 @@ func _on_event(kind: String, d: Dictionary) -> void:
 			if node:
 				_ships.erase(d["id"])
 				_sinking.append([node, 0.0])
+		"island_held":
+			finale = SiegeFinale.new(self)
+			add_child(finale)
+			game.finale_seconds = SiegeFinale.length()
+			_lens = CameraAttributesPractical.new()
+			_lens.dof_blur_amount = 0.07
+			_lens.dof_blur_far_enabled = true
+			_lens.dof_blur_near_enabled = true
+			_lens.dof_blur_near_transition = 1.0
 		"phase":
 			_land_dirty = true
 			if d["phase"] == BastionEngine.Phase.BUILD:
@@ -477,18 +604,7 @@ func _process(delta: float) -> void:
 		_rebuild_board(e)
 		_land_dirty = false
 	_zone_pulse = maxf(0.0, _zone_pulse - delta * 0.8)
-	var za := 0.12 + 0.04 * sin(_time * 3.0) + 0.5 * _zone_pulse  # a light wash: the ground itself is tinted
-	if e.versus:  # each player's land in their own colour
-		for i in _zone.multimesh.visible_instance_count:
-			_zone.multimesh.set_instance_color(i, Color(BastionGame.PLAYER_COLORS[_zone_owner[i]], za * 1.4))
-		for i in _edge.multimesh.visible_instance_count:
-			var k := 0.8 + 0.4 * sin(_time * 4.0 + i * 0.3) + _zone_pulse
-			_edge.multimesh.set_instance_color(i, BastionGame.PLAYER_COLORS[_edge_owner[i]] * Color(0.45, 0.4, 0.3) * k)
-	else:
-		for i in _zone.multimesh.visible_instance_count:
-			_zone.multimesh.set_instance_color(i, Color(1.0, 0.82, 0.4, za))  # your land: a warm golden wash
-		for i in _edge.multimesh.visible_instance_count:
-			_edge.multimesh.set_instance_color(i, Color(1, 1, 1, 1) * (0.8 + 0.4 * sin(_time * 4.0 + i * 0.3) + _zone_pulse))
+	_ground_mat.set_shader_parameter("pulse", _zone_pulse)
 	_blocked_t -= delta
 	if _blocked_t <= 0.0:
 		_blocked_cache = e.blocked()
@@ -502,6 +618,7 @@ func _process(delta: float) -> void:
 	_update_cannons(e)
 	for c in e.map.castles.size():
 		var home := c == e.home_castle
+		_castles[c].rotation.y = 0.0 if home else PI * 0.5 * float([1, 3, 0, 2][c % 4])  # not four times the same picture
 		var enclosed := e.enclosed_castles.has(c)
 		if e.versus:
 			home = false
@@ -509,9 +626,16 @@ func _process(delta: float) -> void:
 			for pl in e.players:
 				home = home or (pl.home_castle == c and pl.alive)
 				enclosed = enclosed or pl.enclosed_castles.has(c)
-		_castles[c].scale = Vector3.ONE * (1.08 if home else 1.0)
-		for mi in _castles[c].find_children("*", "MeshInstance3D", true, false):
-			(mi as MeshInstance3D).transparency = 0.0 if enclosed or e.phase == BastionEngine.Phase.CHOOSE else 0.2
+		var fl := _castles[c].find_child("flag", true, false) as Node3D  # a castle whose walls hold flies its flag
+		if fl:
+			var up := 1.0 if enclosed or e.phase == BastionEngine.Phase.CHOOSE else 0.0
+			var k := move_toward(fl.get_meta("up", up), up, delta * 0.8)
+			if finale and home:
+				k = finale.flag()
+			fl.set_meta("up", k)
+			fl.visible = k > 0.02
+			fl.position.y = _flag_y - (1.0 - k) * 0.35
+			fl.scale = Vector3.ONE * (1.35 if home else 1.0) * lerpf(0.4, 1.0, k)
 	# camera: steeper while placing, a slow drift around the board (calmer while placing), shake on impacts
 	if e.versus:
 		for pl in e.players:
@@ -527,168 +651,185 @@ func _process(delta: float) -> void:
 	var jitter := Vector3(sin(_time * 61.0), sin(_time * 53.0), 0) * _shake * _shake * (0.6 if Settings.camera_shake else 0.0)
 	_camera.position = _cam_base + drift + jitter
 	_camera.look_at(_cam_look + drift * 0.3)
+	_camera.fov = FOV
+	_tufts.visible = get_viewport().get_camera_3d().global_position.y < 9.0  # single blades: only seen from near
+	if finale:
+		var s := finale.shot(_camera.transform, FOV)
+		_camera.look_at_from_position(s[0], s[1])
+		_camera.fov = s[2]
+		_lens.dof_blur_far_distance = s[3] * 1.35 + 0.5
+		_lens.dof_blur_far_transition = s[3] * 1.2
+		_lens.dof_blur_near_distance = maxf(0.3, s[3] * 0.5)
+		_camera.attributes = _lens if finale.t > 0.8 else null
+
+
+func _end_finale() -> void:
+	if finale:
+		finale.queue_free()
+		finale = null
+	_camera.attributes = null
 
 
 func _rebuild_board(e: BastionEngine) -> void:
-	var li := 0
-	var wi := 0
-	var ri := 0
-	for y in e.map.h:
-		for x in e.map.w:
-			var t := e.map.at(x, y)
-			if t == CoastMap.Terrain.WATER:
-				continue
-			var shore := 0.0
-			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, -1)]:
-				if e.map.at(x + d.x, y + d.y) == CoastMap.Terrain.WATER:
-					shore = 1.0
-			var rock := 1.0 if t == CoastMap.Terrain.ROCK else 0.0
-			var h := LAND_H + (0.5 if rock > 0.0 else 0.0) + 0.03 * sin(x * 1.3 + y * 0.7)
-			_land.multimesh.set_instance_transform(li, Transform3D(Basis.from_scale(Vector3(1, (h + 0.3) / (LAND_H + 0.3), 1)),
-				Vector3(x, h * 0.5 - 0.15, y)))
-			_land.multimesh.set_instance_color(li, Color(shore, rock, float(e.is_ours(x, y)), 1))
-			li += 1
-			var cellv := e.cell(x, y)
-			if cellv == BastionEngine.Cell.WALL:
-				_walls.multimesh.set_instance_transform(wi, Transform3D(Basis(), Vector3(x, LAND_H, y)))
-				if e.versus:  # the owner's colour, blended into the stone
-					var pc: Color = BastionGame.PLAYER_COLORS[e.owner_at(x, y)]
-					_walls.multimesh.set_instance_color(wi, Color.WHITE.lerp(pc, 0.55))
-				wi += 1
-			elif cellv == BastionEngine.Cell.RUBBLE:
-				_rubble.multimesh.set_instance_transform(ri, Transform3D(Basis(Vector3.UP, float(x * 7 + y)), Vector3(x, LAND_H, y)))
-				ri += 1
-	_land.multimesh.visible_instance_count = li
-	var key := "%s/%d" % [e.map.name, e.map.w]  # the ground only changes with the map
-	if key != _ground_key:
-		_ground_key = key
-		_ground.mesh = _ground_mesh(e)
-	_place_decor(e)
-	var zi := 0
-	var ei := 0
+	var tops := 0
+	var faces := [0, 0, 0]
+	var heaps := [0, 0]
+	var corners := 0
 	for y in e.map.h:
 		for x in e.map.w:
 			var who: int = e.territory[y * e.map.w + x] - 1
-			if who < 0:
+			var c := e.cell(x, y)
+			if who < 0 and c == BastionEngine.Cell.WALL and e.enclosed_near(x, y):
+				who = maxi(0, e.owner_at(x, y))  # the yard's paving runs in under its walls
+			_zone_img.set_pixel(x, y, Color(BastionGame.PLAYER_COLORS[who], 1.0) if who >= 0 else Color(0, 0, 0, 0))
+			if c == BastionEngine.Cell.WALL:
+				var tint := Color.WHITE
+				if e.versus:  # the owner's colour, washed over the stone
+					var team: Color = BastionGame.PLAYER_COLORS[e.owner_at(x, y)]
+					tint = Color.WHITE.lerp(team, 0.78) * 1.3
+					if team.b > team.r:  # the stone is warm: blue takes more paint
+						tint *= Color(0.72, 0.95, 1.5)
+				var own := float((x * 37 + y * 91 + x * y * 13) % 17) / 16.0  # each stretch of wall weathered a little otherwise
+				tint *= Color(0.84 + 0.22 * own, 0.84 + 0.2 * own, 0.86 + 0.15 * own)
+				_tops.multimesh.set_instance_transform(tops, Transform3D(Basis(Vector3.UP, PI * 0.5 * ((x * 7 + y * 3) % 4)), Vector3(x, LAND_H, y)))
+				_tops.multimesh.set_instance_color(tops, tint)
+				tops += 1
+				for d in 4:
+					var n: Vector2i = [Vector2i(0, 1), Vector2i(1, 0), Vector2i(0, -1), Vector2i(-1, 0)][d]
+					if e.cell(x + n.x, y + n.y) == BastionEngine.Cell.WALL:
+						continue
+					var v := absi(x * 5 + y * 11 + d) % 3
+					_faces[v].multimesh.set_instance_transform(faces[v], Transform3D(Basis(Vector3.UP, PI * 0.5 * d), Vector3(x, LAND_H, y)))
+					_faces[v].multimesh.set_instance_color(faces[v], tint)
+					faces[v] += 1
+					var side := Vector2i(n.y, -n.x)  # a corner: the next side round is open too
+					if e.cell(x + side.x, y + side.y) != BastionEngine.Cell.WALL and corners < _quoins.multimesh.instance_count:
+						_quoins.multimesh.set_instance_transform(corners, Transform3D(Basis(Vector3.UP, PI * 0.5 * d), Vector3(x, LAND_H, y)))
+						_quoins.multimesh.set_instance_color(corners, tint)
+						corners += 1
+			elif c == BastionEngine.Cell.RUBBLE:
+				var v := (x + y) % 2
+				_rubble[v].multimesh.set_instance_transform(heaps[v], Transform3D(Basis(Vector3.UP, float(x * 7 + y)), Vector3(x, LAND_H, y)))
+				heaps[v] += 1
+	_tops.multimesh.visible_instance_count = tops
+	_quoins.multimesh.visible_instance_count = corners
+	for v in 3:
+		_faces[v].multimesh.visible_instance_count = faces[v]
+	for v in 2:
+		_rubble[v].multimesh.visible_instance_count = heaps[v]
+	_zone_tex.update(_zone_img)
+	_place_decor(e)
+
+
+## Burns the ground where a shot has landed (four texels a cell).
+func _scar(at: Vector2, r: float) -> void:
+	var c := (at + Vector2(0.5, 0.5)) * 4.0
+	var k := int(ceilf(r * 4.0))
+	for y in range(int(c.y) - k, int(c.y) + k + 1):
+		for x in range(int(c.x) - k, int(c.x) + k + 1):
+			if x < 0 or y < 0 or x >= _scar_img.get_width() or y >= _scar_img.get_height():
 				continue
-			_zone.multimesh.set_instance_transform(zi, Transform3D(Basis(), Vector3(x, LAND_H + 0.02, y)))
-			_zone_owner[zi] = who
-			zi += 1
-			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-				if not e.is_ours(x + d.x, y + d.y, who) and e.cell(x + d.x, y + d.y) != BastionEngine.Cell.WALL:
-					var basis := Basis() if d.y != 0 else Basis(Vector3.UP, PI * 0.5)
-					_edge.multimesh.set_instance_transform(ei, Transform3D(basis, Vector3(x + d.x * 0.46, LAND_H + 0.05, y + d.y * 0.46)))
-					_edge_owner[ei] = who
-					ei += 1
-	_zone.multimesh.visible_instance_count = zi
-	_edge.multimesh.visible_instance_count = ei
-	_walls.multimesh.visible_instance_count = wi
-	_rubble.multimesh.visible_instance_count = ri
+			var v := 0.9 * smoothstep(r * 4.0, 0.0, Vector2(x + 0.5, y + 0.5).distance_to(c))
+			_scar_img.set_pixel(x, y, Color.WHITE * maxf(_scar_img.get_pixel(x, y).r, v))
+	_scar_tex.update(_scar_img)
 
 
-## The island as one surface, 4 vertices per cell: land cells stay flat at LAND_H (walls and castles sit on them)
-## except their outer corners, which round off along the coast; around them the ground slopes as sand down under
-## the sea. Vertex colours feed the land shader: sand (r), rock (g), our territory (b).
-func _ground_mesh(e: BastionEngine) -> ArrayMesh:
-	var k := 4
-	var W := e.map.w * k
-	var H := e.map.h * k
-	var land := Image.create(W, H, false, Image.FORMAT_L8)
-	var rock := Image.create(W, H, false, Image.FORMAT_L8)
-	for y in H:
-		for x in W:
-			var t := e.map.at(x / k, y / k)
-			land.set_pixel(x, y, Color.BLACK if t == CoastMap.Terrain.WATER else Color.WHITE)
-			rock.set_pixel(x, y, Color.WHITE if t == CoastMap.Terrain.ROCK else Color.BLACK)
-	var blur := land.duplicate() as Image
-	for pass_ in 2:
-		blur.resize(W / 2, H / 2, Image.INTERPOLATE_BILINEAR)
-		blur.resize(W, H, Image.INTERPOLATE_CUBIC)
-	for pass_ in 1:
-		rock.resize(W / 2, H / 2, Image.INTERPOLATE_BILINEAR)
-		rock.resize(W, H, Image.INTERPOLATE_CUBIC)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for j in H + 1:
-		for i in W + 1:
-			var px := mini(i, W - 1)
-			var py := mini(j, H - 1)
-			# sample the four pixels around the vertex so it sits between cells
-			var b := 0.0
-			var is_land := false
-			var central := false
-			for d in [Vector2i(0, 0), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(-1, -1)]:
-				var q := Vector2i(clampi(i + d.x, 0, W - 1), clampi(j + d.y, 0, H - 1))
-				b += blur.get_pixelv(q).r * 0.25
-				if land.get_pixelv(q).r > 0.5:
-					is_land = true
-			var lx := i % k
-			var lz := j % k
-			central = lx != 0 and lz != 0  # not on a cell's border line
-			var h: float
-			var top := is_land and (b > 0.45 or central)
-			if top:
-				h = LAND_H
-			else:
-				h = lerpf(-0.75, LAND_H - 0.02, smoothstep(0.0, 0.5, b)) + 0.03 * sin(i * 0.9 + j * 0.37) * b
-			var rk := rock.get_pixel(px, py).r
-			h += rk * 0.45
-			var sand := 1.0 if not top else (1.0 - smoothstep(0.5, 0.8, b)) * 0.8
-			st.set_color(Color(sand, clampf(rk * 1.4, 0.0, 1.0), 0.0, 1.0))
-			st.set_uv(Vector2(i, j) / k)
-			st.add_vertex(Vector3(float(i) / k - 0.5, h, float(j) / k - 0.5))
-	for j in H:
-		for i in W:
-			var a := j * (W + 1) + i
-			var b2 := a + 1
-			var c := a + W + 1
-			var d := c + 1
-			st.add_index(a); st.add_index(b2); st.add_index(d)
-			st.add_index(a); st.add_index(d); st.add_index(c)
-	st.generate_normals()
-	return st.commit()
+## The gun that has just fired jumps back on its carriage.
+func recoil(from: Vector2) -> void:
+	var best: Node3D = null
+	for k in _cannons:
+		if (Vector2(k) + Vector2(0.5, 0.5)).distance_to(from) < 0.8:
+			best = _cannons[k]
+	if best == null:
+		return
+	var car := best.find_child("carriage", true, false) as Node3D
+	var tw := create_tween()
+	var back := -car.basis.z * 0.2
+	tw.tween_property(car, "position", Vector3(back.x, 0, back.z), 0.05).set_ease(Tween.EASE_OUT)
+	tw.tween_property(car, "position", Vector3.ZERO, 0.55).set_trans(Tween.TRANS_SINE)
 
 
-## Grass, flowers, bushes, stones and trees on free land, from a fixed pattern (hidden under anything built).
+## Trees and boulders on free land, from a fixed pattern (hidden under anything built); crags on the map's rocks.
 func _place_decor(e: BastionEngine) -> void:
 	var counts := {}
+	var tufts := 0
+	var rng := RandomNumberGenerator.new()
+	for y in e.map.h:
+		for x in e.map.w:
+			if not e.map.is_land(x, y) or e.map.castle_at(x, y) >= 0 or e.cell(x, y) != BastionEngine.Cell.EMPTY or e.territory[y * e.map.w + x] > 0:
+				continue
+			rng.seed = x * 7919 + y * 104729
+			for i in _lots:
+				var p := Vector3(x + rng.randf_range(-0.5, 0.5), LAND_H - 0.01, y + rng.randf_range(-0.5, 0.5))
+				var bare := maxf(_way_at(p), 0.0)
+				if bare > 0.4:
+					continue
+				var s := rng.randf_range(0.6, 1.25)
+				_tufts.multimesh.set_instance_transform(tufts, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.7, 1.2), s)), p))
+				tufts += 1
+	_tufts.multimesh.visible_instance_count = tufts
 	for k in _decor:
 		counts[k] = 0
 	for y in e.map.h:
 		for x in e.map.w:
-			if not e.map.is_land(x, y) or e.map.castle_at(x, y) >= 0 or e.cell(x, y) != BastionEngine.Cell.EMPTY:
-				continue
 			var h := absi((x * 73856093) ^ (y * 19349663)) % 1000
 			var prop := ""
-			if h < 260: prop = "grass_tuft"
-			elif h < 300: prop = "bush"
-			elif h < 330: prop = "stones"
-			elif h < 355: prop = "pine"
-			elif h < 375: prop = "tree"
+			var size := 0.3 + float(h % 7) * 0.022
+			if e.map.at(x, y) == CoastMap.Terrain.ROCK:
+				prop = "boulder_a" if h % 2 else "boulder_b"
+				size = 0.62 + float(h % 5) * 0.09
+			elif not e.map.is_land(x, y) or e.map.castle_at(x, y) >= 0 or e.cell(x, y) != BastionEngine.Cell.EMPTY or e.territory[y * e.map.w + x] > 0:
+				continue
+			else:
+				var wood := sin(x * 0.55 + 1.3) * sin(y * 0.62 + x * 0.21) # they stand in copses
+				if h < 45 + int(230.0 * smoothstep(0.35, 0.95, wood)):
+					prop = "tree_fir" if (h + int(wood * 9.0)) % 3 == 0 else "tree_broad"
+				elif h > 965:
+					prop = "boulder_a" if h % 2 else "boulder_b"
+					size = 0.12 + float(h % 5) * 0.03
 			if prop == "":
 				continue
-			var off := Vector3(float(h % 7) / 7.0 - 0.45, 0, float(h % 11) / 11.0 - 0.45) * 0.5
-			var xf := Transform3D(Basis(Vector3.UP, float(h)).scaled(Vector3.ONE * (0.8 + float(h % 5) * 0.1)),
-				Vector3(x, LAND_H, y) + off)
-			_decor[prop].multimesh.set_instance_transform(counts[prop], xf)
+			var off := Vector3(float(h % 7) / 7.0 - 0.45, -0.02, float(h % 11) / 11.0 - 0.45) * 0.5
+			var xf := Transform3D(Basis(Vector3.UP, float(h)).scaled(Vector3.ONE * size), Vector3(x, LAND_H, y) + off)
+			for inst in _decor[prop]:
+				inst.multimesh.set_instance_transform(counts[prop], xf)
+				inst.multimesh.set_instance_color(counts[prop], Color.WHITE)
 			counts[prop] += 1
+	rng.seed = 4711  # fallen rocks along the shore
+	for i in 2600:
+		var at := Vector2(rng.randf() * e.map.w, rng.randf() * e.map.h) - Vector2(0.5, 0.5)
+		var size := 0.07 + 0.2 * pow(rng.randf(), 3.0)
+		var turn := rng.randf() * TAU
+		var land := _field.get_pixel(clampi(int((at.x + 0.5) * K), 0, _field.get_width() - 1), clampi(int((at.y + 0.5) * K), 0, _field.get_height() - 1)).r
+		if land < 0.05 or land > 0.17 or sin(at.x * 1.1) + sin(at.y * 1.4 + at.x * 0.3) < -0.2:
+			continue
+		var prop := "boulder_a" if i % 2 else "boulder_b"
+		if counts[prop] >= _decor[prop][0].multimesh.instance_count:
+			break
+		for inst in _decor[prop]:
+			inst.multimesh.set_instance_transform(counts[prop], Transform3D(Basis(Vector3.UP, turn).scaled(Vector3(1.0, 0.8, 1.0) * size), Vector3(at.x, 0.0, at.y)))
+			inst.multimesh.set_instance_color(counts[prop], Color(0.75, 0.75, 0.75))
+		counts[prop] += 1
 	for k in _decor:
-		_decor[k].multimesh.visible_instance_count = counts[k]
+		for inst in _decor[k]:
+			inst.multimesh.visible_instance_count = counts[k]
 
 
 func _update_ships(e: BastionEngine, delta: float) -> void:
 	for s in e.ships:
 		var node: Node3D = _ships.get(s["id"])
 		if node == null:
-			node = _scene_node(MODELS + ["ship_small.glb", "ship_medium.glb", "ship_large.glb"][s["size"] - 1])
+			node = SiegePhoto.model(["ship_small", "ship_medium", "ship_large"][s["size"] - 1])
+			node.scale = Vector3.ONE * 1.25
+			node.add_child(wash(s["size"]))
 			add_child(node)
 			_ships[s["id"]] = node
-		var pos := Vector3(s["pos"].x, 0.12 + 0.05 * sin(_time * 2.0 + s["id"]), s["pos"].y)
+		var pos := Vector3(s["pos"].x, 0.03 * sin(_time * 1.6 + s["id"]), s["pos"].y)
 		var heading: Vector2 = s["target"] - s["pos"]
 		if heading.length() > 0.05:
 			var want := atan2(heading.x, heading.y)  # ships face +Z (Blender's -Y)
 			node.rotation.y = lerp_angle(node.rotation.y, want, 1.0 - exp(-delta * 3.0))
-		node.rotation.z = 0.06 * sin(_time * 1.7 + s["id"])
+		node.rotation.z = 0.045 * sin(_time * 1.7 + s["id"])
 		node.position = pos
 		var wake: CPUParticles3D = _wakes.get(s["id"])
 		if wake == null:
@@ -726,10 +867,7 @@ func _update_holes(e: BastionEngine) -> void:
 			for h in holes:
 				if n >= 64:
 					break
-				var grow := 0.85 + 0.25 * pulse
-				_holes.multimesh.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3(grow, 0.6 + 0.4 * pulse, grow)),
-					Vector3(h.x, LAND_H + 0.5, h.y)))
-				_holes.multimesh.set_instance_color(n, Color(3.0, 0.2, 0.1, 0.35 + 0.45 * pulse))
+				_gap(n, h, pulse)
 				n += 1
 	elif show:
 		var pulse := 0.55 + 0.45 * sin(_time * 7.0)
@@ -741,12 +879,34 @@ func _update_holes(e: BastionEngine) -> void:
 			for h in holes:
 				if n >= 64:
 					break
-				var grow := 0.85 + 0.25 * pulse
-				_holes.multimesh.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3(grow, 0.6 + 0.4 * pulse, grow)),
-					Vector3(h.x, LAND_H + 0.5, h.y)))
-				_holes.multimesh.set_instance_color(n, Color(3.0, 0.2, 0.1, 0.35 + 0.45 * pulse))
+				_gap(n, h, pulse)
 				n += 1
 	_holes.multimesh.visible_instance_count = n
+	_pegs.multimesh.visible_instance_count = n
+
+
+func _gap(n: int, at: Vector2i, pulse: float) -> void:
+	_holes.multimesh.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3.ONE * (0.85 + 0.25 * pulse)), Vector3(at.x, LAND_H + 0.12, at.y)))
+	_holes.multimesh.set_instance_color(n, Color(1.0, 0.12, 0.06, 0.35 + 0.5 * pulse))
+	_pegs.multimesh.set_instance_transform(n, Transform3D(Basis(Vector3.UP, 0.15 * sin(_time * 3.0 + at.x)), Vector3(at.x, LAND_H, at.y)))
+
+
+## The water about a hull of `size` (1-3).
+static func wash(size: int) -> MeshInstance3D:
+	var L: float = [1.35, 1.8, 2.35][size - 1]
+	var q := PlaneMesh.new()
+	q.size = Vector2(L * 0.29 + 0.7, L + 0.6)
+	var m := ShaderMaterial.new()
+	m.shader = load(SiegePhoto.SH + "siege_wash.gdshader")
+	m.set_shader_parameter("cloud", load(SiegePhoto.T + "cloud.jpg"))
+	m.set_shader_parameter("hull", Vector2(L * 0.13 + 0.03, L * 0.47))
+	m.set_shader_parameter("half_size", q.size * 0.5)
+	var mi := MeshInstance3D.new()
+	mi.mesh = q
+	mi.material_override = m
+	mi.position.y = 0.05
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
 
 
 func _make_wake() -> CPUParticles3D:
@@ -781,7 +941,7 @@ func _update_balls(e: BastionEngine) -> void:
 		var k: float = clampf(b["t"] / b["dur"], 0.0, 1.0)
 		var p: Vector2 = b["from"].lerp(b["to"], k)
 		var arc: float = 4.0 * k * (1.0 - k) * (1.5 + b["dur"] * 1.5)
-		_balls.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 1.4), Vector3(p.x, LAND_H + 0.6 + arc, p.y)))
+		_balls.multimesh.set_instance_transform(i, Transform3D(Basis(), Vector3(p.x, LAND_H + 0.6 + arc, p.y)))
 		i += 1
 		if i >= 64:
 			break
@@ -794,7 +954,7 @@ func _update_cursor(e: BastionEngine) -> void:
 		_update_cursors_versus(e)
 		return
 	var n := 0
-	_cross.visible = e.phase == BastionEngine.Phase.BATTLE and not game.demo
+	_cross.visible = finale == null and e.phase == BastionEngine.Phase.BATTLE and not game.demo
 	var pulse := 0.6 + 0.4 * sin(_time * 8.0)
 	match e.phase:
 		BastionEngine.Phase.BUILD:
@@ -889,13 +1049,18 @@ func _update_cannons(e: BastionEngine) -> void:
 		var node: Node3D = _cannons.get(c["pos"])
 		if node == null:
 			continue
-		if e.phase == BastionEngine.Phase.BATTLE:
+		var car := node.find_child("carriage", true, false) as Node3D
+		if e.phase == BastionEngine.Phase.BATTLE and c["active"]:
 			var aim: Vector2 = e.cursor - (Vector2(c["pos"]) + Vector2(0.5, 0.5))
 			if e.versus:
 				aim = e.players[c["player"]].cursor - (Vector2(c["pos"]) + Vector2(0.5, 0.5))
 			elif game.demo and not e.ships.is_empty():
 				aim = e.ships[0]["pos"] - (Vector2(c["pos"]) + Vector2(0.5, 0.5))
-			# the models face +Z (Blender's -Y), hence the half turn
-			node.rotation.y = lerp_angle(node.rotation.y, atan2(aim.x, aim.y), 0.15)
-		for mi in node.find_children("*", "MeshInstance3D", true, false):
-			(mi as MeshInstance3D).transparency = 0.0 if c["active"] else 0.5
+			# the models face +Z (Blender's -Y)
+			car.rotation.y = lerp_angle(car.rotation.y, atan2(aim.x, aim.y), 0.15)
+		var gun := node.find_child("gun", true, false) as Node3D  # out of the walls: nobody serves it, its muzzle drops
+		gun.rotation.x = lerpf(gun.rotation.x, 0.0 if c["active"] else 0.3, 0.1)
+		if node.get_meta("on", true) != c["active"]:
+			node.set_meta("on", c["active"])
+			for mi in node.find_children("*", "MeshInstance3D", true, false):
+				(mi as MeshInstance3D).set_instance_shader_parameter("tone", 1.0 if c["active"] else 0.5)

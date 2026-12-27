@@ -26,9 +26,10 @@ const GAMES: Array[Dictionary] = [
 		"scene": "res://games/bastion/scenes/bastion_game.tscn",
 		"card": "res://core/ui/cards/bastion.png",
 		"accent": Color(1.0, 0.55, 0.25),
-		"props": [["res://games/bastion/art/models/ship_small.glb", "model", 0.35],
-			["res://games/bastion/art/models/cannon.glb", "model", 0.3],
-			["res://games/bastion/art/models/wall.obj", "stone", 0.35]],
+		"dress": "res://games/bastion/view3d/siege_photo.gd",
+		"props": [["res://games/bastion/art/models/ship_medium.glb", "model", 0.4],
+			["res://games/bastion/art/models/cannon.glb", "model", 0.35],
+			["res://games/bastion/art/models/castle.glb", "model", 0.25]],
 	},
 	{
 		"id": "fruitburrow",

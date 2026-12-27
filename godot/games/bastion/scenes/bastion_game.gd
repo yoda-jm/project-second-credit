@@ -9,6 +9,7 @@ extends Node
 ## stick), act (A) and rotate (B). The demo autopilot plays every player.
 
 signal started(engine: BastionEngine)
+signal cue(sound: String)  ## the view's own show (the finale) asks for a sound
 
 const P = BastionEngine.Phase
 
@@ -19,6 +20,7 @@ var demo := false
 var demo_locked := false  ## captures: the demo cannot be taken over by input
 var view: Node  ## set by the view: provides screen_to_cell(Vector2) -> Vector2 (or null)
 var game_over_time := 0.0
+var finale_seconds := 4.0  ## how long a held island is shown before sailing on (the view sets it; any key: at once)
 var _acc := 0.0
 var _repeat_dir := Vector2.ZERO
 var _repeat_t := 0.0
@@ -159,7 +161,7 @@ func _process(delta: float) -> void:
 			if demo and game_over_time > 8.0:
 				start_versus(versus, _seed + 1)  # the next versus coast
 			return
-		if pack and engine.won and game_over_time > 4.0 and not campaign_done:
+		if pack and engine.won and game_over_time > finale_seconds and not campaign_done:
 			banked += engine.score
 			island += 1
 			if island >= pack.levels.size():
@@ -171,7 +173,7 @@ func _process(delta: float) -> void:
 			else:
 				_start_island()
 			return
-		if game_over_time > (6.0 if demo else 1e9) and not campaign_done:
+		if game_over_time > (6.0 if demo else 1e9) and not campaign_done and not (pack and engine.won):
 			start(_seed + 1)
 		return
 	if demo and versus > 1:
@@ -366,6 +368,10 @@ func _aim_player(p: int, c: Vector2) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if versus > 1:
+		return
+	if pack and engine and engine.phase == P.GAME_OVER and engine.won and not campaign_done and not demo and game_over_time > 1.0 \
+			and event.is_pressed() and not event.is_echo() and not event.is_action("ui_cancel") and not event is InputEventMouseMotion:
+		finale_seconds = 0.0  # seen enough: sail on
 		return
 	if pack and engine and engine.phase == P.GAME_OVER and not demo and event.is_action_pressed("ui_accept"):
 		if campaign_done:

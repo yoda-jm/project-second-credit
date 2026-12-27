@@ -17,6 +17,9 @@ Second Credit stands on the work of many people. Everything below is free and op
 
 - Inspired by *Rampart* (Atari Games, 1990). None of its code, graphics, sounds or maps are in this repo; the
   rules are rewritten from how the game plays.
+- Models by `tools/blender/bastion_siege.py`; sea, ground, grass and flags written as shaders (`godot/games/bastion/shaders/`).
+- Surfaces, leaves, boulders, trees and the room's light: CC0 scans from Poly Haven, prepared by
+  `tools/art_bastion_textures.py`; the full list is in `godot/games/bastion/art/textures/README.md`.
 
 ## Game 3 (Fruitburrow, working title)
 

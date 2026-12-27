@@ -89,6 +89,13 @@ func _draw() -> void:
 
 func _draw_solo(e: BastionEngine, vp: Vector2) -> void:
 	var over := e.phase == P.GAME_OVER
+	if over and e.won and not game.campaign_done:  # the finale: the news, then only the pictures
+		var a := clampf(minf(game.game_over_time * 2.0, (3.4 - game.game_over_time) * 2.0), 0.0, 1.0)
+		if a > 0.0:
+			HudKit.banner(self, vp, vp.y * 0.84, "ISLAND HELD", "%s   -   SCORE %d" % [e.map.name.to_upper(), game.total_score()], HudKit.GOOD, a)
+		if not game.demo:
+			HudKit.hints(self, Vector2(vp.x * 0.5, vp.y - 30), [["ANY KEY", "sail on"]])
+		return
 	# top left: round and the phase's own counter
 	HudKit.panel(self, Rect2(24, 16, 380, 84), Color(0.4, 0.7, 1.0))
 	HudKit.stat(self, 48, 20, "ROUND", "%d" % maxi(1, e.round_number), HudKit.INK)
@@ -117,8 +124,8 @@ func _draw_solo(e: BastionEngine, vp: Vector2) -> void:
 	if game.pack:  # campaign: which island, and how long to hold it
 		HudKit.panel(self, Rect2(vp.x - 324, 108, 300, 44), Color(1, 1, 1, 0.2), 14, 0.9)
 		var left := maxi(0, e.map.rounds - maxi(0, e.round_number - 1))  # a round counts once its repair ends
-		HudKit.text(self, Vector2(vp.x - 304, 138), "ISLAND %d / %d" % [game.island + 1, game.pack.levels.size()], 18, HudKit.INK, HudKit.label_font())
-		HudKit.text(self, Vector2(vp.x - 44, 138), "HOLD %d MORE" % left if not e.won else "HELD", 18, HudKit.GOLD, HudKit.label_font(), HudKit.RIGHT)
+		HudKit.text(self, Vector2(vp.x - 304, 136), "ISLAND %d/%d" % [game.island + 1, game.pack.levels.size()], 16, HudKit.INK, HudKit.label_font())
+		HudKit.text(self, Vector2(vp.x - 44, 136), "%d TO HOLD" % left if not e.won else "HELD", 16, HudKit.GOLD, HudKit.label_font(), HudKit.RIGHT)
 	# castle status: sealed or how many holes are left
 	if e.phase != P.CHOOSE and not over and not e.castle_holes.is_empty():
 		var castles: Array = e.castle_holes.keys()
@@ -160,9 +167,8 @@ func _draw_solo(e: BastionEngine, vp: Vector2) -> void:
 	elif not over:
 		HudKit.hints(self, Vector2(vp.x * 0.5, vp.y - 30), HINTS.get(e.phase, []))
 	if over and e.won:
-		var title := "THE COASTLINE IS OURS" if game.campaign_done else "ISLAND HELD"
-		HudKit.banner(self, vp, vp.y * 0.45, title, "%s   -   SCORE %d" % [e.map.name.to_upper(), game.total_score()], HudKit.GOOD, 1.0)
-		if game.campaign_done and not game.demo:
+		HudKit.banner(self, vp, vp.y * 0.45, "THE COASTLINE IS OURS", "%s   -   SCORE %d" % [e.map.name.to_upper(), game.total_score()], HudKit.GOOD, 1.0)
+		if not game.demo:
 			HudKit.hints(self, Vector2(vp.x * 0.5, vp.y * 0.45 + 150), [["ENTER", "play again"], ["ESC", "menu"]])
 	elif over:
 		draw_rect(Rect2(Vector2.ZERO, vp), Color(0, 0, 0, 0.45))

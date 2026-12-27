@@ -228,3 +228,25 @@ func test_the_coastline_pack_and_every_island_can_be_held() -> void:
 			if held:
 				break
 		assert_bool(held).override_failure_message("island %d (%s) is not held by the bot" % [i + 1, m.name]).is_true()
+
+
+func test_a_held_island_is_shown_then_any_key_sails_on() -> void:
+	var scene: Node = (load("res://games/bastion/scenes/bastion_game.tscn") as PackedScene).instantiate()
+	add_child(scene)
+	var game: BastionGame = scene.get_node("Game")
+	game.start_campaign(Pack.find("bastion", "the-coastline"), 3)
+	game.demo = false
+	var e := game.engine
+	e.home_castle = 0
+	e.won = true
+	e.phase = BastionEngine.Phase.GAME_OVER
+	e._emit("island_held", {"score": 0, "rounds": 3})
+	assert_object(scene.get_node("View").finale).is_not_null()
+	assert_float(game.finale_seconds).is_greater(5.0)
+	game.game_over_time = 2.0
+	var key := InputEventKey.new()
+	key.keycode = KEY_X
+	key.pressed = true
+	game._unhandled_input(key)
+	assert_float(game.finale_seconds).is_equal(0.0)
+	scene.queue_free()
