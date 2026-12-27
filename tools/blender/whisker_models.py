@@ -8,7 +8,7 @@ swapped for photographed ones in the game (view3d/whisker_photo.gd). The furnitu
 broom are scans (whisker_scans.py); the washing, hearts, goldfish and weed come from whisker_soft.py.
 """
 import bpy, bmesh, math, os, sys, random
-from mathutils import Vector
+from mathutils import Vector, noise
 
 out_dir = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else "."
 os.makedirs(out_dir, exist_ok=True)
@@ -300,9 +300,9 @@ def cheese():
             return all((x - px) ** 2 + (z - pz) ** 2 > (r + pr + 0.1) ** 2 for px, pz, pr in placed)
 
         tries = 0
-        while len(placed) < (16 if k == 0 else 10) and tries < 400:  # holes on the front face
+        while len(placed) < (34 if k == 0 else 22) and tries < 900:  # holes on the front face
             tries += 1
-            r = rnd.uniform(0.09, 0.36) if rnd.random() < 0.8 else rnd.uniform(0.05, 0.09)
+            r = rnd.uniform(0.16, 0.38) if rnd.random() < 0.35 else rnd.uniform(0.035, 0.13)
             x = rnd.uniform(-w / 2 + 0.25, w / 2 - 0.25)
             z = rnd.uniform(z0 + 0.15, z0 + h - 0.1)
             if k == 0 and abs(x) < 2.1 + r and z > 1.6:  # hidden under the upper tier anyway
@@ -316,7 +316,23 @@ def cheese():
                 r = rnd.uniform(0.12, 0.28)
                 cutters.append(sphere(r, (sx * (w / 2 + r * 0.2), rnd.uniform(-0.8, 0.5), rnd.uniform(z0 + 0.3, z0 + h - 0.3)), hole, segs=20, rings=12))
         cutters.append(sphere(0.3, (-w / 2 + 0.6, -1.05, z0 + h - 0.05), hole, segs=24, rings=14))
+        for c in cutters:  # gas bubbles: never quite round, never quite smooth
+            seed = rnd.uniform(0, 99)
+            size = max(c.dimensions)
+            sx_, sz_ = rnd.uniform(0.85, 1.25), rnd.uniform(0.7, 1.05)
+            mid = sum((v.co for v in c.data.vertices), Vector()) / len(c.data.vertices)
+            for v in c.data.vertices:
+                d = v.co - mid
+                q = d.normalized()
+                k = 1 + 0.16 * noise.noise(q * 1.3 + Vector((seed, 0, 0))) + 0.035 * noise.noise(q * 5 + Vector((0, seed, 0)))
+                v.co = mid + Vector((d.x * sx_, d.y, d.z * sz_)) * k
         carve(body, cutters)
+        b = body.modifiers.new("lip", "BEVEL")  # soft lips round the holes
+        b.width = 0.018
+        b.segments = 2
+        b.limit_method = "ANGLE"
+        b.angle_limit = 0.6
+        bpy.ops.object.modifier_apply(modifier="lip")
         parts.append(body)
         parts.append(box((w - 0.04, 1.96, 0.1), (0, 0, z1 - 0.05), rind, bevel=0.04))
     for i in range(9):  # crumbs at the foot of the cheese

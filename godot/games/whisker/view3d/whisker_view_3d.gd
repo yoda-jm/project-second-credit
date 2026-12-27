@@ -254,6 +254,8 @@ func _build_alley() -> void:
 	for x in [5.2, 18.8]:
 		var l := _scene("lamp")
 		l.position = Vector3(x, 0, Z_STREET + 0.9)
+		for mi in l.find_children("*", "MeshInstance3D", true, false):  # its own light stands beside it: no giant shadow of it
+			(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_alley.add_child(l)
 		var ol := OmniLight3D.new()
 		ol.position = Vector3(x, 3.75, Z_STREET + 1.5)
@@ -504,11 +506,11 @@ const ROOM_LOOK := [
 	{"paper": Color(0.3, 0.46, 0.5), "curtain": Color(0.45, 0.08, 0.1), "rug": [Color(0.5, 0.13, 0.12), Color(0.12, 0.16, 0.3)], "pendant": 8.0,
 		"decor": [["frame_tall", 4.9, 7.4, 1], ["frame_wide", 14.2, 5.2, 0], ["clock", 11.6, 7.7], ["sconce", 3.9, 5.7], ["sconce", 12.1, 5.7], ["plant", 12.1, 0.0]]},
 	{"paper": Color(0.7, 0.52, 0.3), "curtain": Color(0.12, 0.3, 0.2), "rug": [Color(0.2, 0.3, 0.42), Color(0.5, 0.14, 0.12)], "pendant": 8.0,
-		"decor": [["frame_tall", 3.2, 4.8, 1], ["frame_wide", 12.9, 5.6, 3], ["clock", 15.0, 6.3], ["sconce", 5.3, 6.0], ["sconce", 10.7, 6.0], ["plant", 13.0, 0.0]]},
+		"decor": [["frame_tall", 3.2, 4.8, 1], ["frame_wide", 12.9, 5.6, 3], ["sconce", 5.3, 6.0], ["sconce", 10.7, 6.0], ["plant", 13.0, 0.0]]},
 	{"paper": Color(0.55, 0.37, 0.45), "curtain": Color(0.62, 0.45, 0.14), "rug": [Color(0.18, 0.3, 0.25), Color(0.45, 0.12, 0.2)], "pendant": 8.2,
-		"decor": [["frame_tall", 3.6, 4.7, 2], ["frame_wide", 9.6, 5.8, 0], ["clock", 7.1, 5.8], ["frame_tall", 15.0, 4.7, 1], ["sconce", 13.5, 5.6], ["plant", 5.75, 0.0]]},
+		"decor": [["frame_tall", 3.6, 4.7, 2], ["frame_wide", 9.6, 5.8, 1], ["frame_tall", 15.0, 4.7, 3], ["sconce", 13.5, 5.6], ["plant", 5.75, 0.0]]},
 	{"paper": Color(0.44, 0.52, 0.36), "curtain": Color(0.42, 0.1, 0.16), "rug": [Color(0.55, 0.35, 0.15), Color(0.15, 0.22, 0.35)], "pendant": 8.7,
-		"decor": [["frame_tall", 3.4, 5.1, 2], ["frame_wide", 13.6, 5.3, 0], ["clock", 6.4, 6.4], ["sconce", 4.6, 6.4], ["sconce", 11.1, 6.2], ["plant", 2.2, 0.0]]},
+		"decor": [["frame_tall", 3.4, 5.1, 2], ["frame_wide", 13.6, 5.3, 2], ["frame_wide", 7.9, 5.9, 3], ["sconce", 4.6, 6.4], ["sconce", 11.1, 6.2], ["plant", 2.2, 0.0]]},
 	{"paper": Color(0.34, 0.13, 0.27), "curtain": Color(0.5, 0.05, 0.12), "rug": [Color(0.45, 0.08, 0.2), Color(0.2, 0.08, 0.2)], "pendant": -1.0,
 		"decor": [["frame_tall", 1.2, 10.4, 2], ["frame_tall", 14.8, 10.4, 1], ["sconce", 3.0, 6.6], ["sconce", 13.0, 6.6], ["plant", 14.8, 0.0]]},
 ]
@@ -542,6 +544,8 @@ func _build_room_set(r: WhiskerRoom) -> Dictionary:
 		n.position = Vector3(d[1], d[2], -0.75 if on_floor else WALL_Z)
 		if d[0] == "plant":
 			n.rotation.y = d[1]
+		elif String(d[0]).begins_with("frame"):
+			WhiskerPhoto.repaint(n, d[3])
 		_room_set.add_child(n)
 		if d[0] == "sconce":
 			var l := OmniLight3D.new()
@@ -644,7 +648,7 @@ func _build_room_set(r: WhiskerRoom) -> Dictionary:
 			_room_things["dogs"] = []
 			for i in DogbowlsRoom.BOWL_X.size():
 				var b := _scene("milk_bowl")
-				b.position = Vector3(DogbowlsRoom.BOWL_X[i], 0, 0.6)
+				b.position = Vector3(DogbowlsRoom.BOWL_X[i], 0, 1.0)  # in front; the cat walks between it and the dog
 				b.scale = Vector3.ONE * 1.3
 				_room_set.add_child(b)
 				var milk := MeshInstance3D.new()
@@ -1323,7 +1327,7 @@ func _update_room(e: WhiskerEngine, delta: float) -> void:
 				var dd: Dictionary = _room_things["dogs"][i]
 				var dog: Node3D = dd["node"]
 				var awake: bool = dr.dogs[i]["awake"] > 0.0
-				dog.position = Vector3(dr.dogs[i]["x"], 0, 0.3)
+				dog.position = Vector3(dr.dogs[i]["x"], 0, -0.5)
 				dog.rotation.y = lerp_angle(dog.rotation.y, PI * 0.5 * dr.dogs[i]["dir"] if awake else -PI * 0.5, 1.0 - exp(-delta * 8.0))
 				var st := "run" if awake else "idle"
 				var anim: AnimationPlayer = dd["anim"]

@@ -36,7 +36,7 @@ static func photo() -> Photo:
 		"dark": _kind(_WOOD, {"tint": Color(0.3, 0.25, 0.24)}),
 		"paint": _PAINT,
 		"ceiling": _kind(_PAINT, {"tint": Color(1.15, 1.08, 0.95), "rough_lo": 0.8, "rough_hi": 1.0}),
-		"stone": _kind(_PAINT, {"world": true, "tint": Color(0.86, 0.8, 0.72), "contrast": 1.8, "bump": 1.2, "rough_lo": 0.7, "rough_hi": 1.0, "stain": 0.8, "stain_col": Color(0.2, 0.2, 0.17), "scale": 0.4}),
+		"stone": _kind(_PAINT, {"world": true, "tint": Color(1.5, 1.42, 1.3), "contrast": 1.8, "bump": 1.2, "rough_lo": 0.7, "rough_hi": 1.0, "stain": 0.8, "stain_col": Color(0.2, 0.2, 0.17), "scale": 0.4}),
 		"brass": _BRASS,
 		"iron": _kind(_BRASS, {"metallic": 0.7, "tint": Color(0.42, 0.43, 0.45), "rough_lo": 0.35, "rough_hi": 0.75, "bump": 0.8, "tarnish_col": Color(0.4, 0.22, 0.12), "tarnish": 0.6}),
 		"brick": brick,
@@ -152,6 +152,25 @@ static func cheese(part: String) -> StandardMaterial3D:
 	return m
 
 
+## Another picture in the same frame: the scanned canvases, swapped, turned about and re-toned by `style` (0 .. 3).
+static func repaint(frame: Node3D, style: int) -> void:
+	for n in frame.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		for i in mi.mesh.get_surface_count():
+			var src := mi.mesh.surface_get_material(i)
+			if src == null or not src.resource_name.ends_with("_canvas"):
+				continue
+			var key := "canvas %s %d" % [src.resource_name, style]
+			if not _cache.has(key):
+				var m := _scan(src.resource_name).duplicate() as StandardMaterial3D
+				if style % 2 == 1:
+					m.uv1_scale = Vector3(-1, 1, 1)
+					m.uv1_offset = Vector3(1, 0, 0)
+				m.albedo_color = [Color(1.25, 1.2, 1.1), Color(1.35, 1.1, 0.85), Color(1.0, 1.15, 1.3), Color(1.12, 1.05, 0.85)][style]
+				_cache[key] = m
+			mi.set_surface_override_material(i, _cache[key])
+
+
 ## A scanned object's own pictures.
 static func _scan(pic: String) -> StandardMaterial3D:
 	if _cache.has(pic):
@@ -181,6 +200,9 @@ static func _scan(pic: String) -> StandardMaterial3D:
 		m.metallic = 1.0
 		m.metallic_texture = arm
 		m.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
+	for dark in ["classicconsole", "classicnightstand", "dining_chair", "ottoman"]:  # near-black scans: lift them off the shadows
+		if pic.contains(dark):
+			m.albedo_color = Color(2.1, 1.85, 1.6)
 	if pic.contains("leaves"):
 		m.backlight_enabled = true
 		m.backlight = Color(0.25, 0.3, 0.1)

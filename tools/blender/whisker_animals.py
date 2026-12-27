@@ -831,7 +831,7 @@ def build_bulldog():
     K.clear_scene()
     K.MATS.clear()
     P = dict(DOG)
-    fawn, white_c, mask_c = (0.74, 0.47, 0.27), (0.95, 0.92, 0.85), (0.22, 0.14, 0.1)
+    fawn, white_c, mask_c = (0.5, 0.25, 0.1), (0.85, 0.8, 0.7), (0.22, 0.14, 0.1)
     mask = mat("dog_mask", mask_c, 0.75, sheen=0.3)
     coat = mat("dog_coat", fawn, 0.8, sheen=0.3)
     black = mat("dog_nose", (0.03, 0.03, 0.03), 0.25, coat=0.8)
