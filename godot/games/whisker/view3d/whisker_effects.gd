@@ -22,7 +22,7 @@ func splash(pos: Vector3) -> void:
 
 
 func sparkle(pos: Vector3) -> void:
-	burst(pos, Color(1.0, 0.9, 0.55, 0.7), 12, 3.0, 0.5, 0.12, 1.0, -1.5, 1.0, "glow")
+	burst(pos, Color(1.0, 0.9, 0.55, 0.7), 14, 3.0, 0.5, 0.05, 1.0, -1.5, 1.0, "glow")
 	flash(pos, Color(1.0, 0.9, 0.6), 0.25)
 
 

@@ -154,6 +154,28 @@ func _box(parent: Node3D, pos: Vector3, size: Vector3, mat: Material) -> MeshIns
 	return mi
 
 
+## How far a washing line hangs below its ends at x.
+func _sag(x: float) -> float:
+	var t := clampf((x + 0.3) / (E.W + 0.6), 0.0, 1.0)
+	return 0.12 * 4.0 * t * (1.0 - t)
+
+
+## The dark of contact: flat on the floor under something, or on the wall behind it.
+func _contact(centre: Vector3, size: Vector2, wall := false, strength := 0.6) -> void:
+	var q := MeshInstance3D.new()
+	var m := QuadMesh.new()
+	m.size = size
+	q.mesh = m
+	var s := WhiskerPhoto.own("contact").duplicate() as ShaderMaterial
+	s.set_shader_parameter("strength", strength)
+	q.material_override = s
+	q.position = centre
+	if not wall:
+		q.rotation.x = -PI * 0.5
+	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_room_set.add_child(q)
+
+
 func _build_alley() -> void:
 	var cobbles := WhiskerPhoto.material("cobble")
 	var brick := WhiskerPhoto.material("brick")
@@ -208,18 +230,31 @@ func _build_alley() -> void:
 	var rope := WhiskerPhoto.material("rope")
 	for i in E.LINE_Y.size():
 		var y: float = E.LINE_Y[i]
+		var cord := SurfaceTool.new()
+		var spans := 40   # a cord hanging a little under its own weight
+		for k in spans:
+			var a := Vector3(-0.3 + (E.W + 0.6) * k / spans, 0, Z_LINE)
+			var b := Vector3(-0.3 + (E.W + 0.6) * (k + 1) / spans, 0, Z_LINE)
+			a.y = y - _sag(a.x)
+			b.y = y - _sag(b.x)
+			var cm := CylinderMesh.new()
+			cm.top_radius = 0.014
+			cm.bottom_radius = 0.014
+			cm.height = a.distance_to(b) + 0.004
+			cm.radial_segments = 8
+			cm.rings = 0
+			cord.append_from(cm, 0, Transform3D(Basis(Vector3.BACK, PI * 0.5 + atan2(b.y - a.y, b.x - a.x)), (a + b) * 0.5))
 		var r := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = 0.025
-		cm.bottom_radius = 0.025
-		cm.height = E.W + 1.0
-		r.mesh = cm
+		r.mesh = cord.commit()
 		r.material_override = rope
-		r.rotation.z = PI * 0.5
-		r.position = Vector3(E.W * 0.5, y, Z_LINE)
 		_alley.add_child(r)
 		for k in 7:
 			var n := _scene(WASHING[(i + k) % WASHING.size()])
+			var dye: Color = [Color(1.0, 1.0, 1.0), Color(0.62, 0.8, 1.05), Color(1.05, 0.9, 0.6), Color(0.55, 0.62, 0.55), Color(1.0, 0.72, 0.62)][(i * 3 + k * 2) % 5]
+			WhiskerPhoto.dye(n, dye)
+			n.scale = Vector3(0.88 + 0.07 * ((k * 5 + i) % 4), 0.86 + 0.08 * ((k * 3 + i) % 4), 1.0)
+			if (k + i) % 2 == 1:
+				n.rotation.y = PI   # seen from behind
 			_alley.add_child(n)
 			_washing.append({"node": n, "line": i, "x": k * (E.W / 7.0) + i * 1.3})
 	for x in [-0.3, E.W + 0.3]:
@@ -549,8 +584,10 @@ func _build_room_set(r: WhiskerRoom) -> Dictionary:
 		n.position = Vector3(d[1], d[2], -0.75 if on_floor else WALL_Z)
 		if d[0] == "plant":
 			n.rotation.y = d[1]
+			_contact(Vector3(d[1], 0.02, -0.7), Vector2(1.7, 1.5))
 		elif String(d[0]).begins_with("frame"):
 			WhiskerPhoto.repaint(n, d[3])
+			_contact(Vector3(d[1], d[2] - 0.08, WALL_Z + 0.004), Vector2(1.9, 1.5) if d[0] == "frame_wide" else Vector2(1.7, 2.1), true, 0.5)
 		_room_set.add_child(n)
 		if d[0] == "sconce":
 			var l := OmniLight3D.new()
@@ -1070,6 +1107,8 @@ func _furnish(kind: String, rect: Rect2) -> void:
 		n.scale = k
 		n.position = Vector3(rect.position.x + w * (i + 0.5) / count, 0, -0.3)
 		_room_set.add_child(n)
+		_contact(Vector3(n.position.x, 0.02, -0.25), Vector2(w / count * 1.35, 1.9))
+		_contact(Vector3(n.position.x + 0.1, h * 0.5 - 0.05, WALL_Z + 0.055), Vector2(w / count * 1.4, h * 1.25), true, 0.4)
 		if name == "bookcase":
 			_fill_shelves(n)
 
@@ -1082,6 +1121,8 @@ func _fill_shelves(case: Node3D) -> void:
 		var n := _scene(what)
 		n.scale = Vector3.ONE * (0.84 if what == "books" else 0.6)
 		n.position = Vector3([-0.2, 0.18, -0.3, 0.1, -0.16][i], y[i], 0.02)
+		if what == "books":
+			WhiskerPhoto.dye(n, [Color(0.75, 0.35, 0.3), Color(0.45, 0.65, 0.95), Color.WHITE, Color(0.55, 0.85, 0.6), Color(1.0, 0.85, 0.7)][i])
 		case.add_child(n)
 		if what == "vase":
 			var b := _scene("brass_vase")
@@ -1296,7 +1337,7 @@ func _update_alley(e: WhiskerEngine, delta: float) -> void:
 		var line: int = wsh["line"]
 		wsh["x"] = fposmod(wsh["x"] + E.LINE_SPEED[line] * delta, E.W + 1.0)
 		var n: Node3D = wsh["node"]
-		n.position = Vector3(wsh["x"] - 0.5, E.LINE_Y[line] - 0.02, Z_LINE - 0.15)
+		n.position = Vector3(wsh["x"] - 0.5, E.LINE_Y[line] - 0.02 - _sag(wsh["x"] - 0.5), Z_LINE)
 		n.rotation.z = sin(_time * 2.0 + wsh["x"]) * 0.06
 	# the dog
 	var d := e.dog
@@ -1351,7 +1392,7 @@ func _update_room(e: WhiskerEngine, delta: float) -> void:
 				alive[m["id"]] = true
 				if not nodes.has(m["id"]):
 					var n := _scene("mouse")
-					n.scale = Vector3.ONE * 2.0
+					n.scale = Vector3.ONE * 2.8
 					_room_set.add_child(n)
 					nodes[m["id"]] = n
 				var mn: Node3D = nodes[m["id"]]
@@ -1371,7 +1412,16 @@ func _update_room(e: WhiskerEngine, delta: float) -> void:
 			var bird: Node3D = _room_things["bird"]
 			bird.visible = r.status == 0
 			bird.position = Vector3(br.bird["pos"].x, br.bird["pos"].y, 0.3)
-			bird.rotation.z = sin(_time * 25.0) * (0.3 if br.bird["free"] else 0.05)
+			var free: bool = br.bird["free"]
+			if not free:   # its feet on the perch
+				bird.position = Vector3(br.bird["pos"].x, br.cage_y + 0.7 + 0.172 * bird.scale.y, 0.0)
+			bird.rotation.z = sin(_time * 3.0) * 0.06
+			for side in [1.0, -1.0]:   # folded on the perch; spread and beating in flight
+				var wing := bird.find_child("WingL*" if side > 0.0 else "WingR*", true, false) as Node3D
+				if wing:
+					var beat := sin(_time * 26.0) * 0.75
+					var want := Vector3((PI * 0.5 + beat) * -side, 0.0, 0.0) if free else Vector3.ZERO
+					wing.rotation = want if free else wing.rotation.lerp(want, 1.0 - exp(-delta * 8.0))
 		E.RoomKind.DOGBOWLS:
 			var dr := r as DogbowlsRoom
 			for i in dr.bowls.size():

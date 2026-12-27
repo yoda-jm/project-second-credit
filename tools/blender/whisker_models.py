@@ -1,11 +1,11 @@
 """Props for game 4 (Whisker Alley): the alley (trash can, fence, washing, window, shutter, street lamp, boot), the
-rooms (bowl, goldfish, eel, cheese, mouse, canary, cage, broom, furniture) and the rooms' dressing (sash window,
+rooms (bowl, goldfish, eel, cheese, cage, broom, furniture) and the rooms' dressing (sash window,
 curtains and stage drapes, sconce, pendant lamp, picture frames, clock, potted plant). Deterministic; output CC BY-SA 4.0;
 provenance: this script.
 Run: blender -b --factory-startup -P tools/blender/whisker_models.py -- godot/games/whisker/art/models [cheese,furniture,...]
 1 unit = 1 m, Z up in Blender, fronts face -Y (towards the camera). Materials named "wood", "metal", "brick" are
 swapped for photographed ones in the game (view3d/whisker_photo.gd). The furniture, plant, lamps, trash can, boot and
-broom are scans (whisker_scans.py); the washing, hearts, goldfish and weed come from whisker_soft.py.
+broom are scans (whisker_scans.py); the washing, hearts, goldfish, weed, mice and canary come from whisker_soft.py.
 """
 import bpy, bmesh, math, os, sys, random
 from mathutils import Vector, noise
@@ -341,39 +341,13 @@ def cheese():
     export(parts, "cheese")
 
 
-def mouse():
-    grey = mat("mouse", (0.6, 0.58, 0.6), 0.8)
-    pinkm = mat("mouse_pink", (0.95, 0.6, 0.65), 0.5)
-    eye = mat("mouse_eye", (0.02, 0.02, 0.02), 0.1, coat=1.0)
-    parts = [sphere(0.12, (0, 0, 0.1), grey, (1.5, 0.9, 0.85)), sphere(0.07, (-0.2, 0, 0.13), grey, (1.3, 0.9, 0.9))]
-    for s in (-1, 1):
-        parts.append(sphere(0.05, (-0.15, 0.06 * s, 0.22), pinkm, (0.4, 1, 1)))
-        parts.append(sphere(0.015, (-0.26, 0.04 * s, 0.16), eye))
-    parts.append(sphere(0.018, (-0.3, 0, 0.12), pinkm))
-    parts.append(tube([(0.17, 0, 0.08), (0.3, 0, 0.12), (0.42, 0, 0.2)], 0.012, pinkm, 0.005))
-    export(parts, "mouse")
-
-
-def canary():
-    yellow = mat("canary", (1.0, 0.85, 0.15), 0.5)
-    beak = mat("beak", (1.0, 0.55, 0.1), 0.4)
-    eye = mat("canary_eye", (0.02, 0.02, 0.02), 0.1, coat=1.0)
-    parts = [sphere(0.13, (0, 0, 0), yellow, (1.3, 0.9, 1.0)), sphere(0.09, (-0.14, 0, 0.1), yellow)]
-    parts.append(sphere(0.03, (-0.24, 0, 0.09), beak, (1.4, 0.7, 0.7)))
-    for s in (-1, 1):
-        parts.append(sphere(0.015, (-0.18, 0.06 * s, 0.13), eye))
-        parts.append(sphere(0.08, (0.02, 0.12 * s, 0.03), yellow, (1.2, 0.3, 0.6)))  # wings
-    parts.append(sphere(0.07, (0.2, 0, 0.02), yellow, (1.2, 0.3, 0.4)))
-    export(parts, "canary")
-
-
 def cage():
     gold = mat("cage_gold", (1.0, 0.75, 0.3), 0.3, 1.0)
     parts = [cyl(0.7, 0.08, (0, 0, 0.04), gold, verts=24), cyl(0.7, 0.05, (0, 0, 1.2), gold, verts=24)]
     for i in range(16):
         a = i * math.pi / 8
         parts.append(cyl(0.012, 1.2, (0.68 * math.cos(a), 0.68 * math.sin(a), 0.6), gold, verts=6))
-    dome = lathe([(0.7, 1.2), (0.62, 1.4), (0.4, 1.55), (0.0, 1.6)], gold, 24)
+    dome = lathe([(0.7 * math.cos(k * math.pi / 24), 1.2 + 0.4 * math.sin(k * math.pi / 24)) for k in range(13)], gold, 48)
     parts += [dome, tube([(0, 0, 1.6), (0, 0, 1.75), (0.08, 0, 1.82)], 0.02, gold)]
     parts.append(cyl(0.012, 1.3, (0, 0, 0.7), gold, rot=(0, math.pi / 2, 0), verts=6))  # perch
     export(parts, "cage")
@@ -556,7 +530,7 @@ def arrow():
 
 
 reset()
-ALL = [milk_bowl, arrow, fence, window, bowl, eel, cheese, mouse, canary,
+ALL = [milk_bowl, arrow, fence, window, bowl, eel, cheese,
        cage, room_window, curtains, sconce, clock]
 only = sys.argv[sys.argv.index("--") + 2].split(",") if "--" in sys.argv and len(sys.argv) > sys.argv.index("--") + 2 else []
 for build in ALL:  # optional second argument: a comma-separated list of builders to run

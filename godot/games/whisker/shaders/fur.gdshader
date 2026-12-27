@@ -8,6 +8,7 @@ render_mode cull_back, diffuse_lambert_wrap, specular_disabled;
 uniform float shell = 0.0;                  // 0 at the skin, 1 at the longest tips
 uniform float len = 0.02;                   // the longest strand, in the model's metres
 uniform float density = 5.0;                // tiles of the strand map per metre, across the lay
+uniform vec3 back = vec3(0.0, -0.28, -1.0);   // the way the hair lies on the body
 uniform float leg_top = 0.17;               // below this the hair runs down the legs
 uniform float gloss = 0.08;
 uniform float root = 0.58;                  // how dark it is between the hairs
@@ -23,7 +24,7 @@ void vertex() {
 	op = VERTEX;
 	on = NORMAL;
 	down = smoothstep(leg_top * 1.15, leg_top * 0.75, VERTEX.y);
-	vec3 lay = mix(vec3(0.0, -0.28, -1.0), vec3(0.0, -1.0, -0.1), down);
+	vec3 lay = mix(back, vec3(0.0, -1.0, -0.1), down);
 	vec3 along = lay - NORMAL * dot(lay, NORMAL);
 	float l = len * COLOR.a;
 	VERTEX += (NORMAL * (shell - 0.25 * shell * shell) * 0.8 + along * shell * shell * 1.5) * l;

@@ -125,6 +125,30 @@ static func rug(field: Color, border: Color) -> ShaderMaterial:
 	return m
 
 
+## The same thing in another colour (washing, books): its materials copied and tinted.
+static func dye(n: Node3D, by: Color) -> void:
+	for c in n.find_children("*", "MeshInstance3D", true, false):
+		var mi := c as MeshInstance3D
+		for i in mi.mesh.get_surface_count():
+			var src := mi.mesh.surface_get_material(i)
+			var name := src.resource_name if src else ""
+			if not (name.begins_with("cloth_") or name.contains("cover")):
+				continue
+			var key := "dyed %s %s" % [name, by.to_html()]
+			if not _cache.has(key):
+				var d := mi.get_active_material(i).duplicate() as Material
+				if d is ShaderMaterial:
+					var t: Variant = (d as ShaderMaterial).get_shader_parameter("tint")
+					var c0: Color = t if t is Color else (Color(t.x, t.y, t.z) if t is Vector3 else Color.WHITE)
+					var c1 := Color(c0.r * by.r, c0.g * by.g, c0.b * by.b)
+					(d as ShaderMaterial).set_shader_parameter("tint", Vector3(c1.r, c1.g, c1.b) if t is Vector3 else c1)
+				elif d is BaseMaterial3D:
+					var t := (d as BaseMaterial3D).albedo_color
+					(d as BaseMaterial3D).albedo_color = Color(t.r * by.r * 1.2, t.g * by.g * 1.2, t.b * by.b * 1.2)
+				_cache[key] = d
+			mi.set_surface_override_material(i, _cache[key])
+
+
 ## A shader of the game's own, made once.
 static func own(name: String) -> ShaderMaterial:
 	var key := "own " + name
@@ -138,12 +162,13 @@ static func own(name: String) -> ShaderMaterial:
 ## Hard cheese: dense, a little see-through at the edges, oily, pitted all over.
 static func cheese(part: String) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
-	m.albedo_color = {"cheese": Color(1.0, 0.8, 0.42), "cheese_hole": Color(0.98, 0.7, 0.32), "cheese_rind": Color(0.72, 0.4, 0.13)}[part]
-	m.albedo_texture = _grey("plaster")
+	m.albedo_color = {"cheese": Color(0.93, 0.76, 0.4), "cheese_hole": Color(0.86, 0.66, 0.3), "cheese_rind": Color(0.62, 0.34, 0.11)}[part]
+	if part == "cheese_rind":
+		m.albedo_texture = _grey("plaster")
 	m.normal_enabled = true
 	m.normal_texture = load(T + "plaster_nrm.jpg")
-	m.normal_scale = 1.6 if part == "cheese_rind" else 0.8
-	m.roughness = {"cheese": 0.52, "cheese_hole": 0.3, "cheese_rind": 0.62}[part]
+	m.normal_scale = 1.6 if part == "cheese_rind" else 0.35
+	m.roughness = {"cheese": 0.5, "cheese_hole": 0.46, "cheese_rind": 0.62}[part]
 	m.uv1_triplanar = true
 	m.uv1_scale = Vector3.ONE * 0.8
 	m.subsurf_scatter_enabled = part != "cheese_rind"
@@ -283,14 +308,28 @@ static func dress(root: Node, id := "") -> void:
 				m.normal_texture = load(T + "plaster_nrm.jpg")
 				m.normal_scale = 0.12
 				m.uv1_triplanar = true
-				m.roughness = 0.22
-				m.clearcoat_enabled = true
+				m.roughness = 0.36
 				mi.set_surface_override_material(i, m)
 			elif name in ["fish_eye", "fish_gold"]:
 				var m := StandardMaterial3D.new()
-				m.albedo_color = Color(0.01, 0.01, 0.01) if name == "fish_eye" else Color(0.75, 0.5, 0.2)
-				m.metallic = 0.0 if name == "fish_eye" else 0.7
+				m.albedo_color = Color(0.01, 0.01, 0.01) if name == "fish_eye" else Color(0.95, 0.72, 0.36)
 				m.roughness = 0.13
+				mi.set_surface_override_material(i, m)
+			elif name == "mouse_fur_vc":
+				var f := fur(0.006, 14.0, 0.0, 0.4, 0.55)
+				var layer := f as ShaderMaterial
+				while layer:   # it faces another way than the cats
+					layer.set_shader_parameter("back", Vector3(1.0, -0.2, 0.0))
+					layer = layer.next_pass as ShaderMaterial
+				mi.set_surface_override_material(i, f)
+			elif name in ["bird_vc", "feather_vc", "beak"]:
+				var m := StandardMaterial3D.new()
+				m.vertex_color_use_as_albedo = name != "beak"
+				m.albedo_color = Color(0.62, 0.36, 0.22) if name == "beak" else Color.WHITE
+				m.cull_mode = BaseMaterial3D.CULL_DISABLED
+				m.roughness = 0.4 if name == "beak" else 0.75
+				m.backlight_enabled = name == "feather_vc"
+				m.backlight = Color(0.2, 0.16, 0.04)
 				mi.set_surface_override_material(i, m)
 			elif name == "eye_vc":
 				mi.set_surface_override_material(i, own("eye"))

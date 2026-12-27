@@ -1,5 +1,5 @@
 """Whisker Alley's soft things for the photographic look: the washing (thin cloth hanging in folds from wooden pegs), the
-velvet heart cushions with their piping, the goldfish (a lofted body, fins as rayed membranes) and the tank's ribbon weed.
+velvet heart cushions with their piping, the canary and the mice, the goldfish (a lofted body, fins as rayed membranes) and the tank's ribbon weed.
 Deterministic; output CC BY-SA 4.0; provenance: this script.
 Run: blender -b --factory-startup -P tools/blender/whisker_soft.py -- godot/games/whisker/art/models
 1 unit = 1 m, Z up, fronts face -Y. Materials are named after the kinds of view3d/whisker_photo.gd.
@@ -169,7 +169,7 @@ def heart():
                 q = mid + (p - mid) * (1 - k)
                 puff = 0.2 * math.sqrt(max(0.0, 1 - (1 - k) ** 2.6)) * (1 - 0.12 * k)
                 a = math.atan2(p.y, p.x)
-                puff *= 1 + 0.05 * S(a * 23) * (1 - k) ** 2 * (k > 0)      # gathers along the seam
+                puff *= 1 + 0.13 * S(a * 23 + 2 * S(a * 5)) * (1 - k) ** 2 * (k > 0)      # gathers along the seam
                 vs.append(Vector((q.x, side * puff, q.y - top + 0.02)))
                 uv.append((q.x, q.y))
         for j in range(R):
@@ -250,7 +250,147 @@ def weed():
     export("weed")
 
 
+def feathers(name, items, material, cols, bend=0.18):
+    """Little curved leaves, one per item (root, direction, outward normal, length, width), overlapping like tiles."""
+    vs, fs, cc, uv = [], [], [], []
+    for k, (r, d, n, l, w) in enumerate(items):
+        d, n = Vector(d).normalized(), Vector(n).normalized()
+        side = d.cross(n).normalized()
+        base = len(vs)
+        for j in range(5):
+            v = j / 4
+            ww = w * (0.55 + 0.45 * S(math.pi * min(1, v * 1.25))) * (1 if j < 4 else 0.25)
+            for i in (-1, 0, 1):
+                vs.append(Vector(r) + d * l * v + side * ww * i + n * (l * bend * S(v * 2.2) * 0.35 - 0.12 * ww * abs(i) + 0.002))
+                cc.append(cols(k, v, i))
+                uv.append((0.5 + 0.5 * i, v))
+        for j in range(4):
+            for i in range(2):
+                a = base + j * 3 + i
+                q = (a, a + 1, a + 4, a + 3)
+                nn = (vs[q[1]] - vs[q[0]]).cross(vs[q[3]] - vs[q[0]])
+                fs.append(q if nn.dot(n) > 0 else q[::-1])
+    return mesh(name, vs, fs, material, uv, cc)
+
+
+def canary():
+    """Faces -X. The body is clothed in small overlapping feathers; the wings are nodes of their own (WingL, WingR), folded
+    along the back and hinged at the shoulder so that the game can spread and beat them."""
+    rnd = random.Random(8)
+    prof = [(-0.245, 0.01), (-0.225, 0.045), (-0.18, 0.075), (-0.13, 0.082), (-0.08, 0.09), (0.0, 0.118), (0.08, 0.112), (0.15, 0.075), (0.21, 0.035), (0.23, 0.02)]
+    mid = [0.105, 0.105, 0.108, 0.1, 0.07, 0.01, -0.015, -0.01, 0.005, 0.01]
+    def at(t):
+        k = min(t, 0.9999) * (len(prof) - 1); i = int(k); f = k - i; f = f * f * (3 - 2 * f)
+        return [a + (b - a) * f for a, b in zip((*prof[i], mid[i]), (*prof[i + 1], mid[i + 1]))]
+    def body(u, v):
+        x, r, z = at(v); a = TAU * u
+        return Vector((x, S(a) * r * 0.92, z + C(a) * r))
+    def tone(p, k):
+        c = Vector((0.86, 0.56, 0.05)).lerp(Vector((0.9, 0.74, 0.28)), max(0, min(1, 0.5 - p.z * 5)))
+        if p.x > -0.05 and p.z > 0.02:
+            c = c.lerp(Vector((0.5, 0.4, 0.08)), 0.45)
+        return c * (0.86 + 0.24 * ((k * 0.618) % 1))
+    grid(body, 24, 24, "body", "bird_vc", lambda u, v: tuple(tone(body(u, v), 3) * 0.7))
+    items, tint = [], []
+    for row in range(30):
+        v = 0.985 - row * 0.031
+        n = max(6, int(at(v)[1] * 260))
+        for i in range(n):
+            u = (i + 0.5 * (row % 2) + rnd.uniform(-0.15, 0.15)) / n
+            p = body(u, v); e = 1e-3
+            along = body(u, min(0.999, v + 0.01)) - body(u, v - 0.01)
+            nor = along.cross(body(u + e, v) - body(u - e, v))
+            if nor.dot(p - Vector((p.x, 0, at(v)[2]))) < 0:
+                nor = -nor
+            small = 0.55 if v < 0.36 else 1.0
+            if v < 0.1:
+                continue
+            items.append((p, along, nor, 0.052 * small * rnd.uniform(0.85, 1.15), 0.014 * small)); tint.append(tone(p, len(tint)))
+    feathers("down", items, "feather_vc", lambda k, v, i: tuple(tint[k] * (0.62 + 0.42 * v) * (0.92 if i == 0 else 1)))
+    items = [((0.19, 0.008 * t, 0.008), (1, 0.11 * t, -0.12), (0, 0, 1), 0.2 - 0.006 * abs(t), 0.013) for t in range(-4, 5)]
+    feathers("tail", items, "feather_vc", lambda k, v, i: (0.55 - 0.3 * v, 0.42 - 0.22 * v, 0.1), 0.05)
+    # beak, eyes, legs
+    for s in (1, -1):
+        grid(lambda u, v, s=s: (-0.225 - 0.052 * v, 0.02 * S(TAU * u) * (1 - v) ** 0.8, 0.104 + s * 0.004 - 0.01 * v + max(0, s * C(TAU * u)) * s * 0.018 * (1 - v) ** 0.7), 12, 6, "beak", "beak")
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=10, radius=0.0135, location=(-0.196, 0.059 * s, 0.128))
+        bpy.context.active_object.data.materials.append(mat("fish_eye")); bpy.ops.object.shade_smooth()
+        rod = lambda a, b, r: grid(lambda u, v: Vector(a).lerp(Vector(b), v) + Vector((C(TAU * u) * r, S(TAU * u) * r, 0.3 * r * S(TAU * u))), 6, 2, "leg", "beak")
+        rod((0.02, 0.04 * s, -0.1), (0.0, 0.042 * s, -0.165), 0.0055)
+        for dx, dy in ((-0.045, -0.014), (-0.05, 0.0), (-0.045, 0.014), (0.035, 0)):
+            rod((0.0, 0.042 * s, -0.163), (dx, 0.042 * s + dy, -0.172), 0.0042)
+    bodyparts = list(bpy.context.scene.objects)
+    wings = []
+    for s, name in ((1, "WingL"), (-1, "WingR")):
+        before = set(bpy.context.scene.objects)
+        n = (0, s, 0.25)
+        rows = [((0.02 + 0.012 * i, 0.1 * s, 0.03 - 0.0085 * i), (1, 0.0, -0.18 + 0.045 * i), n, 0.2 - 0.008 * i, 0.015) for i in range(9)]   # flight feathers
+        feathers("prim", [(Vector(r) + Vector((0, 0.0012 * i * s, 0)), d, nn, l, w) for i, (r, d, nn, l, w) in enumerate(rows)], "feather_vc",
+                 lambda k, v, i: (0.16, 0.13, 0.05) if i <= 0 else (0.75, 0.6, 0.15), 0.05)
+        for row, (x0, ln) in enumerate(((0.0, 0.085), (-0.035, 0.065), (-0.065, 0.05))):  # coverts
+            feathers("cov", [((x0 + 0.004 * i, (0.108 + 0.003 * row) * s, 0.055 - 0.0125 * i), (1, 0, -0.12), n, ln, 0.013) for i in range(8)], "feather_vc",
+                     lambda k, v, i, row=row: tuple(x * (0.6 + 0.45 * v) for x in ((0.62, 0.5, 0.1) if row else (0.4, 0.34, 0.1))), 0.12)
+        mine = [o for o in bpy.context.scene.objects if o not in before]
+        bpy.ops.object.select_all(action="DESELECT")
+        for o in mine: o.select_set(True)
+        bpy.context.view_layer.objects.active = mine[0]
+        bpy.ops.object.join()
+        w = bpy.context.active_object
+        w.name = name
+        bpy.context.scene.cursor.location = (-0.04, 0.09 * s, 0.06)
+        bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
+        wings.append(w)
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in bodyparts: o.select_set(True)
+    bpy.context.view_layer.objects.active = bodyparts[0]
+    bpy.ops.object.join()
+    b = bpy.context.active_object
+    b.name = "canary"
+    for w in wings: w.parent = b
+    bpy.ops.object.select_all(action="SELECT")
+    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "canary.glb"), export_format="GLB", use_selection=True, export_yup=True)
+    print("SOFT canary", sum(len(p.vertices) - 2 for o in [b, *wings] for p in o.data.polygons), "triangles")
+    bpy.ops.object.delete()
+
+
+def mouse():
+    """Faces -X, about 0.3 m with its tail; furred by the game (vertex alpha: how long the hair is)."""
+    prof = [(-0.15, 0.006), (-0.135, 0.02), (-0.1, 0.038), (-0.06, 0.048), (0.0, 0.062), (0.06, 0.066), (0.11, 0.05), (0.135, 0.02), (0.14, 0.004)]
+    def at(t):
+        k = min(t, 0.9999) * (len(prof) - 1); i = int(k); f = k - i
+        return [a + (b - a) * f for a, b in zip(prof[i], prof[i + 1])]
+    def body(u, v):
+        x, r = at(v); a = TAU * u
+        return (x, S(a) * r * 0.9, max(0.004, r * 0.95 + C(a) * r + 0.012 * (x < 0)))
+    def col(u, v):
+        up = max(0, min(1, C(TAU * u) * 0.9 + 0.75))
+        return tuple(a + (b - a) * up for a, b in zip((0.5, 0.42, 0.34), (0.2, 0.15, 0.11)))
+    o = grid(body, 28, 30, "mouse", "mouse_fur_vc", col)
+    ca = o.data.color_attributes["Col"]
+    for i, c in enumerate(ca.data):
+        x = o.data.vertices[i].co.x
+        c.color = (*c.color[:3], 0.15 + 0.85 * max(0, min(1, (x + 0.13) / 0.06)))
+    skin = lambda c: (lambda u, v: c)
+    for s in (1, -1):
+        def ear(u, v, s=s):
+            a = TAU * u; r = 0.03 * v
+            return (-0.078 + 0.012 * v * v + 0.006 * S(a), s * (0.034 + 0.62 * r * C(a) + 0.006), 0.1 + r * S(a) + 0.012)
+        grid(ear, 20, 5, "ear", "skin_vc", lambda u, v: (0.42 - 0.14 * v, 0.2 - 0.05 * v, 0.17 - 0.04 * v), thick=0.002)
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=14, ring_count=10, radius=0.0085, location=(-0.115, 0.026 * s, 0.058))
+        bpy.context.active_object.data.materials.append(mat("fish_eye")); bpy.ops.object.shade_smooth()
+        for k in range(4):
+            a, b = Vector((-0.142, 0.012 * s, 0.032)), Vector((-0.13 + 0.01 * k, 0.07 * s, 0.022 + 0.014 * k))
+            grid(lambda u, v: a.lerp(b, v) + Vector((C(TAU * u), 0, S(TAU * u))) * 0.0007, 4, 1, "whisker", "peg")
+        for x, l in ((-0.07, 0.03), (0.07, 0.045)):
+            grid(lambda u, v, x=x, l=l: (x - l * 0.5 + 0.011 * C(TAU * u) - l * 0.35 * v, s * 0.038 + 0.01 * S(TAU * u) * (1 - 0.4 * v), 0.012 * (1 - v) + 0.003), 10, 4, "foot", "skin_vc", skin((0.42, 0.22, 0.18)))
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=0.008, location=(-0.152, 0, 0.034))
+    n = bpy.context.active_object; n.data.materials.append(mat("cat_pink")); bpy.ops.object.shade_smooth()
+    grid(lambda u, v: (0.13 + 0.2 * v, 0.03 * S(v * 6) + (0.007 - 0.005 * v) * C(TAU * u), 0.02 * (1 - v) ** 2 + 0.008 + (0.007 - 0.005 * v) * S(TAU * u)), 8, 26, "tail", "skin_vc", lambda u, v: (0.4 - 0.1 * v, 0.22, 0.19))
+    export("mouse")
+
+
 bpy.ops.object.select_all(action="SELECT")
 bpy.ops.object.delete()
-for f in (washing, heart, goldfish, weed):
-    f()
+ONLY = sys.argv[sys.argv.index("--") + 2:]
+for f in (washing, heart, goldfish, weed, canary, mouse):   # further arguments: only these
+    if not ONLY or f.__name__ in ONLY:
+        f()
