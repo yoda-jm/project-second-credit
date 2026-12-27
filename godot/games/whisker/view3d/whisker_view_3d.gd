@@ -84,8 +84,8 @@ func _build_world() -> void:
 	_env.background_mode = Environment.BG_SKY
 	_env.sky = _sky_night
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_env.ambient_light_color = Color(0.3, 0.35, 0.55)
-	_env.ambient_light_energy = 0.55
+	_env.ambient_light_color = Color(0.36, 0.42, 0.6)
+	_env.ambient_light_energy = 0.8
 	_env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	_env.tonemap_exposure = 1.05
 	_env.glow_enabled = true
@@ -104,7 +104,7 @@ func _build_world() -> void:
 	_moon = DirectionalLight3D.new()
 	_moon.rotation_degrees = Vector3(-38, 28, 0)
 	_moon.light_color = Color(0.65, 0.72, 1.0)
-	_moon.light_energy = 0.8
+	_moon.light_energy = 1.3
 	_moon.shadow_enabled = true
 	_moon.shadow_bias = 0.05
 	_moon.directional_shadow_max_distance = 60.0
@@ -256,10 +256,11 @@ func _build_alley() -> void:
 		l.position = Vector3(x, 0, Z_STREET + 0.9)
 		_alley.add_child(l)
 		var ol := OmniLight3D.new()
-		ol.position = Vector3(x, 3.9, Z_STREET + 0.2)
+		ol.position = Vector3(x, 3.75, Z_STREET + 1.5)
 		ol.light_color = Color(1.0, 0.78, 0.5)
-		ol.light_energy = 2.2
-		ol.omni_range = 9.0
+		ol.light_energy = 16.0
+		ol.omni_range = 11.0
+		ol.omni_attenuation = 1.3
 		ol.shadow_enabled = true
 		_alley.add_child(ol)
 		var cone := MeshInstance3D.new()  # the lamp's light in the damp air
@@ -269,7 +270,7 @@ func _build_alley() -> void:
 		var cm := ShaderMaterial.new()
 		cm.shader = load("res://games/whisker/shaders/beam.gdshader")
 		cm.set_shader_parameter("tint", Color(1.0, 0.72, 0.4))
-		cm.set_shader_parameter("strength", 0.4)
+		cm.set_shader_parameter("strength", 0.09)
 		cm.set_shader_parameter("spread", 0.85)
 		cone.material_override = cm
 		cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -433,8 +434,8 @@ func _enter_room_set(e: WhiskerEngine) -> void:
 	_room_set.position = Vector3.ZERO
 	_room_set.visible = true
 	_reset_room_things(r)
-	_env.ambient_light_color = Color(0.5, 0.42, 0.38)
-	_env.ambient_light_energy = 0.4
+	_env.ambient_light_color = Color(0.6, 0.5, 0.44)
+	_env.ambient_light_energy = 0.75
 	_env.sky = _sky_room
 	_env.ssr_enabled = false
 	_moon.visible = false
@@ -561,18 +562,15 @@ func _build_room_set(r: WhiskerRoom) -> Dictionary:
 			var wb := BoxMesh.new()
 			wb.size = Vector3(FishbowlRoom.BOWL.size.x - 0.1, FishbowlRoom.BOWL.size.y - 0.3, 1.5)
 			water.mesh = wb
-			var wm := StandardMaterial3D.new()
-			wm.albedo_color = Color(0.3, 0.62, 0.8, 0.3)
-			wm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			wm.roughness = 0.04
-			wm.metallic_specular = 0.9
-			wm.normal_enabled = true
-			wm.normal_texture = load("res://core/art/textures/water/normal.png")
-			wm.normal_scale = 0.4
-			wm.uv1_triplanar = true
-			wm.uv1_scale = Vector3.ONE * 0.4
-			wm.emission_enabled = true
-			wm.emission = Color(0.05, 0.16, 0.22)
+			var wm := WhiskerPhoto.own("tank_water")
+			wm.set_shader_parameter("t_wave", load("res://core/art/textures/water/normal.png"))
+			wm.set_shader_parameter("top", FishbowlRoom.BOWL.end.y - 0.1)
+			for k in 7:   # ribbon weed along the back
+				var w := _scene("weed")
+				w.position = Vector3(FishbowlRoom.BOWL.position.x + 0.45 + k * 0.62 + 0.13 * sin(k * 5.0), FishbowlRoom.BOWL.position.y + 0.3, -0.35 + 0.15 * sin(k * 3.0))
+				w.rotation.y = k * 2.1
+				w.scale = Vector3.ONE * [1.9, 2.6, 1.5, 2.9, 2.1, 1.4, 1.7][k]
+				_room_set.add_child(w)
 			water.material_override = wm
 			water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			water.position = Vector3(FishbowlRoom.BOWL.get_center().x, FishbowlRoom.BOWL.position.y + wb.size.y * 0.5 + 0.2, 0.0)
@@ -706,8 +704,8 @@ func _build_room_set(r: WhiskerRoom) -> Dictionary:
 				_room_things["arrows"].append(a)
 			var rose := OmniLight3D.new()  # a rosy glow around the lady
 			rose.position = Vector3(8, HeartsRoom.TOP_Y + 1.0, 2.0)
-			rose.light_color = Color(1.0, 0.6, 0.8)
-			rose.light_energy = 2.0
+			rose.light_color = Color(1.0, 0.8, 0.74)
+			rose.light_energy = 1.5
 			rose.omni_range = 8.0
 			_room_set.add_child(rose)
 	var broom := _scene("broom")
@@ -942,30 +940,27 @@ func _mouse_hole(x: float) -> void:
 
 ## The lady cat's balcony at the top of the heart tower: a stone slab on corbels, a balustrade behind her.
 func _balcony() -> void:
-	var stone := StandardMaterial3D.new()  # pale pink marble
-	stone.albedo_color = Color(0.95, 0.86, 0.86)
-	stone.roughness = 0.35
-	stone.normal_enabled = true
-	stone.normal_texture = load("res://core/art/textures/rock/normal.jpg")
-	stone.normal_scale = 0.3
-	stone.uv1_triplanar = true
+	var stone := WhiskerPhoto.material("stone")
 	var y := HeartsRoom.TOP_Y
 	_box(_room_set, Vector3(8.0, y - 0.2, 0), Vector3(2.8, 0.4, 1.3), stone)
 	_box(_room_set, Vector3(8.0, y - 0.03, 0), Vector3(3.0, 0.08, 1.45), stone)
 	for sx in [-1.1, -0.4, 0.4, 1.1]:
 		_box(_room_set, Vector3(8.0 + sx, y - 0.62, -0.1), Vector3(0.28, 0.5, 0.9), stone)  # corbels
 	_box(_room_set, Vector3(8.0, y + 0.95, -0.55), Vector3(3.0, 0.12, 0.3), stone)
-	for i in 9:
-		var b := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = 0.07
-		cm.bottom_radius = 0.1
-		cm.height = 0.85
-		cm.radial_segments = 12
-		b.mesh = cm
-		b.material_override = stone
-		b.position = Vector3(6.75 + i * 0.31, y + 0.45, -0.55)
-		_room_set.add_child(b)
+	for i in 9:  # turned balusters: foot, belly, neck and cap
+		var x := 6.75 + i * 0.31
+		for part in [[0.03, 0.06, 0.1, 0.1], [0.09, 0.06, 0.05, 0.085], [0.24, 0.24, 0.085, 0.07], [0.5, 0.28, 0.07, 0.036], [0.68, 0.08, 0.036, 0.06], [0.76, 0.08, 0.06, 0.055], [0.86, 0.12, 0.09, 0.09]]:
+			var b := MeshInstance3D.new()
+			var cm := CylinderMesh.new()
+			cm.bottom_radius = part[2]
+			cm.top_radius = part[3]
+			cm.height = part[1]
+			cm.radial_segments = 20
+			cm.rings = 1
+			b.mesh = cm
+			b.material_override = stone
+			b.position = Vector3(x, y + part[0], -0.55)
+			_room_set.add_child(b)
 
 
 ## Layered light: the pendant (or the moon, in the tower) as key with shadows, a soft warm fill from the front,
@@ -985,7 +980,7 @@ func _light_room(look: Dictionary, hearts: bool) -> void:
 	var fill := OmniLight3D.new()
 	fill.position = Vector3(8, 6.0 if not hearts else 9.0, 7.0)
 	fill.light_color = Color(1.0, 0.86, 0.7)
-	fill.light_energy = 1.1 if not hearts else 1.6
+	fill.light_energy = 1.7 if not hearts else 2.6
 	fill.omni_range = 22.0
 	fill.omni_attenuation = 0.6
 	_room_set.add_child(fill)
@@ -1092,8 +1087,8 @@ func _leave_room_set() -> void:
 		_room_set = null
 	_room_things = {}
 	_alley.visible = true
-	_env.ambient_light_color = Color(0.3, 0.35, 0.55)
-	_env.ambient_light_energy = 0.55
+	_env.ambient_light_color = Color(0.36, 0.42, 0.6)
+	_env.ambient_light_energy = 0.8
 	_env.sky = _sky_night
 	_env.ssr_enabled = true
 	_moon.visible = true
@@ -1273,9 +1268,11 @@ func _update_room(e: WhiskerEngine, delta: float) -> void:
 				n.visible = i < fr.fish.size()
 				if n.visible:
 					var f: Dictionary = fr.fish[i]
-					n.position = Vector3(f["pos"].x, f["pos"].y, 0.1)
-					n.rotation.y = 0.0 if f["vel"].x < 0.0 else PI
-					n.rotation.z = sin(_time * 12.0 + i) * 0.15
+					# a tail's length inside the glass, whatever the rules allow; the body sways as it swims
+					var room := FishbowlRoom.BOWL.grow(-0.75)
+					n.position = Vector3(clampf(f["pos"].x, room.position.x, room.end.x), f["pos"].y, 0.1)
+					n.rotation.y = (0.0 if f["vel"].x < 0.0 else PI) + sin(_time * 7.0 + i * 2.0) * 0.16
+					n.rotation.z = sin(_time * 1.7 + i) * 0.06
 			var eels: Array = _room_things.get("eels", [])
 			for i in eels.size():
 				if i < fr.eels.size():

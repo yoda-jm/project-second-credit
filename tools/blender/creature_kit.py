@@ -90,7 +90,8 @@ def paint_vc(o, fn, material):
     mw, m3 = o.matrix_world, o.matrix_world.to_3x3()
     flat = []
     for v in o.data.vertices:
-        flat += (*fn(mw @ v.co, (m3 @ v.normal).normalized()), 1.0)
+        c = tuple(fn(mw @ v.co, (m3 @ v.normal).normalized()))
+        flat += c if len(c) == 4 else (*c, 1.0)  # a fourth value is the fur's length, for the views that grow fur
     ca.data.foreach_set("color", flat)  # one bulk write: element-wise writes are very slow
     return o
 

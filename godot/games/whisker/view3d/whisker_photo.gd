@@ -10,7 +10,7 @@ const SHELLS := 14
 
 const _WOOD := {"scan": "wood", "mean": Color(0.433, 0.202, 0.069), "scale": 0.6, "tint": Color(0.5, 0.42, 0.4), "saturation": 0.8, "rough_lo": 0.25, "rough_hi": 0.6, "edge": 0.0, "dirt": 0.0,
 	"coat": 0.35, "coat_rough": 0.2}
-const _PAINT := {"scan": "plaster", "mean": Color(0.561, 0.534, 0.486), "scale": 0.5, "contrast": 0.7, "tint": Color(1.35, 1.32, 1.22), "saturation": 0.5, "rough_lo": 0.3, "rough_hi": 0.6, "bump": 0.35,
+const _PAINT := {"scan": "plaster", "mean": Color(0.561, 0.534, 0.486), "scale": 0.35, "contrast": 0.22, "tint": Color(1.35, 1.32, 1.22), "saturation": 0.5, "rough_lo": 0.32, "rough_hi": 0.5, "bump": 0.1,
 	"edge": 0.0, "dirt": 0.0}
 const _CLOTH := {"scan": "linen", "mean": Color(0.573, 0.669, 0.809), "scale": 2.2, "saturation": 0.0, "contrast": 1.2, "rough_lo": 0.85, "rough_hi": 1.0, "bump": 1.0, "edge": 0.0, "dirt": 0.0, "specular": 0.15}
 const _BRASS := {"scan": "iron", "mean": Color(0.362, 0.362, 0.37), "metallic": 1.0, "scale": 1.6, "tint": Color(1.9, 1.35, 0.68), "contrast": 0.8, "rough_lo": 0.2, "rough_hi": 0.5, "bump": 0.3, "edge": 0.0,
@@ -55,10 +55,11 @@ static func photo() -> Photo:
 		"dress": _kind(_CLOTH, {"tint": Color(1.2, 1.2, 1.25)}),
 		"socks": _kind(_CLOTH, {"tint": Color(0.42, 0.6, 0.95), "scale": 4.0}),
 		"band": _kind(_CLOTH, {"tint": Color(0.75, 0.16, 0.14), "scale": 4.0}),
+		"cord": _kind(_BRASS, {"scale": 9.0, "bump": 1.5, "tint": Color(1.5, 1.05, 0.5), "rough_lo": 0.4, "rough_hi": 0.7}),
 		"shade": _kind(_CLOTH, {"tint": Color(1.35, 1.15, 0.85)}),
 	}
 	var names := {"wood": "boards", "wood_dark": "dark", "brass": "brass", "cage_gold": "brass", "tassel": "brass", "window_paint": "paint", "window_frame": "paint", "flower_box": "dark", "shutter": "shutter",
-		"cloth_shirt": "shirt", "collar": "dress", "cloth_towel": "towel", "towel_stripe": "band", "cloth_dress": "dress", "cloth_socks": "socks", "sock_band": "band", "peg": "boards"}
+		"cloth_shirt": "shirt", "collar": "dress", "cloth_towel": "towel", "towel_stripe": "band", "heart_cord": "cord", "cloth_dress": "dress", "cloth_socks": "socks", "sock_band": "band", "peg": "boards"}
 	_photo = Photo.new(T, kinds, names)
 	return _photo
 
@@ -124,6 +125,33 @@ static func rug(field: Color, border: Color) -> ShaderMaterial:
 	return m
 
 
+## A shader of the game's own, made once.
+static func own(name: String) -> ShaderMaterial:
+	var key := "own " + name
+	if not _cache.has(key):
+		var m := ShaderMaterial.new()
+		m.shader = load(SH + name + ".gdshader")
+		_cache[key] = m
+	return _cache[key]
+
+
+## Hard cheese: dense, a little see-through at the edges, oily, pitted all over.
+static func cheese(part: String) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = {"cheese": Color(1.0, 0.8, 0.42), "cheese_hole": Color(0.98, 0.7, 0.32), "cheese_rind": Color(0.72, 0.4, 0.13)}[part]
+	m.albedo_texture = _grey("plaster")
+	m.normal_enabled = true
+	m.normal_texture = load(T + "plaster_nrm.jpg")
+	m.normal_scale = 1.6 if part == "cheese_rind" else 0.8
+	m.roughness = {"cheese": 0.52, "cheese_hole": 0.3, "cheese_rind": 0.62}[part]
+	m.uv1_triplanar = true
+	m.uv1_scale = Vector3.ONE * 0.8
+	m.subsurf_scatter_enabled = part != "cheese_rind"
+	m.subsurf_scatter_strength = 0.35
+	m.metallic_specular = 0.4
+	return m
+
+
 ## A scanned object's own pictures.
 static func _scan(pic: String) -> StandardMaterial3D:
 	if _cache.has(pic):
@@ -171,7 +199,7 @@ static func _scan(pic: String) -> StandardMaterial3D:
 
 
 ## Fur over a skinned body: shells drawn as next passes, so they follow its skeleton. length in the model's metres.
-static func fur(length: float, density: float) -> Material:
+static func fur(length: float, density: float, leg_top := 0.17, clump := 0.7, root := 0.58) -> Material:
 	var key := "fur %f %f" % [length, density]
 	if _cache.has(key):
 		return _cache[key]
@@ -183,6 +211,9 @@ static func fur(length: float, density: float) -> Material:
 		m.set_shader_parameter("shell", float(i) / n)
 		m.set_shader_parameter("len", length)
 		m.set_shader_parameter("density", density)
+		m.set_shader_parameter("leg_top", leg_top)
+		m.set_shader_parameter("clump", clump)
+		m.set_shader_parameter("root", root)
 		m.set_shader_parameter("t_strand", load(T + "strands.png"))
 		m.next_pass = next
 		next = m
@@ -202,8 +233,52 @@ static func dress(root: Node, id := "") -> void:
 			if name.begins_with("scan_"):
 				mi.set_surface_override_material(i, _scan(name))
 			elif name in ["cat_fur_vc", "lady_cat_fur_vc"]:
-				mi.set_surface_override_material(i, fur(0.02, 9.0))
+				mi.set_surface_override_material(i, fur(0.012 if name == "cat_fur_vc" else 0.018, 9.0))
 			elif name == "dog_coat_vc":
-				mi.set_surface_override_material(i, fur(0.009, 12.0))
+				mi.set_surface_override_material(i, fur(0.005, 13.0, 0.27, 0.15, 0.86))
+			elif name.begins_with("cheese"):
+				mi.set_surface_override_material(i, cheese(name))
+			elif name == "fish_vc":
+				mi.set_surface_override_material(i, own("fish"))
+			elif name == "fin_vc":
+				mi.set_surface_override_material(i, own("fin"))
+			elif name == "heart_velvet":
+				mi.set_surface_override_material(i, velvet(Color(0.62, 0.07, 0.16)))
+			elif name in ["bow", "lady_collar"]:
+				mi.set_surface_override_material(i, velvet(Color(0.6, 0.1, 0.22)))
+			elif name == "weed_vc":
+				var m := StandardMaterial3D.new()
+				m.vertex_color_use_as_albedo = true
+				m.cull_mode = BaseMaterial3D.CULL_DISABLED
+				m.backlight_enabled = true
+				m.backlight = Color(0.12, 0.22, 0.05)
+				m.roughness = 0.4
+				mi.set_surface_override_material(i, m)
+			elif name == "dog_bowl":  # glazed earthenware
+				var m := StandardMaterial3D.new()
+				m.albedo_color = Color(0.36, 0.07, 0.05)
+				m.normal_enabled = true
+				m.normal_texture = load(T + "plaster_nrm.jpg")
+				m.normal_scale = 0.12
+				m.uv1_triplanar = true
+				m.roughness = 0.22
+				m.clearcoat_enabled = true
+				mi.set_surface_override_material(i, m)
+			elif name in ["fish_eye", "fish_gold"]:
+				var m := StandardMaterial3D.new()
+				m.albedo_color = Color(0.01, 0.01, 0.01) if name == "fish_eye" else Color(0.75, 0.5, 0.2)
+				m.metallic = 0.0 if name == "fish_eye" else 0.7
+				m.roughness = 0.13
+				mi.set_surface_override_material(i, m)
+			elif name in ["eye_vc", "skin_vc"]:
+				var m := StandardMaterial3D.new()
+				m.vertex_color_use_as_albedo = true
+				m.roughness = 0.13 if name == "eye_vc" else 0.5
+				m.metallic_specular = 0.6 if name == "eye_vc" else 0.4
+				m.clearcoat_enabled = name == "eye_vc"
+				m.clearcoat = 1.0
+				m.clearcoat_roughness = 0.03
+				m.cull_mode = BaseMaterial3D.CULL_DISABLED
+				mi.set_surface_override_material(i, m)
 			elif src is BaseMaterial3D and name.ends_with("_vc"):
 				(src as BaseMaterial3D).vertex_color_use_as_albedo = true

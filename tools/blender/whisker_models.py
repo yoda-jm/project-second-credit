@@ -4,7 +4,8 @@ curtains and stage drapes, sconce, pendant lamp, picture frames, clock, potted p
 provenance: this script.
 Run: blender -b --factory-startup -P tools/blender/whisker_models.py -- godot/games/whisker/art/models [cheese,furniture,...]
 1 unit = 1 m, Z up in Blender, fronts face -Y (towards the camera). Materials named "wood", "metal", "brick" are
-swapped for the shared PBR ones in the game.
+swapped for photographed ones in the game (view3d/whisker_photo.gd). The furniture, plant, lamps, trash can, boot and
+broom are scans (whisker_scans.py); the washing, hearts, goldfish and weed come from whisker_soft.py.
 """
 import bpy, bmesh, math, os, sys, random
 from mathutils import Vector
@@ -197,18 +198,6 @@ DARK = mat("dark_metal", (0.2, 0.21, 0.23), 0.5, 0.7)
 
 # ------------------------------------------------------------------ alley
 
-def trash_can():
-    body = lathe([(0.52, 0.0), (0.56, 0.05), (0.6, 1.1), (0.62, 1.12)], METAL, 36)
-    parts = [body]
-    for z in (0.25, 0.6, 0.95):  # ribs
-        parts.append(cyl(0.61, 0.05, (0, 0, z), METAL, verts=36))
-    lid = lathe([(0.66, 1.12), (0.66, 1.17), (0.5, 1.25), (0.0, 1.29)], METAL, 36)
-    parts += [lid, tube([(-0.12, 0, 1.28), (-0.1, 0, 1.36), (0.1, 0, 1.36), (0.12, 0, 1.28)], 0.02, DARK)]
-    for s in (-1, 1):
-        parts.append(tube([(0.6 * s, -0.12, 0.95), (0.66 * s, 0, 0.98), (0.6 * s, 0.12, 0.95)], 0.02, DARK))
-    export(parts, "trash_can")
-
-
 def fence():
     """A 2 m fence panel, 3.2 m tall: planks, two rails and a capping board (the walkable top)."""
     rnd = random.Random(2)
@@ -220,34 +209,6 @@ def fence():
         parts.append(box((2.0, 0.07, 0.14), (0, 0.06, z), WOOD))
     parts.append(box((2.0, 0.3, 0.07), (0, 0.02, 3.17), WOOD))
     export(parts, "fence")
-
-
-def washing():
-    rnd = random.Random(5)
-    cols = [(0.9, 0.25, 0.25), (0.25, 0.5, 0.9), (0.95, 0.85, 0.3), (0.95, 0.95, 0.95), (0.4, 0.8, 0.45)]
-    peg = mat("peg", (0.85, 0.7, 0.45), 0.7)
-    for name, build in (("shirt", 0), ("socks", 1), ("towel", 2), ("dress", 3)):
-        c = mat("cloth_" + name, cols[build % len(cols)], 0.9)
-        parts = []
-        if build == 0:
-            parts.append(box((0.5, 0.04, 0.55), (0, 0, -0.33), c, bevel=0.02))
-            for s in (-1, 1):
-                parts.append(box((0.2, 0.04, 0.26), (0.32 * s, 0, -0.17), c, rot=(0, 0.5 * s, 0), bevel=0.02))
-            parts.append(box((0.16, 0.05, 0.06), (0, -0.01, -0.07), mat("collar", (0.95, 0.95, 0.95), 0.9)))
-        elif build == 1:
-            for s in (-1, 1):
-                parts.append(tube([(0.12 * s, 0, 0), (0.12 * s, 0, -0.3), (0.12 * s + 0.1, 0, -0.38)], 0.05, c))
-                parts.append(cyl(0.052, 0.06, (0.12 * s, 0, -0.03), mat("sock_band", (0.95, 0.95, 0.95), 0.9)))
-        elif build == 2:
-            parts.append(box((0.55, 0.03, 0.8), (0, 0, -0.4), c, bevel=0.01))
-            for z in (-0.15, -0.65):
-                parts.append(box((0.56, 0.035, 0.06), (0, 0, z), mat("towel_stripe", (0.9, 0.3, 0.3), 0.9)))
-        else:
-            parts.append(cyl(0.12, 0.3, (0, 0, -0.15), c, r2=0.1, verts=16))
-            parts.append(cyl(0.35, 0.5, (0, 0, -0.55), c, r2=0.12, verts=20))
-        for s in (-1, 1):
-            parts.append(box((0.03, 0.05, 0.1), (0.18 * s, 0, 0.0), peg, bevel=0.005))
-        export(parts, name)
 
 
 def window():
@@ -276,27 +237,6 @@ def window():
     export(parts, "shutter")  # hinged at x = 0
 
 
-def lamp():
-    iron = mat("lamp_iron", (0.08, 0.09, 0.1), 0.45, 0.6)
-    glow = mat("lamp_glow", (1.0, 0.8, 0.45), 0.3, emit=6.0)
-    parts = [cyl(0.06, 4.2, (0, 0, 2.1), iron, verts=12), cyl(0.18, 0.3, (0, 0, 0.15), iron, r2=0.08, verts=12)]
-    parts.append(tube([(0, 0, 4.1), (0, -0.3, 4.4), (0, -0.7, 4.3)], 0.04, iron))
-    parts.append(cyl(0.2, 0.25, (0, -0.7, 4.1), iron, r2=0.06, verts=12))
-    parts.append(sphere(0.13, (0, -0.7, 3.95), glow))
-    export(parts, "lamp")
-
-
-def boot():
-    leather = mat("boot", (0.3, 0.18, 0.1), 0.5, coat=0.3)
-    sole = mat("boot_sole", (0.1, 0.08, 0.07), 0.8)
-    parts = [box((0.18, 0.34, 0.06), (0, -0.04, 0.03), sole, bevel=0.02),
-             sphere(0.12, (0, -0.12, 0.1), leather, (0.75, 1.3, 0.6)), cyl(0.09, 0.3, (0, 0.07, 0.22), leather, verts=16)]
-    parts.append(tube([(-0.05, -0.1, 0.16), (0.05, -0.05, 0.2), (-0.05, 0.0, 0.24)], 0.008, mat("lace", (0.9, 0.9, 0.85), 0.8)))
-    export(parts, "boot")
-
-
-# ------------------------------------------------------------------ rooms
-
 def bowl():
     """The fish tank: glass, a rim, coloured pebbles, weed and a toy castle (the water is drawn by the game)."""
     glass = mat("glass", (0.8, 0.95, 1.0), 0.05, alpha=0.18)
@@ -313,18 +253,6 @@ def bowl():
         y = rnd.uniform(-0.65, 0.65)
         parts.append(sphere(rnd.uniform(0.06, 0.11), (x, y, 0.36), pebble[rnd.randrange(len(pebble))], (1.2, 1.0, 0.6), 8, 5,
                             (0, 0, rnd.uniform(0, 3))))
-    weed = mat("weed", (0.2, 0.6, 0.25), 0.6)
-    weed2 = mat("weed_dark", (0.12, 0.42, 0.22), 0.6)
-    for i in range(9):
-        x = -2.7 + i * 0.66 + rnd.uniform(-0.2, 0.2)
-        if 1.2 < x < 2.9:
-            continue
-        h = rnd.uniform(1.0, 2.6)
-        y = rnd.uniform(0.1, 0.5)
-        for k in range(3):
-            dx = (k - 1) * 0.12
-            parts.append(tube([(x + dx, y, 0.3), (x + dx + 0.18, y, 0.3 + h * 0.35), (x + dx - 0.12, y, 0.3 + h * 0.7), (x + dx + 0.1, y, 0.3 + h * (0.8 + 0.1 * k))],
-                              0.045, weed if k != 1 else weed2, 0.012))
     stone = mat("toy_castle", (0.86, 0.78, 0.66), 0.75)
     roof = mat("toy_roof", (0.75, 0.25, 0.2), 0.5, coat=0.4)
     dark = mat("toy_door", (0.08, 0.06, 0.05), 0.9)
@@ -339,18 +267,6 @@ def bowl():
     parts.append(box((0.28, 0.1, 0.2), (cx, -0.06, 0.45), dark))
     parts.append(box((0.12, 0.1, 0.16), (cx + 0.2, -0.06, 0.85), dark))
     export(parts, "bowl")
-
-
-def goldfish():
-    orange = mat("goldfish", (1.0, 0.45, 0.05), 0.3, coat=0.6)
-    fin = mat("goldfish_fin", (1.0, 0.65, 0.25), 0.4)
-    eye = mat("fish_eye", (0.02, 0.02, 0.02), 0.1, coat=1.0)
-    parts = [sphere(0.2, (0, 0, 0), orange, (1.5, 0.6, 1.0))]
-    parts.append(sphere(0.14, (0.38, 0, 0), fin, (0.8, 0.15, 1.3)))  # tail (+x is the tail; the fish faces -x)
-    parts.append(sphere(0.08, (0.0, 0, 0.2), fin, (1.2, 0.15, 0.8)))
-    for s in (-1, 1):
-        parts.append(sphere(0.035, (-0.18, 0.1 * s, 0.05), eye))
-    export(parts, "goldfish")
 
 
 def eel():
@@ -447,19 +363,6 @@ def cage():
     export(parts, "cage")
 
 
-def broom():
-    straw = mat("broom_straw", (0.85, 0.7, 0.35), 0.9)
-    band = mat("broom_band", (0.7, 0.15, 0.1), 0.5)
-    parts = [cyl(0.03, 1.6, (0, 0, 1.2), WOOD, verts=10), cyl(0.2, 0.55, (0, 0, 0.27), straw, r2=0.07, verts=16)]
-    parts.append(cyl(0.08, 0.06, (0, 0, 0.5), band, verts=16))
-    export(parts, "broom")
-
-
-WALNUT = mat("wood_dark", (0.35, 0.2, 0.12), 0.6)
-BRASS = mat("brass", (1.0, 0.76, 0.38), 0.28, 1.0)
-VELVET = mat("upholstery", (0.5, 0.14, 0.17), 0.9)
-
-
 def panel(w, h, loc, material):
     """A raised-panel front (drawer or door): a flat board with a bevelled field standing out of it."""
     x, y, z = loc
@@ -499,103 +402,6 @@ def carcass(w, h, material, open_from=0.0):
     parts.append(box((w + 0.1, 0.98, 0.09), (0, 0, h - 0.045), material, bevel=0.035))
     return parts
 
-
-def furniture():
-    """Walnut chests and cases with raised panels and brass pulls, turned legs, upholstered seats. The natural
-    sizes are the ones the game scales from (width x height of the walkable top)."""
-    fabric = mat("tablecloth", (0.78, 0.72, 0.62), 0.9)
-    trim = mat("cloth_trim", (0.75, 0.2, 0.22), 0.8)
-    for name, (w, h) in {"chair": (1.4, 1.8), "cabinet": (1.6, 3.4), "dresser": (1.6, 2.4), "table": (7.2, 1.0),
-                         "stool": (1.6, 1.4), "shelf": (1.5, 2.8), "bookcase": (1.4, 3.0), "small_chair": (1.0, 1.2)}.items():
-        parts = []
-        if name in ("chair", "small_chair", "stool"):
-            seat_z = h - 0.14
-            parts.append(box((w, 0.9, 0.1), (0, 0, seat_z - 0.05), WOOD, bevel=0.025))  # seat frame
-            parts.append(box((w - 0.12, 0.8, 0.16), (0, 0, h - 0.08), VELVET, bevel=0.06))  # cushion, top at h
-            for sx in (-1, 1):
-                parts.append(box((w - 0.2, 0.05, 0.12), (0, sx * 0.4, seat_z - 0.16), WOOD, bevel=0.01))  # apron
-                parts.append(box((0.05, 0.75, 0.12), (sx * (w / 2 - 0.08), 0, seat_z - 0.16), WOOD, bevel=0.01))
-                for sy in (-1, 1):
-                    parts.append(turned(seat_z - 0.1, 0.07, (sx * (w / 2 - 0.1), sy * 0.35, 0), WOOD))
-                parts.append(cyl(0.025, 0.7, (sx * (w / 2 - 0.1), 0, (seat_z - 0.1) * 0.3), WOOD, rot=(math.pi / 2, 0, 0), verts=8))  # stretcher
-            if name != "stool":
-                bh = 0.95 if name == "chair" else 0.75
-                for sx in (-1, 1):
-                    parts.append(cyl(0.05, bh + 0.1, (sx * (w / 2 - 0.1), 0.38, h + bh / 2 - 0.05), WOOD, verts=12))
-                    parts.append(sphere(0.07, (sx * (w / 2 - 0.1), 0.38, h + bh), WOOD))
-                parts.append(tube([(-w / 2 + 0.1, 0.38, h + bh - 0.1), (0, 0.44, h + bh + 0.02), (w / 2 - 0.1, 0.38, h + bh - 0.1)], 0.06, WOOD))
-                parts.append(box((w * 0.3, 0.04, bh - 0.25), (0, 0.4, h + (bh - 0.25) / 2 + 0.05), WOOD, bevel=0.015))  # splat
-                for sx in (-1, 1):
-                    parts.append(cyl(0.022, bh - 0.2, (sx * w * 0.3, 0.4, h + (bh - 0.2) / 2 + 0.02), WOOD, verts=8))
-        elif name == "table":
-            parts.append(box((w, 1.8, 0.1), (0, 0, h - 0.07), WOOD, bevel=0.03))
-            parts.append(box((w - 0.4, 1.5, 0.16), (0, 0, h - 0.2), WOOD, bevel=0.01))  # apron
-            legs = (-1, -0.33, 0.33, 1) if w > 4 else (-1, 1)
-            for sx in legs:
-                for sy in (-1, 1):
-                    parts.append(turned(h - 0.12, 0.08, (sx * (w / 2 - 0.25), sy * 0.68, 0), WOOD))
-            # a runner down the middle with a trimmed hem hanging over the front (the walkable top stays at h)
-            parts.append(box((w * 0.62, 1.84, 0.02), (0, 0, h - 0.01), fabric, bevel=0.005))
-            parts.append(box((w * 0.62, 0.02, 0.3), (0, -0.92, h - 0.15), fabric, bevel=0.005))
-            parts.append(box((w * 0.62 + 0.01, 0.025, 0.05), (0, -0.925, h - 0.28), trim))
-            for i in range(int(w * 0.62 / 0.2)):
-                parts.append(sphere(0.025, (-w * 0.31 + 0.1 + i * 0.2, -0.93, h - 0.33), trim, segs=8, rings=5))
-        elif name == "bookcase":
-            parts += carcass(w, h, WALNUT, 1.02) + cornice(w, h, WALNUT)
-            for i, z in enumerate((1.05, 1.95)):
-                parts.append(box((w - 0.16, 0.8, 0.06), (0, -0.04, z), WALNUT, bevel=0.01))
-            for sx in (-1, 1):  # two doors below
-                parts += panel((w - 0.26) / 2, 0.66, (sx * (w - 0.26) / 4, -0.45, 0.62), WALNUT)
-                parts.append(sphere(0.045, (sx * 0.08, -0.5, 0.64), BRASS))
-            rnd = random.Random(4)
-            cols = [(0.55, 0.12, 0.12), (0.12, 0.25, 0.45), (0.15, 0.38, 0.22), (0.7, 0.52, 0.18), (0.35, 0.18, 0.32), (0.82, 0.78, 0.66)]
-            for z in (1.08, 1.98):
-                x = -w / 2 + 0.16
-                while x < w / 2 - 0.3:
-                    bw = rnd.uniform(0.07, 0.13)
-                    bh = rnd.uniform(0.5, 0.78)
-                    c = mat("book_%d" % rnd.randrange(len(cols)), cols[rnd.randrange(len(cols))], 0.7)
-                    lean = 0.18 if rnd.random() < 0.12 else 0.0
-                    parts.append(box((bw, 0.55, bh), (x + bw / 2, -0.12, z + bh / 2 * math.cos(lean)), c, rot=(0, lean, 0), bevel=0.012))
-                    parts.append(box((bw + 0.004, 0.02, 0.03), (x + bw / 2, -0.4, z + bh * 0.8), mat("book_gilt", (1.0, 0.78, 0.35), 0.3, 1.0), rot=(0, lean, 0), bevel=0.0))
-                    x += bw + 0.005 + (0.08 if lean else 0)
-                parts.append(sphere(0.12, (w / 2 - 0.18, -0.15, z + 0.12), mat("globe", (0.25, 0.5, 0.65), 0.35, coat=0.6)))
-        elif name == "shelf":  # an open kitchen dresser with jars and plates
-            parts += carcass(w, h, WALNUT, 1.02) + cornice(w, h, WALNUT)
-            parts += panel(w - 0.26, 0.66, (0, -0.45, 0.62), WALNUT)
-            parts += pull(0, -0.5, 0.64)
-            glass = mat("jar_glass", (0.75, 0.85, 0.8), 0.1, alpha=0.5)
-            lid = mat("jar_lid", (0.75, 0.2, 0.15), 0.4)
-            plate = mat("plate", (0.92, 0.93, 0.95), 0.25, coat=0.5)
-            for z in (1.05, 1.95):
-                parts.append(box((w - 0.16, 0.8, 0.06), (0, -0.04, z), WALNUT, bevel=0.01))
-            for i, x in enumerate((-0.4, 0.0, 0.4)):
-                jh = (0.42, 0.55, 0.36)[i]
-                parts.append(lathe([(0.0, 0.0), (0.13, 0.0), (0.15, 0.04), (0.15, jh - 0.08), (0.1, jh - 0.02), (0.0, jh - 0.02)], glass, 20))
-                active().location = (x, -0.15, 1.08)
-                parts.append(cyl(0.11, 0.06, (x, -0.15, 1.08 + jh), lid, verts=20, bevel=0.01))
-            for x in (-0.35, 0.0, 0.35):
-                parts.append(cyl(0.3, 0.03, (x, -0.1, 2.3), plate, rot=(math.pi / 2 - 0.12, 0, 0), verts=28))
-                parts.append(cyl(0.2, 0.035, (x, -0.11, 2.3), mat("plate_rim", (0.2, 0.35, 0.65), 0.3, coat=0.5), rot=(math.pi / 2 - 0.12, 0, 0), verts=24))
-        else:  # cabinet, dresser: drawers (and doors up high on the tall cabinet)
-            parts += carcass(w, h, WALNUT) + cornice(w, h, WALNUT)
-            top = h - 0.25
-            if name == "cabinet":
-                for sx in (-1, 1):
-                    parts += panel((w - 0.3) / 2, 1.35, (sx * (w - 0.3) / 4, -0.45, top - 0.72), WALNUT)
-                    parts.append(sphere(0.045, (sx * 0.1, -0.5, top - 0.75), BRASS))
-                    parts.append(box((0.04, 0.02, 0.1), (sx * 0.1, -0.49, top - 0.9), mat("keyhole", (0.05, 0.04, 0.03), 0.6)))
-                top -= 1.47
-            rows = max(2, round((top - 0.3) / 0.62))
-            rh = (top - 0.3) / rows
-            for k in range(rows):
-                z = 0.3 + rh * (k + 0.5)
-                parts += panel(w - 0.3, rh - 0.08, (0, -0.45, z), WALNUT)
-                parts += pull(0, -0.5, z, 0.3 if w > 1.2 else 0.2)
-        export(parts, name)
-
-
-# ------------------------------------------------------------------ room dressing
 
 def room_window():
     """The sash window the cat comes in through, seen from inside: opening 1.8 x 1.8 (bottom at z = 0, the wall face
@@ -699,39 +505,6 @@ def sconce():
     export(parts, "sconce")
 
 
-def pendant():
-    """A ceiling light: a cord and a fabric drum shade with a glowing bulb (origin at the shade bottom)."""
-    shade = mat("lamp_shade", (0.98, 0.86, 0.62), 0.8, emit=0.8)
-    bulb = mat("bulb", (1.0, 0.9, 0.7), 0.2, emit=8.0)
-    parts = [cyl(0.012, 4.0, (0, 0, 2.6), mat("cord", (0.08, 0.07, 0.06), 0.6), verts=6)]
-    parts.append(lathe([(0.55, 0.0), (0.56, 0.02), (0.4, 0.55), (0.39, 0.57), (0.38, 0.55), (0.54, 0.02)], shade, 40))
-    for z, r in ((0.02, 0.56), (0.55, 0.4)):
-        parts.append(torus(r, 0.015, (0, 0, z), BRASS, segs=40))
-    parts.append(cyl(0.06, 0.12, (0, 0, 0.6), BRASS, verts=12))
-    parts.append(sphere(0.13, (0, 0, 0.3), bulb, (1, 1, 1.2)))
-    export(parts, "pendant")
-
-
-def frames():
-    """Gilded picture frames with a canvas (material "canvas", painted by the game's shader; UV 0-1 over it)."""
-    gilt = mat("gilt", (0.95, 0.72, 0.32), 0.32, 1.0)
-    for name, (w, h) in {"frame_wide": (1.9, 1.3), "frame_tall": (1.1, 1.5)}.items():
-        parts = []
-        for s_ in (-1, 1):
-            parts.append(box((0.14, 0.1, h + 0.14), (s_ * (w / 2), -0.05, 0), gilt, bevel=0.03))
-            parts.append(box((w + 0.14, 0.1, 0.14), (0, -0.05, s_ * (h / 2)), gilt, bevel=0.03))
-            parts.append(box((0.04, 0.12, h - 0.06), (s_ * (w / 2 - 0.09), -0.06, 0), gilt, bevel=0.012))
-            parts.append(box((w - 0.14, 0.12, 0.04), (0, -0.06, s_ * (h / 2 - 0.09)), gilt, bevel=0.012))
-            for t in (-1, 1):  # corner ornaments
-                parts.append(sphere(0.07, (s_ * w / 2, -0.1, t * h / 2), gilt, (1, 0.6, 1), 12, 8))
-        bpy.ops.mesh.primitive_plane_add(size=1, location=(0, -0.02, 0), rotation=(math.pi / 2, 0, 0))
-        o = active()
-        o.scale = (w - 0.16, h - 0.16, 1)
-        bpy.ops.object.transform_apply(scale=True)
-        parts.append(put(o, mat("canvas", (0.5, 0.5, 0.5), 0.8)))
-        export(parts, name)
-
-
 def clock():
     """A round wall clock: a turned wooden rim, a cream face with hour marks and hands at ten past ten."""
     face = mat("clock_face", (0.95, 0.92, 0.82), 0.5)
@@ -749,61 +522,10 @@ def clock():
     export(parts, "clock")
 
 
-def plant():
-    """A potted plant: a terracotta pot and broad leaves on arching stems (about 1.7 m)."""
-    pot = mat("terracotta", (0.72, 0.36, 0.22), 0.8)
-    leaf = mat("leaf", (0.2, 0.45, 0.2), 0.5, coat=0.3)
-    stem = mat("leaf_stem", (0.3, 0.45, 0.2), 0.7)
-    parts = [lathe([(0.0, 0.0), (0.3, 0.0), (0.4, 0.62), (0.47, 0.64), (0.47, 0.76), (0.4, 0.78), (0.37, 0.7), (0.0, 0.7)], pot, 32)]
-    parts.append(cyl(0.37, 0.02, (0, 0, 0.7), mat("potting_soil", (0.15, 0.1, 0.07), 0.95), verts=32))
-    rnd = random.Random(11)
-    for i in range(11):
-        a = i * 2.4 + rnd.uniform(-0.3, 0.3)
-        h = rnd.uniform(0.6, 1.1)
-        reach = rnd.uniform(0.25, 0.6)
-        tip = (reach * math.cos(a), reach * math.sin(a) * 0.6, 0.7 + h)
-        parts.append(tube([(0.03 * math.cos(a), 0.03 * math.sin(a), 0.7), (tip[0] * 0.4, tip[1] * 0.4, 0.7 + h * 0.7), tip], 0.015, stem, 0.008))
-        parts.append(sphere(0.22, (tip[0] * 1.15, tip[1] * 1.15, tip[2] + 0.1), leaf, (0.45, 1.0, 0.08), 16, 8,
-                            (rnd.uniform(-0.6, 0.6), rnd.uniform(0.3, 1.0) * (1 if tip[0] > 0 else -1), a + math.pi / 2)))
-    export(parts, "plant")
-
-
 def milk_bowl():
     bowl_m = mat("dog_bowl", (0.75, 0.15, 0.12), 0.35, coat=0.4)
     # the milk is drawn by the game (it goes down as the cat drinks)
     export([lathe([(0.32, 0.0), (0.4, 0.02), (0.46, 0.22), (0.42, 0.24), (0.36, 0.08), (0.0, 0.08)], bowl_m)], "milk_bowl")
-
-
-def heart():
-    """A heart-shaped platform 1.8 m wide, flat top at z = 0 (the game stands the cat on it)."""
-    pink = mat("heart", (0.95, 0.25, 0.45), 0.35, coat=0.5, emit=0.3)
-    cu = bpy.data.curves.new("heart", "CURVE")
-    cu.dimensions = "2D"
-    sp = cu.splines.new("POLY")
-    pts = []
-    for i in range(48):
-        t = 2 * math.pi * i / 48
-        x = 16 * math.sin(t) ** 3
-        y = 13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t)
-        pts.append((x / 18.0 * 0.9, y / 18.0 * 0.9))
-    sp.points.add(len(pts) - 1)
-    for i, (x, y) in enumerate(pts):
-        sp.points[i].co = (x, y, 0, 1)
-    sp.use_cyclic_u = True
-    cu.fill_mode = "BOTH"
-    cu.extrude = 0.12
-    cu.bevel_depth = 0.04
-    o = bpy.data.objects.new("heart", cu)
-    bpy.context.collection.objects.link(o)
-    o.rotation_euler = (math.pi / 2, 0, 0)  # stand it up facing the camera
-    o.location = (0, 0, -0.55)
-    for x in bpy.context.selected_objects:
-        x.select_set(False)
-    bpy.context.view_layer.objects.active = o
-    o.select_set(True)
-    bpy.ops.object.convert(target="MESH")
-    bpy.ops.object.transform_apply(location=True, rotation=True)
-    export([put(active(), pink, True)], "heart")
 
 
 def arrow():
@@ -818,8 +540,8 @@ def arrow():
 
 
 reset()
-ALL = [milk_bowl, heart, arrow, trash_can, fence, washing, window, lamp, boot, bowl, goldfish, eel, cheese, mouse, canary,
-       cage, broom, furniture, room_window, curtains, sconce, pendant, frames, clock, plant]
+ALL = [milk_bowl, arrow, fence, window, bowl, eel, cheese, mouse, canary,
+       cage, room_window, curtains, sconce, clock]
 only = sys.argv[sys.argv.index("--") + 2].split(",") if "--" in sys.argv and len(sys.argv) > sys.argv.index("--") + 2 else []
 for build in ALL:  # optional second argument: a comma-separated list of builders to run
     if not only or build.__name__ in only:
