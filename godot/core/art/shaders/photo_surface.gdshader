@@ -57,15 +57,24 @@ uniform float relief_deep = 0.2;
 instance uniform vec2 shift = vec2(0.0);  // which part of the scan this stretch of wall shows
 instance uniform float tone = 1.0;  // this piece lighter or darker than its neighbours
 instance uniform float seed = 0.0;  // moves the scan, so twin pieces differ
+uniform bool by_place = false;       // seed and tone from where the piece stands (photo.gd: `many`)
 
+varying flat float v_seed;
+varying flat float v_tone;
 varying vec3 opos;
 varying vec3 onrm;
 varying vec3 wpos;
 
 void vertex() {
+	v_seed = seed;
+	v_tone = tone;
+	if (by_place) {
+		v_seed = fract(sin(dot(MODEL_MATRIX[3].xyz, vec3(12.99, 78.23, 37.72))) * 4375.85) * 9.0;
+		v_tone = 0.72 + 0.4 * fract(v_seed * 3.1);
+	}
 	if (relief) {
 		vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-		UV2 = vec2(w.x, -w.y) * scale + shift;
+		UV2 = vec2(w.x, -w.y) * scale + (by_place ? vec2(fract(v_seed * 0.77), fract(v_seed * 1.31)) : shift);
 		float e = 0.012;
 		float h = textureLod(t_height, UV2, 0.0).r;
 		float hx = textureLod(t_height, UV2 + vec2(e, 0.0), 0.0).r - textureLod(t_height, UV2 - vec2(e, 0.0), 0.0).r;
@@ -91,7 +100,7 @@ void fragment() {
 	float chip = 0.0;
 	vec3 on = normalize(onrm);
 	vec3 n_view = NORMAL;
-	vec3 p = opos + vec3(seed * 3.17, seed * 1.73, seed * 2.39);
+	vec3 p = opos + vec3(v_seed * 3.17, v_seed * 1.73, v_seed * 2.39);
 	if (by_uv2) {
 		base = has_scan ? texture(t_col, UV2).rgb : vec3(1.0);
 		rgh = texture(t_rgh, UV2).r;
@@ -137,9 +146,9 @@ void fragment() {
 	// the scan, re-tinted
 	base = mean + (base - mean) * contrast;
 	float l = dot(base, vec3(0.3, 0.55, 0.15));
-	vec3 col = max(mix(vec3(l), base, saturation), vec3(0.0)) * tint * COLOR.rgb * tone;
+	vec3 col = max(mix(vec3(l), base, saturation), vec3(0.0)) * tint * COLOR.rgb * v_tone;
 	if (stain > 0.0) {                    // no two stones from quite the same bed
-		col *= mix(vec3(1.0), vec3(1.1, 0.98, 0.86), fract(seed * 7.31)) * mix(vec3(1.0), vec3(0.93, 1.0, 1.03), fract(seed * 3.77));
+		col *= mix(vec3(1.0), vec3(1.1, 0.98, 0.86), fract(v_seed * 7.31)) * mix(vec3(1.0), vec3(0.93, 1.0, 1.03), fract(v_seed * 3.77));
 	}
 	float r = mix(rough_lo, rough_hi, clamp(rgh, 0.0, 1.0));
 	float met = metallic;
@@ -153,7 +162,7 @@ void fragment() {
 	}
 	if (stain > 0.0) {
 		float run = textureLod(t_rgh, wpos.xy * vec2(0.15, 0.017), 2.5).r * 0.6 + textureLod(t_rgh, wpos.xy * 0.04 + 0.4, 4.0).r * 0.4;
-		float s = smoothstep(run_lo, run_lo + run_soft, run) * stain * (seed > 0.0 ? smoothstep(0.35, 0.8, fract(seed * 5.13)) * 1.4 : 1.0);
+		float s = smoothstep(run_lo, run_lo + run_soft, run) * stain * (v_seed > 0.0 ? smoothstep(0.35, 0.8, fract(v_seed * 5.13)) * 1.4 : 1.0);
 		col *= mix(vec3(1.0), stain_col * 1.6, s);
 		r = mix(r, r * 0.75, s);
 	}

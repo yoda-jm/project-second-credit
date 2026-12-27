@@ -12,6 +12,10 @@ var _dir: String
 var _kinds: Dictionary
 var _names: Dictionary
 var _cache := {}
+## A game with hundreds of pieces: the Compatibility renderer has room for the instance uniforms of 256 only, so there
+## each piece varies by its place instead. Set it before the first material.
+var many := false
+static var _plain: Shader
 
 
 func _init(dir: String, kinds: Dictionary, names := {}) -> void:
@@ -39,6 +43,12 @@ func material(kind: String, mask := "") -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	_cache[key] = m
 	m.shader = SURFACE
+	if many and Look.compat():
+		if _plain == null:
+			_plain = Shader.new()
+			_plain.code = SURFACE.code.replace("instance uniform", "uniform")
+		m.shader = _plain
+		m.set_shader_parameter("by_place", true)
 	var d: Dictionary = _kinds[kind]
 	for k in d:
 		if k not in ["scan", "chip"]:

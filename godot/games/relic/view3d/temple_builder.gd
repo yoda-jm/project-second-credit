@@ -58,9 +58,27 @@ func _place(name: String, at: Transform3D, mat: Material, seed := 0.0) -> MeshIn
 	mi.mesh = mesh_of(name)
 	mi.material_override = mat
 	mi.transform = at
-	mi.set_instance_shader_parameter("seed", seed)
+	_vary(mi, "seed", seed)
 	root.add_child(mi)
 	return mi
+
+
+## Stone deep inside the mass gets less of the light: the rooms stand out from it, and whoever is in them.
+func _depth(c: Vector2i, s: Vector2i) -> float:
+	var best := 5.0
+	for y in range(c.y - 4, c.y + s.y + 4):
+		for x in range(c.x - 4, c.x + s.x + 4):
+			if not _solid(x, y):
+				var dx := maxi(maxi(c.x - x, x - (c.x + s.x - 1)), 0)
+				var dy := maxi(maxi(c.y - y, y - (c.y + s.y - 1)), 0)
+				best = minf(best, Vector2(dx, dy).length())
+	return lerpf(1.0, 0.42, smoothstep(0.8, 4.0, best))
+
+
+## What makes one piece differ from the next. (The Compatibility renderer has no room for so many: see Photo.many.)
+func _vary(mi: MeshInstance3D, what: String, value: Variant) -> void:
+	if not Look.compat():
+		mi.set_instance_shader_parameter(what, value)
 
 
 func _blocks() -> void:
@@ -96,7 +114,7 @@ func _blocks() -> void:
 				b = b * Basis(Vector3.UP, _rng.randf_range(-0.012, 0.012))
 				var at := Vector3(x + s.x * 0.5, -(y + s.y * 0.5), _rng.randf_range(-0.02, 0.03))
 				var mi := _place("block_" + k, Transform3D(b, at), RelicPhoto.photo().material("block", "block_" + k), _rng.randf_range(0.0, 9.0))
-				mi.set_instance_shader_parameter("tone", _rng.randf_range(0.72, 1.14))
+				_vary(mi, "tone", _rng.randf_range(0.66, 1.16) * _depth(c, s))
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # the core casts for them all
 				break
 
@@ -146,8 +164,8 @@ func _wall() -> void:
 			mi.material_override = RelicPhoto.photo().material("wall")
 			mi.position = Vector3(cuts[i] + wide * 0.5, -(sy * RelicLevel.SH + q.size.y * 0.5), WALL_Z)
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			mi.set_instance_shader_parameter("shift", Vector2(_rng.randf(), _rng.randf()))
-			mi.set_instance_shader_parameter("tone", _rng.randf_range(0.86, 1.06))
+			_vary(mi, "shift", Vector2(_rng.randf(), _rng.randf()))
+			_vary(mi, "tone", _rng.randf_range(0.86, 1.06))
 			root.add_child(mi)
 
 

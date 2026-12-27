@@ -1,6 +1,6 @@
 """Relic Run's temple, photographic: hand-cut blocks with worn and chipped edges, the carved
 boulder, cracked blocks that break along their cracks, the doorway, the traps, and the scanned plants and props.
-Our own shapes (CC BY-SA 4.0); the plants, mossy rocks, tin, crate and vase are CC0 scans (Poly Haven).
+Our own shapes (CC BY-SA 4.0); the plants, mossy rocks, tin and crate are CC0 scans (Poly Haven).
 Run: blender -b --factory-startup -P tools/blender/relic_stone.py -- <out dir> <folder of Poly Haven downloads> [name ...]
 Models go to <out dir>, wear masks to <out dir>/../textures. Same axes and origins as relic_models.py.
 """
@@ -701,7 +701,6 @@ def scans():
         scan("rock_moss_set_02", ["rock_moss_set_02_rock" + r], "rock_" + "abcd"[i], (0.7, 0.62, 0.8, 0.9)[i], 1500, ground=-0.03)
     scan("ammo_box", ["ammo_box*"], "ammo_box", 0.5, 4000, spin=R90)
     scan("old_military_crate", ["old_military_crate_a", "old_military_crate_lid_a", "old_military_crate_latch_a", "old_military_crate_loop_a"], "dynamite_box", 0.68, 6000)
-    scan("brass_vase_03", ["brass_vase_03"], "vase", 0.62, 2600, axis="z")
 
 
 JOBS = {"block_" + k: (lambda k=k: block(k)) for k in SIZES}

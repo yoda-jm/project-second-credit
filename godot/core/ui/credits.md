@@ -156,9 +156,13 @@ Second Credit stands on the work of many people. Everything below is free and op
 
 - Inspired by *Rick Dangerous* (Core Design, 1989). None of its code, graphics, sounds, music or levels are in this
   repo: the explorer, the temple automatons, our levels and the score are original.
-- The explorer is built on the shared humanoid rig; models by `tools/blender/relic_models.py`; levels drawn by a
+- The explorer is built on the shared humanoid rig; characters by `tools/blender/relic_models.py`; levels drawn by a
   script (in the scratchpad history) into `godot/games/relic/levels/temple.relic`; sound effects and music by
   `tools/audio/relic_sfx.py` and `relic_music.py`.
+- The temple's stones, traps and treasures are built by `tools/blender/relic_stone.py`. Photographed surfaces, plants,
+  mossy rocks and boxes (CC0 1.0, thank you) from Poly Haven, with the `castle_zavelstein_cellar` and `mossy_forest`
+  HDRIs; iron, leather, scratches, fingerprints and smears from ambientCG. The full list is in
+  `godot/games/relic/art/textures/README.md`; packed by `tools/art_relic_textures.py`.
 
 ## Game 20 (Henhouse Heist, working title)
 

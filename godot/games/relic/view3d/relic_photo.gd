@@ -10,7 +10,7 @@ const IRON := Color(0.362, 0.362, 0.37)
 const CLOTH := Color(0.55, 0.47, 0.349)
 
 const KINDS := {
-	"block": {"scan": "stone", "mean": STONE, "scale": 0.42, "soot": 1.0, "stain": 0.42, "run_lo": 0.919, "run_soft": 0.012, "tint": Color(0.56, 0.555, 0.54), "contrast": 1.4, "saturation": 0.6, "rough_lo": 0.6,
+	"block": {"scan": "stone", "mean": STONE, "scale": 0.42, "soot": 1.0, "stain": 0.34, "run_lo": 0.915, "run_soft": 0.03, "tint": Color(0.56, 0.555, 0.54), "contrast": 1.4, "saturation": 0.6, "rough_lo": 0.6,
 		"rough_hi": 1.0, "bump": 1.5, "edge": 0.4, "edge_col": Color(0.62, 0.5, 0.36), "edge_metal": 0.0, "edge_rough": 0.95, "dirt": 0.9,
 		"dirt_col": Color(0.055, 0.048, 0.03), "contact": 0.8, "specular": 0.3},
 	"ball": {"scan": "rock", "mean": Color(0.66, 0.559, 0.413), "scale": 0.8, "tint": Color(0.52, 0.5, 0.48), "contrast": 1.5, "saturation": 0.6, "rough_lo": 0.6,
@@ -39,21 +39,21 @@ const KINDS := {
 		"rough_lo": 0.75, "rough_hi": 1.0, "bump": 1.0, "edge": 0.0, "dirt": 0.8, "contact": 0.8, "specular": 0.2},
 	"burnt": {"scan": "burlap", "by_uv2": true, "mean": CLOTH, "tint": Color(0.1, 0.085, 0.075), "saturation": 0.3, "contrast": 1.4, "rough_lo": 0.85, "rough_hi": 1.0,
 		"bump": 1.6, "edge": 0.0, "dirt": 0.6, "contact": 0.8, "specular": 0.15},
-	"redpaper": {"scan": "burlap", "by_uv2": true, "mean": CLOTH, "tint": Color(0.5, 0.075, 0.045), "saturation": 0.0, "contrast": 0.5, "rough_lo": 0.4, "rough_hi": 0.7,
+	"redpaper": {"scan": "burlap", "by_uv2": true, "mean": CLOTH, "tint": Color(0.36, 0.07, 0.045), "saturation": 0.0, "contrast": 0.9, "rough_lo": 0.4, "rough_hi": 0.7,
 		"bump": 0.35, "edge": 0.5, "edge_col": Color(0.5, 0.3, 0.2), "edge_metal": 0.0, "edge_rough": 0.8, "dirt": 0.9, "contact": 0.7, "specular": 0.4},
 	"mortar": {"scan": "rock", "world": true, "mean": Color(0.66, 0.559, 0.413), "scale": 0.9, "tint": Color(0.13, 0.115, 0.1), "contrast": 1.4, "rough_lo": 0.9,
 		"rough_hi": 1.0, "bump": 1.5, "edge": 0.0, "dirt": 0.0, "specular": 0.1},
 	"dark": {"scan": "", "tint": Color(0.012, 0.01, 0.008), "rough_lo": 1.0, "rough_hi": 1.0, "edge": 0.0, "dirt": 0.0, "specular": 0.05},
 	"khaki": {"scan": "burlap", "by_uv2": true, "mean": CLOTH, "tint": Color(1.3, 1.17, 0.92), "saturation": 0.4, "contrast": 0.8, "rough_lo": 0.8, "rough_hi": 1.0,
-		"bump": 0.8, "edge": 0.3, "edge_col": Color(0.56, 0.48, 0.35), "edge_metal": 0.0, "edge_rough": 0.95, "dirt": 0.9, "contact": 0.7, "specular": 0.2},
-	"olive": {"scan": "burlap", "by_uv2": true, "mean": CLOTH, "tint": Color(0.56, 0.53, 0.36), "saturation": 0.2, "contrast": 0.9, "rough_lo": 0.8, "rough_hi": 1.0,
+		"bump": 0.8, "edge": 0.0, "edge_col": Color(0.56, 0.48, 0.35), "edge_metal": 0.0, "edge_rough": 0.95, "dirt": 0.35, "contact": 0.35, "specular": 0.2},
+	"olive": {"scan": "burlap", "by_uv2": true, "mean": CLOTH, "tint": Color(0.68, 0.63, 0.43), "saturation": 0.25, "contrast": 0.9, "rough_lo": 0.8, "rough_hi": 1.0,
 		"bump": 0.8, "edge": 0.4, "edge_col": Color(0.38, 0.36, 0.25), "edge_metal": 0.0, "edge_rough": 0.95, "dirt": 0.9, "contact": 0.7, "specular": 0.2},
 	"redcloth": {"scan": "burlap", "by_uv2": true, "mean": CLOTH, "tint": Color(0.55, 0.06, 0.045), "saturation": 0.0, "contrast": 0.8, "rough_lo": 0.8, "rough_hi": 1.0,
 		"bump": 0.7, "edge": 0.0, "dirt": 0.8, "contact": 0.7, "specular": 0.2},
 	"felt": {"scan": "burlap", "by_uv2": true, "mean": CLOTH, "tint": Color(1.15, 1.02, 0.78), "saturation": 0.3, "contrast": 0.6, "rough_lo": 0.7, "rough_hi": 1.0,
 		"bump": 0.5, "edge": 0.3, "edge_col": Color(0.5, 0.42, 0.3), "edge_metal": 0.0, "edge_rough": 0.9, "dirt": 0.9, "contact": 0.6, "specular": 0.25},
-	"leather": {"scan": "leather", "by_uv2": true, "mean": Color(0.227, 0.154, 0.129), "tint": Color(0.95, 0.72, 0.55), "contrast": 1.1, "rough_lo": 0.3,
-		"rough_hi": 0.8, "bump": 1.0, "edge": 0.4, "edge_col": Color(0.36, 0.22, 0.13), "edge_metal": 0.0, "edge_rough": 0.5, "dirt": 0.8, "contact": 0.5},
+	"leather": {"scan": "leather", "by_uv2": true, "mean": Color(0.227, 0.154, 0.129), "tint": Color(0.95, 0.72, 0.55), "contrast": 1.1, "rough_lo": 0.55,
+		"rough_hi": 1.0, "bump": 1.0, "edge": 0.4, "edge_col": Color(0.36, 0.22, 0.13), "edge_metal": 0.0, "edge_rough": 0.5, "dirt": 0.8, "contact": 0.5},
 	"skin": {"scan": "leather", "by_uv2": true, "mean": Color(0.227, 0.154, 0.129), "tint": Color(2.1, 1.85, 1.65), "contrast": 0.7, "saturation": 0.8, "rough_lo": 0.4,
 		"rough_hi": 0.75, "bump": 0.5, "edge": 0.0, "dirt": 0.4, "dirt_col": Color(0.2, 0.08, 0.045), "contact": 0.4, "specular": 0.45},
 	"hair": {"scan": "burlap", "by_uv2": true, "mean": CLOTH, "tint": Color(0.2, 0.13, 0.08), "contrast": 1.4, "rough_lo": 0.5, "rough_hi": 0.8, "bump": 1.4, "edge": 0.0, "dirt": 0.5},
@@ -79,7 +79,7 @@ const NAMES := {"block_stone": "block", "ball_stone": "ball", "wall_stone": "wal
 
 ## Scanned models carry their own pictures: material name -> [picture, cut-out leaf]
 const SCANS := {"scan_fern_02": ["leaf_fern", true], "scan_calathea_orbifolia_01": ["leaf_calathea", true], "scan_rock_moss_set_02": ["scan_mossrock", false],
-	"scan_ammo_box": ["scan_tin", false], "scan_old_military_crate": ["scan_crate", false], "scan_brass_vase_03": ["scan_vase", false]}
+	"scan_ammo_box": ["scan_tin", false], "scan_old_military_crate": ["scan_crate", false]}
 
 static var _photo: Photo
 static var _scans := {}
@@ -88,6 +88,7 @@ static var _scans := {}
 static func photo() -> Photo:
 	if _photo == null:
 		_photo = Photo.new(T, KINDS, NAMES)
+		_photo.many = true
 	return _photo
 
 

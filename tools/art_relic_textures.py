@@ -65,7 +65,7 @@ for asset in ("fern_02", "calathea_orbifolia_01"):                    # leaves
     im.putalpha(a)
     im.save(os.path.join(OUT, f"leaf_{n}.png"))
     save(part(asset, "nor_gl"), f"leaf_{n}_nrm.jpg", 90, 512)
-for asset, n in (("rock_moss_set_02", "mossrock"), ("ammo_box", "tin"), ("old_military_crate", "crate"), ("brass_vase_03", "vase")):
+for asset, n in (("rock_moss_set_02", "mossrock"), ("ammo_box", "tin"), ("old_military_crate", "crate")):
     save(part(asset, "diff"), f"scan_{n}_col.jpg", 90)
     save(part(asset, "nor_gl"), f"scan_{n}_nrm.jpg", 90)
     if n != "mossrock":

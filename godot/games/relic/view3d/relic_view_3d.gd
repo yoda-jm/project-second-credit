@@ -11,6 +11,7 @@ const M := "res://games/relic/art/models/"
 const FLAME := preload("res://games/relic/shaders/flame.gdshader")
 const DAYLIGHT := preload("res://games/relic/shaders/daylight.gdshader")
 const PIT_WATER := preload("res://games/relic/shaders/pit_water.gdshader")
+const PIT_TOP := preload("res://games/relic/shaders/pit_top.gdshader")
 const ANIM := {"ground": "idle", "crawl": "crawl", "climb": "climb", "air": "jump"}
 
 @export var game: RelicGame
@@ -41,7 +42,7 @@ var _chunks: Array[Dictionary] = []    ## flying stone: {node, vel, spin, floor,
 var _doorway := Vector3.ZERO
 var _lamp: OmniLight3D
 var _contact_mat: StandardMaterial3D
-var _water_mat: StandardMaterial3D
+var _water_mat: ShaderMaterial
 var _near := 0.0          ## 0 the whole screen .. 1 close to the explorer
 var _drift := 0.0
 var _was: Array = []
@@ -63,6 +64,10 @@ func _ready() -> void:
 	_env.glow_bloom = 0.03
 	_env.glow_hdr_threshold = 1.3
 	_env.ssao_radius = 0.5
+	if not Look.compat():
+		_env.adjustment_enabled = true
+		_env.adjustment_contrast = 1.16
+		_env.adjustment_saturation = 1.06
 	_was = Photo.smooth_view(get_viewport())
 	var we := WorldEnvironment.new()
 	we.environment = _env
@@ -281,7 +286,7 @@ func _torch(at: Vector3) -> void:
 	l.omni_range = 9.0
 	l.omni_attenuation = 1.75
 	l.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID
-	l.shadow_enabled = true
+	l.shadow_enabled = not Look.compat()
 	l.shadow_bias = 0.04
 	l.position = Vector3(0, 0.75, 0.62)
 	t.add_child(l)
@@ -311,20 +316,8 @@ func _water(c: Vector3, top: bool) -> void:
 	w.mesh = q
 	w.position = c + Vector3(0, 0.225, -0.22)
 	if _water_mat == null:
-		_water_mat = StandardMaterial3D.new()
-		_water_mat.albedo_color = Color(0.03, 0.036, 0.018)
-		_water_mat.roughness = 0.2
-		_water_mat.metallic_specular = 0.5
-		_water_mat.normal_enabled = true
-		var nt := NoiseTexture2D.new()
-		nt.seamless = true
-		nt.as_normal_map = true
-		nt.bump_strength = 1.2
-		nt.noise = FastNoiseLite.new()
-		_water_mat.normal_texture = nt
-		_water_mat.uv1_scale = Vector3(0.5, 0.5, 0.5)
-		_water_mat.uv1_triplanar = true
-		_water_mat.uv1_world_triplanar = true
+		_water_mat = ShaderMaterial.new()
+		_water_mat.shader = PIT_TOP
 	w.material_override = _water_mat
 	_stage.add_child(w)
 
