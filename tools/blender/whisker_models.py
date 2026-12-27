@@ -343,13 +343,14 @@ def cheese():
 
 def cage():
     gold = mat("cage_gold", (1.0, 0.75, 0.3), 0.3, 1.0)
-    parts = [cyl(0.7, 0.08, (0, 0, 0.04), gold, verts=24), cyl(0.7, 0.05, (0, 0, 1.2), gold, verts=24)]
+    parts = [cyl(0.7, 0.08, (0, 0, 0.04), gold, verts=64)]
     for i in range(16):
         a = i * math.pi / 8
         parts.append(cyl(0.012, 1.2, (0.68 * math.cos(a), 0.68 * math.sin(a), 0.6), gold, verts=6))
     dome = lathe([(0.7 * math.cos(k * math.pi / 24), 1.2 + 0.4 * math.sin(k * math.pi / 24)) for k in range(13)], gold, 48)
-    parts += [dome, tube([(0, 0, 1.6), (0, 0, 1.75), (0.08, 0, 1.82)], 0.02, gold)]
-    parts.append(cyl(0.012, 1.3, (0, 0, 0.7), gold, rot=(0, math.pi / 2, 0), verts=6))  # perch
+    parts += [dome, tube([(0, 0, 1.6), (0, 0, 1.66)], 0.02, gold), torus(0.07, 0.014, (0, 0, 1.73), gold, rot=(math.pi / 2, 0, 0)),
+              torus(0.7, 0.03, (0, 0, 1.2), gold, segs=64), torus(0.7, 0.03, (0, 0, 0.08), gold, segs=64)]
+    parts.append(cyl(0.016, 1.36, (0, 0, 0.42), gold, rot=(0, math.pi / 2, 0), verts=12))  # perch
     export(parts, "cage")
 
 
@@ -515,7 +516,7 @@ def clock():
 def milk_bowl():
     bowl_m = mat("dog_bowl", (0.75, 0.15, 0.12), 0.35, coat=0.4)
     # the milk is drawn by the game (it goes down as the cat drinks)
-    export([lathe([(0.32, 0.0), (0.4, 0.02), (0.46, 0.22), (0.42, 0.24), (0.36, 0.08), (0.0, 0.08)], bowl_m)], "milk_bowl")
+    export([lathe([(0.3, 0.0), (0.33, 0.0), (0.335, 0.025), (0.37, 0.04), (0.42, 0.11), (0.45, 0.2), (0.462, 0.225), (0.458, 0.236), (0.444, 0.238), (0.436, 0.225), (0.41, 0.13), (0.36, 0.075), (0.0, 0.07)], bowl_m)], "milk_bowl")
 
 
 def arrow():

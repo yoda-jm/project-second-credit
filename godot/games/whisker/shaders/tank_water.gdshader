@@ -35,7 +35,7 @@ void fragment() {
 	float below = clamp((top - wp.y) / 4.2, 0.0, 1.0);
 	vec3 pass = exp(-thick * vec3(0.62, 0.16, 0.2));
 	vec3 col = seen * pass + deep * (1.0 - exp(-thick * 0.32)) * (1.15 - 0.6 * below);
-	col += seen * vec3(0.75, 1.0, 0.95) * caustic(vec2(hit.x, hit.z * 1.5 + hit.y * 0.7)) * (1.0 - below * 0.6) * step(thick, 1.65) * 1.3;
+	col += seen * vec3(0.75, 1.0, 0.95) * caustic(vec2(hit.x, hit.z * 1.5 + hit.y * 0.7)) * (1.0 - below * 0.6) * smoothstep(0.75, 1.15, thick) * step(thick, 1.65) * 1.3;   // on the bottom and the back, not on the fish
 	ALBEDO = vec3(0.0);
 	EMISSION = col;
 	ROUGHNESS = 0.08;

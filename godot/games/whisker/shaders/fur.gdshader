@@ -57,7 +57,7 @@ void fragment() {
 	vec3 c = pow(clamp(tint, vec3(0.001), vec3(1.0)), vec3(1.1));   // (multisampling can carry a colour past its ends)
 	float grey = dot(c, vec3(0.33));
 	c = mix(c, vec3(grey) * vec3(1.05, 1.0, 0.92), 0.22 * (1.0 - locks));
-	ALBEDO = c * (0.8 + 0.32 * locks) * mix(mix(root, 0.85, far), 1.0, sqrt(max(shell, 0.0)));
+	ALBEDO = c * (0.86 + 0.22 * locks) * mix(mix(root, 0.85, far), 1.0, sqrt(max(shell, 0.0)));
 	ROUGHNESS = 1.0;
 	BACKLIGHT = c * 0.12 * shell;
 	AO = mix(root, 1.0, shell);

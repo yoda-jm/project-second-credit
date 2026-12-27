@@ -60,7 +60,10 @@ static func photo() -> Photo:
 	}
 	var names := {"wood": "boards", "wood_dark": "dark", "brass": "brass", "cage_gold": "brass", "tassel": "brass", "window_paint": "paint", "window_frame": "paint", "flower_box": "dark", "shutter": "shutter",
 		"cloth_shirt": "shirt", "collar": "dress", "cloth_towel": "towel", "towel_stripe": "band", "heart_cord": "cord", "cloth_dress": "dress", "cloth_socks": "socks", "sock_band": "band", "peg": "boards"}
+	for k in kinds:   # nothing here varies piece by piece
+		kinds[k] = _kind(kinds[k], {"by_place": false})
 	_photo = Photo.new(T, kinds, names)
+	_photo.many = true   # over 256 pieces: past that the Compatibility renderer draws them black
 	return _photo
 
 
@@ -71,7 +74,8 @@ static func material(kind: String) -> ShaderMaterial:
 ## Curtain velvet in a colour: the scan's pile and folds of shade, with velvet's bright rim.
 static func velvet(col: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(col.r * 1.3, col.g * 1.3, col.b * 1.3)
+	var lift := 2.2 if Look.compat() else 1.3   # no sheen there: the pile would drink all the light
+	m.albedo_color = Color(col.r * lift, col.g * lift, col.b * lift)
 	m.albedo_texture = _grey("velvet")
 	m.normal_enabled = true
 	m.normal_texture = load(T + "velvet_nrm.jpg")
@@ -132,7 +136,7 @@ static func dye(n: Node3D, by: Color) -> void:
 		for i in mi.mesh.get_surface_count():
 			var src := mi.mesh.surface_get_material(i)
 			var name := src.resource_name if src else ""
-			if not (name.begins_with("cloth_") or name.contains("cover")):
+			if not (name.begins_with("cloth_") or name == "shutter" or name.contains("cover")):
 				continue
 			var key := "dyed %s %s" % [name, by.to_html()]
 			if not _cache.has(key):
@@ -167,7 +171,7 @@ static func cheese(part: String) -> StandardMaterial3D:
 		m.albedo_texture = _grey("plaster")
 	m.normal_enabled = true
 	m.normal_texture = load(T + "plaster_nrm.jpg")
-	m.normal_scale = 1.6 if part == "cheese_rind" else 0.35
+	m.normal_scale = 1.8 if part == "cheese_rind" else 0.6
 	m.roughness = {"cheese": 0.5, "cheese_hole": 0.46, "cheese_rind": 0.62}[part]
 	m.uv1_triplanar = true
 	m.uv1_scale = Vector3.ONE * 0.8
@@ -280,7 +284,7 @@ static func dress(root: Node, id := "") -> void:
 			if name.begins_with("scan_"):
 				mi.set_surface_override_material(i, _scan(name))
 			elif name in ["cat_fur_vc", "lady_cat_fur_vc"]:
-				mi.set_surface_override_material(i, fur(0.012 if name == "cat_fur_vc" else 0.017, 15.0, 0.17, 0.7 if name == "cat_fur_vc" else 0.4, 0.45 if name == "cat_fur_vc" else 0.72))
+				mi.set_surface_override_material(i, fur(0.016 if name == "cat_fur_vc" else 0.021, 15.0, 0.17, 0.8 if name == "cat_fur_vc" else 0.5, 0.62 if name == "cat_fur_vc" else 0.78))
 			elif name == "dog_coat_vc":
 				mi.set_surface_override_material(i, fur(0.0045, 15.0, 0.27, 0.12, 0.8))
 			elif name.begins_with("cheese"):

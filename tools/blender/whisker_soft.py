@@ -202,7 +202,7 @@ def goldfish():
         x, r = rad(v); a = TAU * u
         z = C(a) * r * (1.0 if C(a) > 0 else 1.12)
         y = S(a) * r * 0.58
-        gill = -0.007 * math.exp(-((x + 0.14 + 0.05 * C(a) ** 2) / 0.008) ** 2) * (abs(S(a)) > 0.4)
+        gill = -0.02 * math.exp(-((x + 0.14 + 0.05 * C(a) ** 2) / 0.008) ** 2) * (abs(S(a)) > 0.4)
         mouth = -0.012 * math.exp(-((x + 0.3) / 0.02) ** 2)
         return (x, y * (1 + gill * 9), z + mouth)
     def col(u, v):
@@ -227,9 +227,9 @@ def goldfish():
     for s in (-1, 1):
         fin("pect", (-0.12, 0.085 * s, -0.05), (-0.09, 0.08 * s, -0.1), ((0.9, 0.7 * s, 0.05), (0.6, 0.6 * s, -0.8)), lambda u: 0.12 + 0.03 * S(u * 3), 0.015, Vector((0, 0, 1)), 14)
         fin("pelv", (0.0, 0.03 * s, -0.2), (0.05, 0.03 * s, -0.19), ((0.6, 0.35 * s, -1), (1, 0.3 * s, -0.5)), lambda u: 0.1, 0.01, Vector((0, 1, 0)), 12)
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=14, radius=0.03, location=(-0.215, 0.062 * s, 0.045))
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=14, radius=0.027, location=(-0.215, 0.058 * s, 0.045))
         e = bpy.context.active_object; e.scale = (1, 0.6, 1); e.data.materials.append(mat("fish_gold")); bpy.ops.object.shade_smooth()
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=10, radius=0.019, location=(-0.217, 0.073 * s, 0.046))
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=10, radius=0.0165, location=(-0.217, 0.0665 * s, 0.045))
         e = bpy.context.active_object; e.scale = (1, 0.6, 1); e.data.materials.append(mat("fish_eye")); bpy.ops.object.shade_smooth()
     export("goldfish")
 

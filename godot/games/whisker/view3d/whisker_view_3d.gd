@@ -41,6 +41,8 @@ var _shake := 0.0
 var _cam_alley := Transform3D()
 var _cam_room := Transform3D()
 var _cam_hearts := Transform3D()
+var _cat_shadow: MeshInstance3D
+var _dog_shadow: MeshInstance3D
 var _savour := 0.0  ## 0 the room's own view .. 1 close to the cat (a room is won)
 var _savour_t := 0.0
 var _savour_from := Vector3.ZERO
@@ -224,6 +226,7 @@ func _build_alley() -> void:
 	for x in E.CAN_X:
 		var c := _scene("trash_can")
 		c.position = Vector3(x, 0, Z_CAN)
+		c.rotation.y = x * 2.3
 		c.set_meta("x", x)
 		_alley.add_child(c)
 	# washing lines between two poles, with the washing that rides them
@@ -289,6 +292,9 @@ func _build_alley() -> void:
 		light.omni_range = 4.0
 		light.light_energy = 0.0
 		_alley.add_child(light)
+		var paint: Color = [Color.WHITE, Color(0.75, 0.9, 1.35), Color(1.5, 0.75, 0.6), Color(1.25, 1.1, 0.95)][(i * 5 + row) % 4]
+		WhiskerPhoto.dye(left, paint)
+		WhiskerPhoto.dye(right, paint)
 		_windows.append({"glow": glow, "light": light, "left": left, "right": right, "open": 0.0})
 	# street lamps
 	for x in [5.2, 18.8]:
@@ -303,7 +309,7 @@ func _build_alley() -> void:
 		ol.light_energy = 16.0
 		ol.omni_range = 11.0
 		ol.omni_attenuation = 1.3
-		ol.shadow_enabled = true
+		ol.shadow_enabled = not Look.compat()
 		_alley.add_child(ol)
 		var cone := MeshInstance3D.new()  # the lamp's light in the damp air
 		var cq := QuadMesh.new()
@@ -340,6 +346,8 @@ func _build_alley() -> void:
 	add_child(_cat)
 	_cat_anim = _cat.find_child("AnimationPlayer", true, false)
 	_dog = _scene("bulldog")
+	_dog_shadow = _make_shadow(Vector2(0.85, 1.6))
+	_cat_shadow = _make_shadow(Vector2(0.42, 0.75))
 	_dog.scale = Vector3.ONE * 1.3
 	_alley.add_child(_dog)
 	_dog_anim = _dog.find_child("AnimationPlayer", true, false)
@@ -723,6 +731,8 @@ func _build_room_set(r: WhiskerRoom) -> Dictionary:
 				zz.outline_modulate = Color(0.1, 0.12, 0.25, 0.8)
 				zz.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 				_room_set.add_child(zz)
+				_contact(Vector3(DogbowlsRoom.BOWL_X[i] + DogbowlsRoom.DOG_OFFSET, 0.02, -0.5), Vector2(1.7, 0.95), false, 0.7)
+				_contact(b.position + Vector3(0, 0.022, 0), Vector2(1.35, 1.2), false, 0.75)
 				_room_things["dogs"].append({"node": dog, "anim": dog.find_child("AnimationPlayer", true, false), "zz": zz})
 		E.RoomKind.HEARTS:
 			var hr := r as HeartsRoom
@@ -1246,18 +1256,18 @@ func _savour_cam(e: WhiskerEngine, base: Transform3D, delta: float) -> Transform
 	_savour_from = _savour_from.lerp(_cat.position, 1.0 - exp(-delta * 9.0))
 	var hearts := e.room.kind == E.RoomKind.HEARTS
 	var c := _savour_from + Vector3(0.0, 0.42, 0.0)
-	var far := 3.1
+	var far := 3.2
 	match e.room.kind:
 		E.RoomKind.HEARTS:
 			c = c.lerp((_room_things["lady"] as Node3D).position + Vector3(0, 0.4, 0), 0.5)
 			far = 3.3
 		E.RoomKind.DOGBOWLS:
-			c += Vector3(0.35, -0.05, 0.0)
-			far = 3.7
+			c += Vector3(0.45, -0.05, 0.0)
+			far = 3.5
 		E.RoomKind.FISHBOWL:
 			far = 3.6
-	var turn := lerpf(0.62, 0.28, smoothstep(0.0, 4.5, _savour_t)) * e.facing
-	var eye := c + Vector3(sin(turn) * far, 0.35 + (0.0 if hearts else 0.15), cos(turn) * far)
+	var turn: float = lerpf(0.62, 0.28, smoothstep(0.0, 4.5, _savour_t)) * (1.0 if e.room.kind == E.RoomKind.DOGBOWLS else e.facing)
+	var eye := c + Vector3(sin(turn) * far, 0.12 + (0.0 if hearts else 0.1), cos(turn) * far)
 	eye.y = maxf(eye.y, 0.35)
 	var close := Transform3D(Basis(), eye).looking_at(c, Vector3.UP)
 	if lens:
@@ -1265,6 +1275,7 @@ func _savour_cam(e: WhiskerEngine, base: Transform3D, delta: float) -> Transform
 		lens.dof_blur_far_transition = 2.5
 		lens.dof_blur_amount = 0.05 * _savour
 	var k := smoothstep(0.0, 1.0, _savour)
+	_camera.fov = lerpf(36.0, 25.0 if not hearts else 28.0, k)   # a longer lens: the cat fills the picture
 	return Transform3D(Basis(base.basis.get_rotation_quaternion().slerp(close.basis.get_rotation_quaternion(), k)), base.origin.lerp(close.origin, k))
 
 
@@ -1285,11 +1296,33 @@ func _layer_z(e: WhiskerEngine) -> float:
 	return _cat_z
 
 
+## The dark under an animal's feet, a hand's breadth round it.
+func _make_shadow(size: Vector2) -> MeshInstance3D:
+	var q := MeshInstance3D.new()
+	var m := QuadMesh.new()
+	m.size = size
+	q.mesh = m
+	var s := WhiskerPhoto.own("contact").duplicate() as ShaderMaterial
+	s.set_shader_parameter("strength", 0.75)
+	s.set_shader_parameter("soft", 0.5)
+	q.material_override = s
+	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(q)
+	return q
+
+
+func _ground_shadow(q: MeshInstance3D, at: Vector3, on: bool, turn: float) -> void:
+	q.visible = on
+	q.position = at + Vector3(0, 0.018, 0)
+	q.basis = Basis(Vector3.UP, turn) * Basis(Vector3.RIGHT, -PI * 0.5)
+
+
 func _update_cat(e: WhiskerEngine, delta: float) -> void:
 	_cat_z = lerpf(_cat_z, _layer_z(e), 1.0 - exp(-delta * 6.0))
 	var swimming: bool = e.room != null and e.room.swimming(e)
 	_cat.position = Vector3(e.cat.pos.x, e.cat.pos.y, _cat_z)
-	var yaw := PI * 0.5 * e.facing
+	var yaw := PI * 0.5 * e.facing * (0.5 if e.phase == E.Phase.SAVOUR else 1.0)   # it looks round at us
+	_ground_shadow(_cat_shadow, Vector3(_cat.position.x, e.cat.pos.y, _cat_z), e.cat.on_ground and not swimming and e.phase != E.Phase.GAME_OVER, _cat.rotation.y)
 	if e.phase == E.Phase.SAVOUR and e.room.kind == E.RoomKind.HEARTS and _room_things.has("lady"):
 		var side := -1.0 if e.cat.pos.x <= (_room_things["lady"] as Node3D).position.x else 1.0   # they sit face to face
 		var lady: Node3D = _room_things["lady"]
@@ -1332,6 +1365,7 @@ func _update_alley(e: WhiskerEngine, delta: float) -> void:
 		m.set_shader_parameter("flicker", 1.0 + 0.06 * sin(_time * 7.0 + i))
 		m.set_shader_parameter("paper", ROOM_LOOK[e.windows[i]["room"]]["paper"])
 		(w["light"] as OmniLight3D).light_energy = k * 1.2
+		(w["light"] as OmniLight3D).visible = k > 0.0   # the Compatibility renderer lights a wall with eight lamps at most
 	# the washing rides its line
 	for wsh in _washing:
 		var line: int = wsh["line"]
@@ -1342,6 +1376,7 @@ func _update_alley(e: WhiskerEngine, delta: float) -> void:
 	# the dog
 	var d := e.dog
 	_dog.position = Vector3(d["x"], 0, Z_STREET - 0.1)
+	_ground_shadow(_dog_shadow, _dog.position, true, _dog.rotation.y)
 	_dog.rotation.y = lerp_angle(_dog.rotation.y, PI * 0.5 * d["dir"], 1.0 - exp(-delta * 10.0))
 	var ds := "run" if d["chasing"] and d["alert"] <= 0.0 else ("bark" if d["chasing"] else "walk")
 	if _dog_anim.current_animation != ds:
@@ -1414,7 +1449,7 @@ func _update_room(e: WhiskerEngine, delta: float) -> void:
 			bird.position = Vector3(br.bird["pos"].x, br.bird["pos"].y, 0.3)
 			var free: bool = br.bird["free"]
 			if not free:   # its feet on the perch
-				bird.position = Vector3(br.bird["pos"].x, br.cage_y + 0.7 + 0.172 * bird.scale.y, 0.0)
+				bird.position = Vector3(br.bird["pos"].x, br.cage_y + 0.43 + 0.172 * bird.scale.y, 0.0)
 			bird.rotation.z = sin(_time * 3.0) * 0.06
 			for side in [1.0, -1.0]:   # folded on the perch; spread and beating in flight
 				var wing := bird.find_child("WingL*" if side > 0.0 else "WingR*", true, false) as Node3D
