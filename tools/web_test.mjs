@@ -12,6 +12,7 @@ import { join } from "node:path";
 const [, , playUrl, outDir, ...games] = process.argv;
 const PORT = 9333;
 const READY_TIMEOUT = 900;   // seconds: SwiftShader compiles the engine slowly
+const START_TIMEOUT = 600;   // seconds for a game to start: it compiles the shaders slowly too
 // headless Chrome only: the audio position worklet fails on the first page of a fresh profile (the same on the first
 // web build); to look at in a real browser if sound ever lags
 // (and the launcher's self-test writes its progress to the error log: only its FAIL lines are problems)
@@ -82,7 +83,7 @@ const survey = !!process.env.WEB_TEST_SURVEY;
 const pages = process.env.WEB_TEST_PAGES ? JSON.parse(process.env.WEB_TEST_PAGES) : [{ name: "launcher", query: "", wait: [8, 8] }].concat(survey ? [] : [
 	{ name: "fetch", query: "?library-selftest=fetch", until: "SELFTEST fetch:", wait: [75, 15] },  // the browser is still writing them (400 MB)
 	{ name: "mounted", query: "?library-selftest=mounted", until: "SELFTEST mounted:", wait: [1, 1] }],
-	games.map((g) => ({ name: g, query: `?game=${g}&demo`, wait: [120, 30],  // SwiftShader compiles the shaders slowly
+	games.map((g) => ({ name: g, query: `?game=${g}&demo`, wait: [20, 20],
 		runs: true, expect: `library: ${survey ? "downloaded" : "mounted"} ${g}` })));
 let ok = true;
 for (const p of pages) {
@@ -110,6 +111,13 @@ for (const p of pages) {
 		console.log(`  ${line || "no " + p.until}`);
 		if (!line || /FAIL/.test(line)) problems.push(`${p.name}: ${line || "timed out"}`);
 	}
+	if (p.runs) {   // a hang and a slow start look the same for minutes under SwiftShader
+		const t1 = Date.now();
+		const runs = () => log.slice(logStart).some((l) => /loading: .* runs/.test(l));
+		while ((Date.now() - t1) / 1000 < START_TIMEOUT && !runs()) await sleep(1);
+		if (runs()) console.log(`  started after ${((Date.now() - t1) / 1000).toFixed(0)} s`);
+		else problems.push(`${p.name}: the game never started`);
+	}
 	await sleep(p.wait[0]);
 	await shot(p.name + "-1");
 	await sleep(p.wait[1]);
@@ -132,7 +140,6 @@ for (const p of pages) {
 	if (p.expect && !log.slice(logStart).some((l) => l.includes(p.expect))) {
 		problems.push(`${p.name}: no "${p.expect}" in the console`);
 	}
-	if (p.runs && !log.slice(logStart).some((l) => /loading: .* runs/.test(l))) problems.push(`${p.name}: the game never started`);
 	if (problems.length > before) {
 		ok = false;
 		console.log(`  ${problems.length - before} problem(s)`);
