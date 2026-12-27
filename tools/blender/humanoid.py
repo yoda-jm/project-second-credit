@@ -1068,10 +1068,11 @@ def _bind(meshes, sk):
                 groups[b].add([v.index], x / tot, "REPLACE")
 
 
-def rig_export(name, out_dir, actions, scale=1.0, skeleton=None, fps=None):
+def rig_export(name, out_dir, actions, scale=1.0, skeleton=None, fps=None, on_mesh=None):
     """Binds every mesh in the scene to a new armature, keys `actions` and exports name.glb.
     With a Skeleton: smooth skinning and Anim actions ({name: Anim}). Without: the legacy rigid rig from BONES
-    with Euler actions ({name: {frame: {bone: (rx, ry, rz) degrees, or "@bone": location}}})."""
+    with Euler actions ({name: {frame: {bone: (rx, ry, rz) degrees, or "@bone": location}}}).
+    on_mesh(mesh): called on the joined mesh in its rest pose, to unwrap it and bake a mask."""
     if fps:
         bpy.context.scene.render.fps = fps
     meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
@@ -1103,6 +1104,8 @@ def rig_export(name, out_dir, actions, scale=1.0, skeleton=None, fps=None):
     bpy.ops.object.join()
     mesh = active()
     mesh.name = name
+    if on_mesh:
+        on_mesh(mesh)
     mod = mesh.modifiers.new("rig", "ARMATURE")
     mod.object = arm_obj
     mesh.parent = arm_obj

@@ -17,6 +17,7 @@ uniform vec4 marks_box = vec4(0.0, 0.0, 1.0, 1.0);  // x, z, width, depth in obj
 uniform vec3 marks_pale : source_color = vec3(0.34, 0.25, 0.17);
 uniform bool by_uv2 = false;
 uniform bool world = false;         // map by world position: neighbouring tiles carry one unbroken surface
+uniform bool level = false;         // a level ground: mapped from above only (a third of the texture reads)
 uniform float damp = 0.0;           // broad wet patches: darker and shinier (ground)
 uniform bool has_mask = false;
 uniform bool has_chip = false;
@@ -82,7 +83,15 @@ void fragment() {
 		vec3 T = px * dux.x + py * duy.x;
 		vec3 B = px * dux.y + py * duy.y;
 		float inv = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-12));
-		n_view = normalize(T * inv * t.x + B * inv * t.y + NORMAL * max(t.z, 0.2));
+		float side = sign(dot(cross(dpx, dpy), NORMAL));  // the screen's y runs up or down with the renderer
+		n_view = normalize((T * t.x - B * t.y) * inv * side + NORMAL * max(t.z, 0.2));
+	} else if (level) {
+		vec2 u = p.xz * scale;
+		base = texture(t_col, u).rgb;
+		rgh = texture(t_rgh, u).r;
+		det = texture(t_detail, p.xz * detail_scale).rgb;
+		vec3 t = unpack(texture(t_nrm, u).rgb);
+		n_view = normalize((VIEW_MATRIX * vec4(t.x, max(t.z, 0.2), -t.y, 0.0)).xyz);
 	} else {
 		vec3 w = pow(abs(on), vec3(6.0));
 		w /= w.x + w.y + w.z;
@@ -95,7 +104,7 @@ void fragment() {
 			chip = texture(t_chip, ux).r * w.x + texture(t_chip, uy).r * w.y + texture(t_chip, uz).r * w.z;
 		}
 		vec3 tx = unpack(texture(t_nrm, ux).rgb), ty = unpack(texture(t_nrm, uy).rgb), tz = unpack(texture(t_nrm, uz).rgb);
-		vec3 n = on * 1.0 + vec3(0.0, tx.y, tx.x) * w.x + vec3(ty.x, 0.0, ty.y) * w.y + vec3(tz.x, tz.y, 0.0) * w.z;
+		vec3 n = on * 1.0 + vec3(0.0, -tx.y, tx.x) * w.x + vec3(ty.x, 0.0, -ty.y) * w.y + vec3(tz.x, -tz.y, 0.0) * w.z;
 		n_view = normalize((VIEW_MATRIX * vec4(world ? normalize(n) : MODEL_NORMAL_MATRIX * normalize(n), 0.0)).xyz);
 	}
 	vec3 m = has_mask ? texture(t_mask, UV).rgb : vec3(1.0, 0.0, 0.0);

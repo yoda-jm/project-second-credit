@@ -21,6 +21,8 @@ import bpy, math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import humanoid
 from humanoid import *
+import blastyard_models
+import photoreal
 
 out_dir = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else "."
 os.makedirs(out_dir, exist_ok=True)
@@ -28,7 +30,7 @@ FPS = 24
 SCALE = 0.48
 SK = Skeleton(proportions(sh_w=0.205, hip_w=0.108))
 SHAPE = {"chest": 1.34, "waist": 1.42, "hips": 1.26, "arms": 1.42, "legs": 1.3, "neck": 1.4, "hand": 1.3}
-HEAD = 1.32             # a slightly big, friendly head
+HEAD = 1.12             # close to life; a touch big so the face still reads from above
 H = (0, -0.018, 1.71)   # head centre
 
 
@@ -240,6 +242,18 @@ def rotated(o, rot):
     return o
 
 
+def photographic(o):
+    """Cloth lies by each part's main direction at rest (UV2), and one baked mask holds the folds' shade and wear."""
+    def uv(p, n):
+        a = max(range(3), key=lambda i: abs(n[i]))
+        u = (p.y, p.z) if a == 0 else (p.x, p.z) if a == 1 else (p.x, p.y)
+        return u[0] * 1.6, u[1] * 1.6
+    photoreal.decal(o, uv)
+    d = os.path.join(out_dir, "..", "textures")
+    os.makedirs(d, exist_ok=True)
+    photoreal.bake([o], os.path.join(d, "mask_keeper.jpg"), 1024, wide=0.16, edge=0.012, tight=0.03, samples=24)
+
+
 def keeper():
     clear()
     sh = SHAPE
@@ -327,7 +341,7 @@ def keeper():
     for X, s in (("L", 1), ("R", -1)):
         x = SK.head("foot." + X).x
         body_loft([(0.25, 0.058, 0.066, 0.004), (0.29, 0.06, 0.068, 0.004)], "~foot." + X, trousers, 18, 0, x0=x)
-    rig_export("keeper", out_dir, actions(), SCALE, skeleton=SK, fps=FPS)
+    rig_export("keeper", out_dir, actions(), SCALE, skeleton=SK, fps=FPS, on_mesh=photographic)
 
 
 if __name__ == "__main__":

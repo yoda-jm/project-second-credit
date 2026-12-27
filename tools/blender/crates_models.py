@@ -1,489 +1,571 @@
-"""Crate Keeper (game 11) props: the crate (plain, and lit when it sits on a goal), the goal marker, oak floor boards,
-brick walls with a stone cap, and the harbour-warehouse dressing (barrel, rope coil, sacks, lamp post, anchor, net
-pile, pallet, a stack of crates, a wall with a lit window).
-Original designs. Deterministic; output CC BY-SA 4.0; provenance: this script, no third-party assets.
-Run: blender -b --factory-startup -P tools/blender/crates_models.py -- godot/games/crates/art/models [name ...]
+"""Crate Keeper (game 11) props, photographic: every board is a separate piece showing its own plank of a scanned wall,
+nailed, strapped and worn; the wear masks are baked (photoreal.py), the surfaces come from CC0 scans in Godot
+(godot/games/crates/view3d/crates_photo.gd). The walls, the floor and the quay are built by the view from the puzzle.
+Original designs. Deterministic; output CC BY-SA 4.0; provenance: this script; scans: the textures' README.
+Run: blender -b --factory-startup -P tools/blender/crates_models.py -- <out>/models [name ...] [--nobake]
 
-One grid cell = 1 unit, the front faces -Y, the origin sits at the cell centre on the floor (z = 0 is the top of the
-floor boards). One node per file, named like the file, unless noted.
-  crate.glb        0.86 x 0.86 x 0.74 pine crate: two painted steel straps over the top ("crate_band"), a stencilled
-                   shipping mark on the top and the front, a brass latch with a dark lamp on the front
-  crate_done.glb   the same crate, straps in green ("crate_band"), the latch lamp and a top lamp glowing ("crate_lamp")
-  goal.glb         a brass plate with a glowing inset ring ("goal_glow"), a painted ring and four corner marks that stay
-                   visible round a crate; flush with the floor (0 .. 0.012)
-  floor_0/1.glb    1 x 1 oak board tiles, z -0.08 .. 0 (boards run along Y)
-  wall_0/1.glb     1 x 1 x 1.1 brick blocks with a stone cap, z 0 .. 1.1 (wall_1: soot, a mooring ring, sea moss)
-  window_wall.glb  a wall block with a lit window on its front (-Y) face ("window_glow")
-  wall_corner.glb  a wall block with a stone quoin pilaster, for the outer corners
-  dressing (outside the playfield): barrel, rope_coil, sack_pile, lamp_post (about 1.9 tall; its glass is
-  "lamp_glow"; a child node "bulb" at the light's centre, z = 1.66: hang an OmniLight3D there), anchor, net_pile,
-  pallet, crate_stack (3 crates, about 1.75 tall)
+One grid cell = 1 unit, the front faces -Y, the origin at the cell's centre on the floor. One node per file.
+  crate        0.86 x 0.86 x 0.74: boards on battens, steel straps ("strap_band"), corner irons, a stencil, rope
+               handles, a signal lamp on the top and one on the front ("lamp_lens": the view lights it on a goal)
+  goal         a steel plate let into the floor with an inset ring of amber glass ("goal_glow"), 0.012 tall
+  dressing     barrel, rope_coil, sack_pile, pallet, crate_stack, net_pile, anchor, bollard, lamp_post (its glass
+               "lamp_glow", the light at z = 1.86)
 """
-import bpy, bmesh, math, os, sys
-from mathutils import Vector, Matrix
+import bpy, bmesh, math, os, sys, random
+from mathutils import Vector, Matrix, noise
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import blastyard_models as K
-from blastyard_models import mat, box, cyl, sphere, ico, torus, rod, tube, prism, join, export, simple, reset, jitter, finish, R90
+import photoreal as P
+from blastyard_models import mat, prism, finish, join, reset
+from photoreal import turned, arc, nut, screw, decal, shade, bend, stamp
+
+TAU = 2 * math.pi
+BAKE = "--nobake" not in sys.argv
+X, Y, Z = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
+
+# the planks of the scan (pixels of its 2048 square: rows between the seams, and the butt joints along each row)
+ROWS = [48, 159, 257, 371, 487, 605, 715, 818, 928, 1030, 1138, 1241, 1353, 1457, 1558, 1665, 1773, 1881, 1984]
+JOINTS = [[1223, 1621], [133, 1411], [331, 1596], [665, 1928], [117, 1460], [1057, 1451], [244, 1521], [560, 1062, 1991], [995],
+          [852, 1529], [992], [1444, 2046], [978], [308, 1582], [309, 1026], [699, 1864], [255, 1521], [907]]
+PLANKS = []
+for _i, _j in enumerate(JOINTS):
+    for _a, _b in zip(_j, _j[1:] + [_j[0] + 2048]):
+        if _b - _a > 640:
+            PLANKS.append((ROWS[_i] + 9, ROWS[_i + 1] - 9, _a + 12, _b - 12, _i))
+GREY = {4, 9, 10, 15}            # rows of weathered boards
+PX = 0.0016                      # world units per pixel of the scan
+
+wood = lambda: mat("plank_wood", (0.6, 0.45, 0.3), 0.7)
+dark = lambda: mat("gap_dark", (0.02, 0.015, 0.01), 0.95)
+nail_m = lambda: mat("nail_iron", (0.2, 0.18, 0.17), 0.5, 0.8)
 
 
-def glow(name, color, strength, base=None, rough=0.3):
-    return mat(name, base or color, rough, emit=strength, emit_color=color)
-
-
-def lathe(profile, material, segs=20, loc=(0, 0, 0), smooth=50):
-    """A solid of revolution round Z through [(radius, z)] bottom to top, closed with flat caps."""
+def board(rnd, c, along, normal, L, W, T, material=None, plank=None, tone=None, warp=0.0, nails=(), bevel=0.0035, px=PX):
+    """A sawn board centred at c: L along, W across, T thick, its face towards `normal`; its own plank of the scan."""
+    c, u, n = Vector(c), Vector(along).normalized(), Vector(normal).normalized()
+    w = n.cross(u)
+    y0, y1, x0, x1, row = plank or rnd.choice(PLANKS)
+    ln = L / px
+    s = rnd.uniform(x0, max(x0, x1 - ln))
+    ppl = px if ln < x1 - x0 else L / (x1 - x0)
+    flip = rnd.random() < 0.5
     bm = bmesh.new()
-    rings = []
-    for r, z in profile:
-        rings.append([bm.verts.new((loc[0] + r * math.cos(2 * math.pi * i / segs), loc[1] + r * math.sin(2 * math.pi * i / segs),
-                                    loc[2] + z)) for i in range(segs)])
-    for a, b in zip(rings, rings[1:]):
-        for i in range(segs):
-            j = (i + 1) % segs
-            bm.faces.new((a[i], a[j], b[j], b[i]))
-    bm.faces.new(list(reversed(rings[0])))
-    bm.faces.new(rings[-1])
+    nu = max(2, int(L / 0.09))
+    e = [rnd.uniform(-1, 1) for _ in range(4)]
+    grid = {}
+    for i in range(nu + 1):
+        for a in (-1, 1):
+            for b in (-1, 1):
+                t = i / nu
+                wob = noise.noise(Vector((t * 5 + e[0] * 9, a * 3, e[1] * 7))) * 0.0022
+                lift = warp * ((2 * t - 1) ** 2 - 0.3) + noise.noise(Vector((t * 3 + e[2] * 9, 2, e[3] * 7))) * 0.0012
+                grid[i, a, b] = bm.verts.new(c + u * (L * (t - 0.5)) + w * (a * W / 2 + wob) + n * (b * T / 2 + lift))
+    for i in range(nu):
+        for q in (((-1, 1), (1, 1)), ((1, -1), (-1, -1)), ((1, 1), (1, -1)), ((-1, -1), (-1, 1))):
+            (a, b), (a2, b2) = q
+            bm.faces.new((grid[i, a, b], grid[i + 1, a, b], grid[i + 1, a2, b2], grid[i, a2, b2]))
+    for i in (0, nu):
+        bm.faces.new((grid[i, -1, -1], grid[i, 1, -1], grid[i, 1, 1], grid[i, -1, 1]))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    me = bpy.data.meshes.new("lathe")
+    sharp = [ed for ed in bm.edges if len(ed.link_faces) == 2 and ed.calc_face_angle() > 1.0]
+    bmesh.ops.bevel(bm, geom=sharp, offset=min(bevel, T * 0.3), segments=2, affect="EDGES", profile=0.6)
+    me = bpy.data.meshes.new("board")
     bm.to_mesh(me)
     bm.free()
-    o = bpy.data.objects.new("lathe", me)
+    o = bpy.data.objects.new("board", me)
     bpy.context.scene.collection.objects.link(o)
-    return finish(o, material, smooth=smooth)
+    finish(o, material or wood(), smooth=35)
+
+    def uv(p, nn):
+        d = p - c
+        a = d.dot(u) + L / 2
+        k = d.dot(w) / W + 0.5
+        if abs(nn.dot(w)) > 0.7:
+            k = 0.12 + 0.2 * (d.dot(n) / T + 0.5) if nn.dot(w) < 0 else 0.68 + 0.2 * (d.dot(n) / T + 0.5)
+        elif abs(nn.dot(u)) > 0.7:
+            a = a * 0.2 + d.dot(n)
+        if flip:
+            k = 1 - k
+        return (s + a / ppl) / 2048, 1 - (y0 + (y1 - y0) * min(1, max(0, k))) / 2048
+    decal(o, uv)
+    v = rnd.uniform(0.86, 1.06) if tone is None else tone * rnd.uniform(0.95, 1.05)
+    shade(o, v)
+    out = [o]
+    for a, b in nails:                       # nail heads, driven a hair under the face
+        p = c + u * (a - 0.5) * L + w * (b - 0.5) * W + n * (T / 2 + warp * ((2 * a - 1) ** 2 - 0.3))
+        out.append(turned(p, n, [(-0.002, 0.0062), (0.0009, 0.0062), (0.0014, 0.0045)], nail_m(), segs=8))
+    return out
 
 
-def rot_parts(parts, R, t=(0, 0, 0)):
-    """Rotates (a 3x3 matrix) then moves parts about the origin."""
-    M4 = Matrix.Translation(t) @ R.to_4x4()
+def two(*at):
+    return [(a, b) for a in at for b in (0.24, 0.77)]
+
+
+def rope(points, r, name="rope", lay=None):
+    """A laid rope along the points; UV2: U along by the lay, V round it."""
+    pts = [Vector(p) for p in points]
+    m, seg = mat("rope_lay", (0.7, 0.57, 0.38), 0.9), 10
+    lay = lay or r * 7
+    bm = bmesh.new()
+    L = bm.loops.layers.uv.new("Decal")
+    rings, d, ref = [], 0.0, None
+    for i, p in enumerate(pts):
+        t = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
+        if ref is None:
+            ref = t.orthogonal().normalized()
+        ref = (ref - t * ref.dot(t)).normalized()
+        b = t.cross(ref)
+        if i:
+            d += (p - pts[i - 1]).length
+        rings.append(([bm.verts.new(p + (ref * math.cos(TAU * k / seg) + b * math.sin(TAU * k / seg)) * r) for k in range(seg)], d / lay))
+    for (a, da), (b, db) in zip(rings, rings[1:]):
+        for k in range(seg):
+            j = (k + 1) % seg
+            f = bm.faces.new((a[k], a[j], b[j], b[k]))
+            for lo, uv in zip(f.loops, ((da, k / seg), (da, (k + 1) / seg), (db, (k + 1) / seg), (db, k / seg))):
+                lo[L].uv = uv
+    for r_ in (rings[0][0][::-1], rings[-1][0]):
+        bm.faces.new(r_)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(o)
+    return finish(o, m, smooth=80)
+
+
+def move(parts, R=None, t=(0, 0, 0)):
+    M = Matrix.Translation(t) @ (R.to_4x4() if R else Matrix.Identity(4))
     for o in parts:
-        o.data.transform(M4 @ o.matrix_world)
+        o.data.transform(M @ o.matrix_world)
         o.matrix_world = Matrix.Identity(4)
     return parts
 
 
-# ------------------------------------------------------------------ crate
+def rz(a):
+    return Matrix.Rotation(a, 3, "Z")
 
-CS, CH = 0.86, 0.74      # crate width and height
+
+def out(parts, name, size=1024, wide=0.2, edge=0.012, tight=0.03, bake=True, only=None):
+    """Joins, bakes the wear mask and writes the .glb."""
+    o = join([p for p in K.flatten(parts)], name)
+    P.bake([o], os.path.join(K.OUT, "..", "textures", "mask_%s.jpg" % name), size, wide=wide, edge=edge, tight=tight,
+           samples=24, dry=not (BAKE and bake))
+    P.export_glb(o, name)
 
 
-def crate_parts(done=False, detail=True, s=CS, h=CH, seed=0):
-    wood = mat("crate_wood", (0.78, 0.56, 0.3), 0.62, coat=0.12)
-    frame = mat("crate_frame", (0.55, 0.35, 0.16), 0.66, coat=0.1)
-    seam = mat("crate_seam", (0.22, 0.13, 0.06), 0.9)
-    band = (mat("crate_band", (0.2, 0.52, 0.34), 0.35, 0.55, coat=0.4) if done else
-            mat("crate_band", (0.62, 0.16, 0.09), 0.4, 0.45, coat=0.35))
-    bolt = mat("crate_bolt", (0.2, 0.19, 0.18), 0.4, 0.85)
-    ink = mat("crate_stencil", (0.14, 0.09, 0.06), 0.85)
-    brass = mat("crate_brass", (0.88, 0.64, 0.3), 0.28, 0.95)
-    lamp = (glow("crate_lamp", (0.35, 1.0, 0.45), 7.0, base=(0.4, 1.0, 0.5)) if done else
-            mat("crate_lamp", (0.08, 0.14, 0.1), 0.15, coat=1.0))
-    J = jitter(11 + seed)
-    t = 0.09                      # corner post size
-    parts = [box((s - 0.04, s - 0.04, h - 0.04), (0, 0, h / 2), wood, bevel=0.012, segs=1)]
-    # corner posts and the rims round the top and bottom
-    for sx in (-1, 1):
+# ------------------------------------------------------------------ the crate
+
+CS, CH = 0.86, 0.74
+
+
+def crate_parts(rnd, s=CS, h=CH, straps=True, text="S.C.", number="042", lamps=True, grey=0.25):
+    ps = []
+    t = 0.022                                  # board thickness
+    pick = lambda: rnd.choice([p for p in PLANKS if (p[4] in GREY) == (rnd.random() < grey)])
+    ps.append(K.box((s - 0.07, s - 0.07, h - 0.05), (0, 0, h / 2), dark(), bevel=0.0))
+    n = max(3, round(h / 0.17))
+    bw = (h - 0.02) / n
+    for side in range(4):                      # four walls of boards, a batten up each end
+        R = rz(side * math.pi / 2)
+        nn, al = R @ -Y, R @ X
+        ln = s - 0.036 if side % 2 == 0 else s - 0.036 - 2 * t
+        for k in range(n):
+            c = nn * (s / 2 - 0.018 - t / 2) + Z * (0.01 + bw * (k + 0.5))
+            ps += board(rnd, c, al, nn, ln, bw - rnd.uniform(0.004, 0.009), t, plank=pick(), warp=rnd.uniform(-0.002, 0.003))
+        for sg in (-1, 1):
+            c = nn * (s / 2 - 0.009) + al * sg * (s / 2 - 0.052) + Z * h / 2
+            ps += board(rnd, c, Z, nn, h - 0.012, 0.085, 0.018, plank=pick(), tone=0.9,
+                        nails=[((k + 0.5) / n + d, b) for k in range(n) for d, b in ((-0.03, 0.3), (0.035, 0.7))])
+        if side % 2 == 1:                      # a brace across two sides
+            a = math.atan2(h - 0.1, s - 0.22)
+            ps += board(rnd, nn * (s / 2 - 0.010) + Z * h / 2, al * math.cos(a) + Z * math.sin(a), nn, math.hypot(h, s) * 0.78, 0.075,
+                        0.016, plank=pick(), tone=0.92, nails=two(0.06, 0.5, 0.94))
+    m = max(3, round(s / 0.165))
+    bw = s / m
+    for k in range(m):                         # the lid
+        ps += board(rnd, (0, -s / 2 + bw * (k + 0.5), h - t / 2), X, Z, s - 0.004, bw - rnd.uniform(0.004, 0.009), t, plank=pick(),
+                    warp=rnd.uniform(0, 0.002), nails=two(0.055, 0.945) + (two(0.5) if k % 2 else []))
+    if straps:
+        steel = mat("strap_band", (0.5, 0.2, 0.1), 0.45, 0.7)
+        for x in (-0.24 * s, 0.24 * s):
+            q = s / 2 + 0.004
+            path = [(-q, 0.015), (-q, h - 0.014), (-q + 0.012, h + 0.0035), (q - 0.012, h + 0.0035), (q, h - 0.014), (q, 0.015)]
+            for (y0, z0), (y1, z1) in zip(path, path[1:]):
+                d = Vector((0, y1 - y0, z1 - z0))
+                nrm = Vector((0, -d.z, d.y)).normalized()
+                o = K.box((0.046, d.length + 0.002, 0.0028), (0, 0, 0), steel, bevel=0.0008, segs=1)
+                B = Matrix((X, d.normalized(), X.cross(d.normalized()))).transposed()
+                ps += move([o], B, Vector((x, (y0 + y1) / 2, (z0 + z1) / 2)))
+            for yy in (-0.36 * s, 0.36 * s, 0.02):
+                ps.append(turned((x, yy, h + 0.004), Z, [(0, 0.011), (0.003, 0.0105), (0.0055, 0.006), (0.006, 0)], nail_m(), segs=12))
+            ps.append(K.box((0.06, 0.05, 0.006), (x, -0.16 * s, h + 0.0065), nail_m(), bevel=0.002, segs=2))   # the crimped seal
+            ps.append(K.box((0.064, 0.006, 0.008), (x, -0.16 * s, h + 0.007), nail_m(), bevel=0.002, segs=2))
+    irons = mat("corner_iron", (0.2, 0.19, 0.18), 0.5, 0.8)
+    a = 0.085 * s / CS
+    for sx in (-1, 1):                         # pressed corner irons, three leaves each
         for sy in (-1, 1):
-            parts.append(box((t, t, h), (sx * (s - t) / 2, sy * (s - t) / 2, h / 2), frame, bevel=0.022, segs=1))
-    for z in ((h - 0.045,) if detail else ()):
-        for ax in range(2):
-            for sg in (-1, 1):
-                size = (s - 2 * t + 0.01, t * 0.8, t) if ax == 0 else (t * 0.8, s - 2 * t + 0.01, t)
-                loc = (0, sg * (s / 2 - t * 0.4), z) if ax == 0 else (sg * (s / 2 - t * 0.4), 0, z)
-                parts.append(box(size, loc, frame, bevel=0.018, segs=1))
-    # board seams on the sides and the top (the boards run across)
-    for side in range(4 if detail else 0):
-        R = Matrix.Rotation(side * R90, 3, "Z")
-        for z in (0.3, 0.46):
-            p = R @ Vector((0, -(s / 2 - 0.018), z))
-            parts.append(box((s - 2 * t, 0.012, 0.012), p, seam, rot=(0, 0, side * R90), bevel=0.0))
-    for k in ((-1, 0, 1) if detail else ()):
-        parts.append(box((s - 2 * t, 0.012, 0.012), (0, k * 0.17, h - 0.018), seam, bevel=0.0))
-    # two straps over the top, down the front and the back
-    for x in (-0.22, 0.22):
-        parts.append(box((0.07, s + 0.02, 0.016), (x, 0, h + 0.004), band, bevel=0.006 if detail else 0.0, segs=1))
-        for sy in (-1, 1):
-            parts.append(box((0.07, 0.016, h - 0.02), (x, sy * (s / 2 + 0.004), h / 2 + 0.01), band, bevel=0.006 if detail else 0.0, segs=1))
-            if detail and sy < 0:
-                parts.append(cyl(0.013, 0.012, (x, sy * (s / 2 + 0.013), h - 0.14), bolt, rot=(R90, 0, 0), verts=6))
-    if detail:
-        # the stencilled shipping mark: a diamond with a bar and a dot, on the top and the front
-        def mark(M_, scale, dots=True):
-            out = []
-            d = 0.12 * scale
-            for a in range(4):
-                ang = a * R90 + math.pi / 4
-                c = Vector((math.cos(ang - math.pi / 4) * d * 0.5, math.sin(ang - math.pi / 4) * d * 0.5, 0))
-                c = Matrix.Rotation(math.pi / 4, 3, "Z") @ Vector((math.cos(a * R90), math.sin(a * R90), 0)) * d * 0.5
-                out.append(box((0.018 * scale, d * 1.02, 0.004), c, ink, rot=(0, 0, a * R90 + math.pi / 4), bevel=0.0))
-            out.append(box((d * 1.1, 0.02 * scale, 0.004), (0, 0, 0), ink, bevel=0.0))
-            if dots:
-                out.append(cyl(0.016 * scale, 0.004, (0, 0.03 * scale, 0), ink, verts=8))
-                out.append(cyl(0.016 * scale, 0.004, (0, -0.03 * scale, 0), ink, verts=8))
-            return rot_parts(out, M_[0], M_[1])
-        parts += mark((Matrix.Identity(3), (0, 0.0, h + 0.002)), 1.2)
-        parts += mark((Matrix.Rotation(R90, 3, "X"), (0, -s / 2 - 0.0, 0.52)), 1.0, False)
-        # arrows "this side up" on the front's lower board
-        for x in (-0.09, 0.09):
-            parts.append(prism([(-0.025, 0.0), (0.025, 0.0), (0.0, 0.04)], 0.004, (x, -s / 2 - 0.001, 0.2), ink, bevel=0.0))
-            parts.append(box((0.012, 0.004, 0.05), (x, -s / 2 - 0.001, 0.175), ink, bevel=0.0))
-        # the latch on the front: a brass plate with a round lamp; a second lamp on the top
-        parts.append(box((0.12, 0.02, 0.1), (0, -s / 2 - 0.01, h - 0.16), brass, bevel=0.008, segs=1))
-        parts.append(cyl(0.03, 0.014, (0, -s / 2 - 0.022, h - 0.16), lamp, rot=(R90, 0, 0), verts=10))
-        parts.append(cyl(0.05, 0.02, (0.33, -0.33, h + 0.01), brass, verts=12, bevel=0.005))
-        parts.append(sphere(0.036, (0.33, -0.33, h + 0.02), lamp, scale=(1, 1, 0.7), segs=10, rings=5))
-    return parts
+            q = s / 2 + 0.002
+            ps.append(K.box((a, a, 0.004), (sx * (q - a / 2), sy * (q - a / 2), h + 0.002), irons, bevel=0.0015, segs=2))
+            ps.append(K.box((a, 0.004, a), (sx * (q - a / 2), sy * q, h + 0.004 - a / 2), irons, bevel=0.0015, segs=2))
+            ps.append(K.box((0.004, a, a), (sx * q, sy * (q - a / 2), h + 0.004 - a / 2), irons, bevel=0.0015, segs=2))
+            ps.append(turned((sx * (q - a * 0.6), sy * (q - a * 0.6), h + 0.004), Z, [(0, 0.012), (0.003, 0.011), (0.006, 0.006), (0.0064, 0)], irons, segs=12))
+    ink = mat("ink_stencil", (0.05, 0.045, 0.04), 0.8)
+    if text:
+        for body, size, y in ((text, 0.15, 0.075), (number, 0.11, -0.085)):
+            o = stamp(body, size * s, 0.0004, ink)
+            ps += move([o], None, (0, y * s, h + 0.0012))
+        o = stamp("THIS SIDE UP", 0.052 * s, 0.0004, ink)
+        ps += move([o], Matrix.Rotation(math.pi / 2, 3, "X"), (0, -s / 2 + 0.0165, h * 0.62))
+        for o in ps[-3:]:
+            decal(o, lambda p, nn: (p.x * 0.45, p.y * 0.45 + p.z * 0.45))
+    if lamps:
+        bez = mat("lamp_bezel", (0.6, 0.45, 0.2), 0.35, 1.0)
+        lens = mat("lamp_lens", (0.1, 0.2, 0.12), 0.1)
+        for p, d in (((0.0, -0.3 * s, h + 0.001), Z), ((0, -s / 2 + 0.017, h * 0.36), -Y)):
+            ps.append(turned(p, d, [(0, 0.043), (0.006, 0.043), (0.009, 0.039), (0.012, 0.034), (0.018, 0.033), (0.02, 0.03), (0.016, 0.0275), (0.008, 0.027)], bez, segs=36))
+            ps.append(turned(p, d, [(0.004, 0.0272)] + [(0.010 + 0.011 * math.sin(k * math.pi / 12), 0.0272 * math.cos(k * math.pi / 12)) for k in range(6)] + [(0.021, 0)], lens, segs=32))
+            for k in range(3):
+                q = Vector((0, 0, 1)).rotation_difference(Vector(d))
+                e = Vector(p) + q @ Vector((math.cos(k * TAU / 3 + 0.5) * 0.0385, math.sin(k * TAU / 3 + 0.5) * 0.0385, 0.008))
+                ps.append(turned(e, d, [(0, 0.0036), (0.002, 0.003), (0.0025, 0)], nail_m(), segs=8))
+    for sg in (-1, 1):                         # rope handles on the braced sides
+        x = sg * (s / 2 + 0.006)
+        pts = bend([(x - sg * 0.02, -0.11 * s, h * 0.72), (x + sg * 0.012, -0.10 * s, h * 0.71), (x + sg * 0.02, -0.06 * s, h * 0.63), (x + sg * 0.022, 0, h * 0.60),
+                    (x + sg * 0.02, 0.06 * s, h * 0.63), (x + sg * 0.012, 0.10 * s, h * 0.71), (x - sg * 0.02, 0.11 * s, h * 0.72)], 6)
+        ps.append(rope(pts, 0.011))
+    return ps
 
 
-def crate(done=False):
-    simple(crate_parts(done), "crate_done" if done else "crate")
+def crate():
+    out(crate_parts(random.Random(11)), "crate", 2048)
 
 
-# ------------------------------------------------------------------ goal
+def crate_stack():
+    r = random.Random(5)
+    a = crate_parts(r, lamps=False, text="COFFEE", number="60 KG", grey=0.5)
+    b = move(crate_parts(r, 0.7, 0.56, straps=False, lamps=False, text="TEA", number="No 7", grey=0.1), rz(0.3), (0.04, 0.02, CH + 0.008))
+    c = move(crate_parts(r, 0.46, 0.36, straps=False, lamps=False, text="", grey=0.7), rz(-0.35), (-0.04, 0.03, CH + 0.572))
+    out(a + b + c, "crate_stack", 2048)
+
 
 def goal():
-    paint = mat("goal_paint", (0.92, 0.8, 0.5), 0.7)
-    brass = mat("goal_brass", (0.86, 0.62, 0.28), 0.25, 1.0)
-    dark = mat("goal_recess", (0.12, 0.08, 0.05), 0.6, 0.5)
-    lamp = glow("goal_glow", (1.0, 0.62, 0.18), 2.2, base=(0.9, 0.55, 0.2))
-    parts = [cyl(0.3, 0.012, (0, 0, 0.006), brass, verts=32, bevel=0.004, segs=1),
-             cyl(0.22, 0.004, (0, 0, 0.014), dark, verts=32),
-             cyl(0.2, 0.006, (0, 0, 0.014), lamp, verts=32),
-             cyl(0.15, 0.008, (0, 0, 0.016), brass, verts=32, bevel=0.003, segs=1),
-             cyl(0.045, 0.004, (0, 0, 0.021), lamp, verts=16)]
-    for a in range(4):   # four rivets on the plate
-        ang = a * R90 + math.pi / 4
-        parts.append(sphere(0.014, (math.cos(ang) * 0.26, math.sin(ang) * 0.26, 0.012), brass, scale=(1, 1, 0.5), segs=8, rings=4))
-    # a painted ring round the plate and corner marks at the cell's corners (outside a crate's footprint)
-    bpy.ops.mesh.primitive_circle_add(vertices=40, radius=0.37, fill_type="NOTHING")
-    o = K.active()
-    K.select(o)
-    bpy.ops.object.mode_set(mode="EDIT")
-    bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.mesh.extrude_region_move(TRANSFORM_OT_translate={"value": (0, 0, 0)})
-    bpy.ops.transform.resize(value=(0.9, 0.9, 1))
-    bpy.ops.object.mode_set(mode="OBJECT")
-    o.location = (0, 0, 0.002)
-    parts.append(finish(o, paint, smooth=0))
-    for sx in (-1, 1):
-        for sy in (-1, 1):
-            c = Vector((sx * 0.44, sy * 0.44, 0.002))
-            parts.append(box((0.14, 0.035, 0.004), c + Vector((-sx * 0.052, 0, 0)), paint, bevel=0.0))
-            parts.append(box((0.035, 0.14, 0.004), c + Vector((0, -sy * 0.052, 0)), paint, bevel=0.0))
-    simple(parts, "goal")
-
-
-# ------------------------------------------------------------------ floor
-
-OAK = [(0.46, 0.27, 0.13), (0.52, 0.31, 0.15), (0.41, 0.23, 0.11), (0.56, 0.34, 0.17), (0.48, 0.29, 0.14)]
-
-
-def floor(v):
-    J = jitter(100 + v)
-    under = mat("floor_gap", (0.08, 0.05, 0.03), 0.95)
-    nail = mat("floor_nail", (0.16, 0.15, 0.14), 0.4, 0.8)
-    tones = [mat("oak_%d" % i, c, 0.58 + 0.04 * (i % 2), coat=0.18) for i, c in enumerate(OAK)]
-    parts = [box((1.0, 1.0, 0.04), (0, 0, -0.06), under, bevel=0.0)]
-    n = 4
-    w = 1.0 / n
-    g = 0.006
-    for i in range(n):
-        x = -0.5 + w * (i + 0.5)
-        # one board in two meets a butt joint inside the tile, at a different place per variant
-        cuts = [-0.5, 0.5]
-        if (i + v) % 2 == 0:
-            cuts = [-0.5, round(J(-0.3, 0.3), 3), 0.5]
-        for k, (y0, y1) in enumerate(zip(cuts, cuts[1:])):
-            m = tones[(i * 2 + k * 3 + v * 3) % len(tones)]
-            dz = J(-0.003, 0.002)
-            parts.append(box((w - 2 * g, y1 - y0 - 2 * g, 0.05 + dz), (x, (y0 + y1) / 2, -0.025 + dz / 2), m,
-                             rot=(0, 0, J(-0.004, 0.004)), bevel=0.01, segs=1))
-            for yy in (y0 + 0.04, y1 - 0.04):
-                for xx in (x - w * 0.28, x + w * 0.28):
-                    parts.append(cyl(0.008, 0.002, (xx, yy, 0.0), nail, verts=5))
-    # a knot and a worn streak on one board
-    kx = -0.5 + w * (0.5 + (v * 3 + 1) % n)
-    parts.append(sphere(0.025, (kx + 0.02, J(-0.3, 0.3), -0.001), mat("oak_knot", (0.24, 0.13, 0.06), 0.7),
-                        scale=(0.7, 1.4, 0.1), segs=10, rings=4))
-    simple(parts, "floor_%d" % v)
-
-
-# ------------------------------------------------------------------ walls
-
-BRICK = [(0.55, 0.22, 0.14), (0.62, 0.27, 0.16), (0.5, 0.2, 0.13), (0.6, 0.3, 0.2), (0.46, 0.19, 0.13)]
-WALL_H, CAP_Z = 1.1, 0.96
-
-
-def wall_parts(v, window=False):
-    J = jitter(200 + v)
-    mortar = mat("mortar", (0.52, 0.48, 0.42), 0.95)
-    tones = [mat("brick_%d" % i, c, 0.8, coat=0.05) for i, c in enumerate(BRICK)]
-    soot = mat("brick_soot", (0.24, 0.13, 0.1), 0.85)
-    stone = mat("cap_stone", (0.4, 0.37, 0.34), 0.75, coat=0.1)
-    stone_d = mat("cap_stone_dark", (0.26, 0.24, 0.22), 0.8)
-    stone_m = mat("cap_stone_2", (0.36, 0.34, 0.32), 0.8, coat=0.05)
-    parts = [box((0.97, 0.97, CAP_Z), (0, 0, CAP_Z / 2), mortar, bevel=0.0)]
-    courses = 6
-    ch = CAP_Z / courses
-    g = 0.011
-    for c in range(courses):
-        z = ch * (c + 0.5)
-        spans = [(-0.5, 0.0), (0.0, 0.5)] if (c + v) % 2 == 0 else [(-0.5, -0.25), (-0.25, 0.25), (0.25, 0.5)]
-        for k, (x0, x1) in enumerate(spans):
-            if window and 1 <= c <= 4 and x0 < 0.25 and x1 > -0.25 and (x1 - x0) < 0.9:
-                # the window's opening: only the brick's ends stay (the frame covers the rest)
-                pass
-            m = tones[(c * 3 + k * 2 + v) % len(tones)]
-            if v == 1 and ((c, k) in ((1, 1), (2, 0), (4, 2), (5, 1))):
-                m = soot
-            dz = J(-0.004, 0.004)
-            parts.append(box((x1 - x0 - 2 * g, 0.985 + J(-0.006, 0.0), ch - 2 * g + dz), ((x0 + x1) / 2, J(-0.003, 0.003), z),
-                             m, bevel=0.018, segs=1))
-    # the stone cap, a little proud of the bricks, and a drip line under it
-    for k, y in enumerate((-0.25, 0.25)):   # two coping slabs, a hairline apart, a touch uneven
-        dz = J(-0.006, 0.004)
-        parts.append(box((1.0, 0.494, WALL_H - CAP_Z + dz), (0, y, (CAP_Z + WALL_H + dz) / 2),
-                         stone if (k + v) % 2 == 0 else stone_m, bevel=0.022, segs=2))
-    parts.append(box((0.99, 0.99, 0.025), (0, 0, CAP_Z + 0.004), stone_d, bevel=0.006, segs=1))
-    if v == 1:
-        iron = mat("ring_iron", (0.16, 0.14, 0.13), 0.45, 0.8)
-        rust = mat("ring_rust", (0.36, 0.16, 0.07), 0.8, 0.3)
-        moss = mat("sea_moss", (0.18, 0.28, 0.12), 0.9)
-        parts.append(cyl(0.05, 0.03, (0.18, -0.5, 0.5), iron, rot=(R90, 0, 0), verts=12, bevel=0.008))
-        parts.append(torus(0.075, 0.014, (0.18, -0.525, 0.43), rust, rot=(R90 * 0.8, 0, 0), verts=16, minor=6))
-        for x in (-0.36, -0.2, 0.3):
-            parts.append(ico(J(0.05, 0.08), (x, -0.49, 0.02), moss, scale=(1.6, 0.35, 0.8), sub=1))
-    return parts
-
-
-def wall(v):
-    simple(wall_parts(v), "wall_%d" % v)
-
-
-def window_wall():
-    frame = mat("window_frame", (0.2, 0.3, 0.32), 0.5, coat=0.3)
-    sill = mat("cap_stone", (0.4, 0.37, 0.34), 0.75, coat=0.1)
-    glass = glow("window_glow", (1.0, 0.6, 0.25), 1.8, base=(1.0, 0.7, 0.4))
-    shade = mat("window_dark", (0.1, 0.07, 0.05), 0.8)
-    parts = wall_parts(0, window=True)
-    y = -0.5
-    zc, wd, ht = 0.5, 0.46, 0.5
-    parts.append(box((wd + 0.08, 0.06, ht + 0.08), (0, y - 0.005, zc), frame, bevel=0.015, segs=1))
-    parts.append(box((wd - 0.02, 0.02, ht - 0.02), (0, y - 0.03, zc), glass, bevel=0.0))
-    parts.append(box((wd - 0.02, 0.022, 0.11), (0, y - 0.031, zc + ht / 2 - 0.07), shade, bevel=0.0))  # a blind half down
-    for x in (-wd / 6, wd / 6):
-        parts.append(box((0.025, 0.03, ht - 0.02), (x, y - 0.04, zc), frame, bevel=0.006, segs=1))
-    parts.append(box((wd - 0.02, 0.03, 0.025), (0, y - 0.04, zc), frame, bevel=0.006, segs=1))
-    parts.append(box((wd + 0.16, 0.12, 0.05), (0, y - 0.04, zc - ht / 2 - 0.06), sill, bevel=0.012, segs=1))
-    parts.append(box((wd + 0.12, 0.1, 0.06), (0, y - 0.03, zc + ht / 2 + 0.06), sill, bevel=0.012, segs=1))  # lintel
-    simple(parts, "window_wall")
-
-
-def wall_corner():
-    stone = mat("cap_stone", (0.4, 0.37, 0.34), 0.75, coat=0.1)
-    stone_d = mat("cap_stone_dark", (0.26, 0.24, 0.22), 0.8)
-    parts = wall_parts(0)
-    ch = CAP_Z / 3
-    for c in range(3):   # quoin blocks, alternately long and short, proud on every side
-        w = 1.03 if c % 2 == 0 else 0.99
-        parts.append(box((w, w, ch - 0.02), (0, 0, ch * (c + 0.5)), stone if c % 2 == 0 else stone_d, bevel=0.03, segs=2))
-    parts.append(box((1.05, 1.05, WALL_H - CAP_Z + 0.03), (0, 0, (CAP_Z + WALL_H) / 2 + 0.015), stone, bevel=0.03, segs=2))
-    parts.append(sphere(0.12, (0, 0, WALL_H + 0.03), stone, scale=(1, 1, 0.55), segs=12, rings=5))
-    simple(parts, "wall_corner")
+    st = mat("plate_iron", (0.3, 0.29, 0.28), 0.5, 0.8)
+    brass = mat("ring_brass", (0.75, 0.55, 0.28), 0.35, 1.0)
+    glow = mat("goal_glow", (1.0, 0.6, 0.2), 0.3, emit=0.9, emit_color=(1.0, 0.5, 0.12))
+    ps = [turned((0, 0, 0), Z, [(-0.02, 0.33), (0.004, 0.33), (0.007, 0.326), (0.007, 0.262), (0.004, 0.259), (0.001, 0.259), (0.001, 0.0)], st, segs=96)]
+    ps.append(turned((0, 0, 0), Z, [(0.0, 0.257), (0.009, 0.257), (0.011, 0.254), (0.011, 0.244), (0.008, 0.241), (0.0, 0.241)], brass, segs=96))
+    ps.append(turned((0, 0, 0), Z, [(0.0, 0.2), (0.009, 0.2), (0.011, 0.197), (0.011, 0.188), (0.009, 0.185), (0.007, 0.0)], brass, segs=96))
+    # the glass ring between the two brass ones
+    ps.append(turned((0, 0, 0), Z, [(0.001, 0.2405), (0.0065, 0.239), (0.008, 0.232), (0.008, 0.209), (0.0065, 0.202), (0.001, 0.2005)], glow, segs=96))
+    for k in range(8):
+        a = k * TAU / 8 + 0.2
+        ps += screw((math.cos(a) * 0.294, math.sin(a) * 0.294, 0.006), 0.013, nail_m(), dark(), turn=k * 1.3)
+    for k in range(6):                         # raised treads on the inner plate
+        for j in range(3):
+            a = k * TAU / 6 + (0.26 if j % 2 else 0)
+            r = 0.05 + j * 0.05
+            o = K.box((0.034, 0.009, 0.006), (0, 0, 0), brass, bevel=0.003, segs=2)
+            ps += move([o], rz(a + (0.785 if (k + j) % 2 else -0.785)), (math.cos(a) * r, math.sin(a) * r, 0.0085))
+    out(ps, "goal", 1024, edge=0.006)
 
 
 # ------------------------------------------------------------------ dressing
 
 def barrel():
-    wood = mat("barrel_wood", (0.5, 0.3, 0.15), 0.6, coat=0.2)
-    lid = mat("barrel_lid", (0.42, 0.25, 0.12), 0.7)
-    iron = mat("barrel_hoop", (0.2, 0.18, 0.17), 0.4, 0.8)
-    stave = mat("barrel_stave", (0.28, 0.16, 0.08), 0.8)
-    h, r0, r1 = 0.66, 0.22, 0.27
-    prof = [(r0, 0.0)]
-    for i in range(1, 8):
-        z = h * i / 8
-        prof.append((r0 + (r1 - r0) * math.sin(math.pi * z / h), z))
-    prof.append((r0, h))
-    parts = [lathe(prof, wood, 20)]
-    parts.append(cyl(r0 - 0.02, 0.02, (0, 0, h - 0.005), lid, verts=20))
-    for z in (0.05, 0.2, h - 0.2, h - 0.05):
-        rr = r0 + (r1 - r0) * math.sin(math.pi * z / h) + 0.006
-        parts.append(torus(rr, 0.012, (0, 0, z), iron, verts=20, minor=4))
-    for i in range(10):   # stave lines
-        a = 2 * math.pi * (i + 0.5) / 10
-        pts = []
-        for zz in (0.08, h / 2, h - 0.08):
-            rr = r0 + (r1 - r0) * math.sin(math.pi * zz / h) + 0.001
-            pts.append((math.cos(a) * rr, math.sin(a) * rr, zz))
-        parts.append(tube(pts, [0.004] * 3, stave, verts=3, caps=False))
-    parts.append(cyl(0.03, 0.02, (0.1, -0.05, h), iron, verts=8))   # the bung
-    simple(parts, "barrel")
+    r = random.Random(8)
+    h, r0, r1, n = 0.74, 0.225, 0.275, 20
+    prof = lambda z: r0 + (r1 - r0) * max(0.0, math.sin(math.pi * z / h)) ** 0.9
+    ps = []
+    for k in range(n):                         # staves
+        y0, y1, x0, x1, row = r.choice([p for p in PLANKS if p[3] - p[2] > 640])
+        a0, a1 = TAU * k / n, TAU * (k + 1) / n
+        g = 0.0016
+        bm = bmesh.new()
+        L = bm.loops.layers.uv.new("Decal")
+        rows, s = [], r.uniform(x0, x1 - 480)
+        lift = r.uniform(-0.0012, 0.0012)
+        for i in range(17):
+            z = h * i / 16
+            R = prof(z) + lift
+            row_ = []
+            for q in range(4):
+                a = a0 + (a1 - a0) * q / 3 + (g / R if q == 0 else -g / R if q == 3 else 0)
+                row_.append(bm.verts.new((R * math.cos(a), R * math.sin(a), z)))
+            for a in (a1 - g / R, a0 + g / R):
+                row_.append(bm.verts.new(((R - 0.024) * math.cos(a), (R - 0.024) * math.sin(a), z)))
+            rows.append(row_)
+        vv = [0, 1 / 3, 2 / 3, 1, 0.8, 0.2, 0]
+        for i in range(16):
+            for q in range(6):
+                j = (q + 1) % 6
+                f = bm.faces.new((rows[i][q], rows[i][j], rows[i + 1][j], rows[i + 1][q]))
+                for lo, (ii, vq) in zip(f.loops, ((i, vv[q]), (i, vv[q + 1]), (i + 1, vv[q + 1]), (i + 1, vv[q]))):
+                    lo[L].uv = ((s + ii * 28) / 2048, 1 - (y0 + (y1 - y0) * vq) / 2048)
+        for q in (rows[0][::-1], rows[-1]):
+            f = bm.faces.new(q)
+            for lo in f.loops:
+                lo[L].uv = ((s + 20 + lo.vert.co.x * 300) / 2048, 1 - (y0 + 30 + lo.vert.co.y * 80) / 2048)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        me = bpy.data.meshes.new("stave")
+        bm.to_mesh(me)
+        bm.free()
+        o = bpy.data.objects.new("stave", me)
+        bpy.context.scene.collection.objects.link(o)
+        finish(o, mat("oak_wood", (0.4, 0.25, 0.14), 0.7), smooth=35)
+        ps.append(shade(o, r.uniform(0.8, 1.1)))
+    ps.append(turned((0, 0, 0.03), Z, [(0, r0 - 0.03), (h - 0.08, r0 - 0.03)], dark(), segs=32))
+    oak = mat("oak_wood", (0.4, 0.25, 0.14), 0.7)
+    for k in range(5):                         # the head: five boards cut round
+        w = 2 * (r0 - 0.022) / 5
+        x = -(r0 - 0.022) + w * (k + 0.5)
+        half = math.sqrt(max(0.004, (r0 - 0.022) ** 2 - (abs(x) - w * 0.25) ** 2))
+        ps += board(r, (x, 0, h - 0.022), Y, Z, half * 2, w - 0.003, 0.02, material=oak)
+    hoop = mat("hoop_rust", (0.3, 0.18, 0.12), 0.7, 0.7)
+    for z, w in ((0.03, 0.036), (0.15, 0.03), (0.25, 0.028), (h - 0.25, 0.028), (h - 0.15, 0.03), (h - 0.03, 0.036)):
+        a, b = z - w / 2, z + w / 2
+        ps.append(turned((0, 0, 0), Z, [(a, prof(max(0, a)) - 0.002), (a, prof(max(0, a)) + 0.004), (b, prof(min(h, b)) + 0.004), (b, prof(min(h, b)) - 0.002)], hoop, segs=64))
+        q = r.uniform(0, TAU)
+        for d in (-0.05, 0.05):
+            d_ = Vector((math.cos(q + d), math.sin(q + d), 0))
+            ps.append(turned(d_ * (prof(z) + 0.003) + Z * z, d_, [(0, 0.008), (0.003, 0.007), (0.005, 0)], hoop, segs=10))
+    ps.append(turned((0.09, 0.02, h - 0.013), Z, [(0, 0.026), (0.012, 0.024), (0.014, 0.02), (0.014, 0)], oak, segs=20))
+    for o in ps:
+        if not o.data.uv_layers.get("Decal"):
+            decal(o, lambda p, nn: (p.x * 0.3 + 0.1, p.y * 0.3 + p.z * 0.2 + 0.2))
+    out(ps, "barrel", 1024)
 
 
 def rope_coil():
-    rope = mat("rope", (0.72, 0.58, 0.36), 0.9)
-    rope_d = mat("rope_end", (0.55, 0.42, 0.24), 0.9)
-    pts, radii = [], []
-    turns, n = 3.4, 68
-    for i in range(n + 1):
-        u = i / n
-        a = 2 * math.pi * turns * u
-        r = 0.1 + 0.17 * u
-        z = 0.032 + 0.02 * math.sin(a * 0.5) * 0.3
-        pts.append((math.cos(a) * r, math.sin(a) * r, z))
-        radii.append(0.03)
-    parts = [tube(pts, radii, rope, verts=6)]
-    # a second, smaller coil on top and the loose end trailing out
-    pts2 = []
-    for i in range(29):
-        u = i / 28
-        a = 2 * math.pi * 1.6 * u + 1.0
-        r = 0.12 + 0.06 * u
-        pts2.append((math.cos(a) * r, math.sin(a) * r, 0.088))
-    parts.append(tube(pts2, [0.028] * len(pts2), rope, verts=6))
-    end = pts[-1]
-    parts.append(tube([end, (end[0] + 0.1, end[1] - 0.12, 0.03), (end[0] + 0.14, end[1] - 0.28, 0.03)], [0.03, 0.03, 0.028],
-                      rope_d, verts=7))
-    simple(parts, "rope_coil")
+    R = 0.034
+    pts = []
+    for lay_, (ra, rb, turns) in enumerate(((0.33, 0.13, 2.9), (0.15, 0.31, 2.4), (0.29, 0.17, 1.9))):
+        n = int(turns * 30)
+        for i in range(n):
+            u = i / n
+            a = TAU * (turns * u) + lay_ * 2.1
+            r = ra + (rb - ra) * u + 0.006 * math.sin(a * 2.3 + lay_)
+            pts.append((r * math.cos(a), r * math.sin(a), R + lay_ * R * 1.72 + 0.004 * math.sin(a * 1.7)))
+    a = [(0.33, 0.0, R), (0.36, -0.16, R), (0.32, -0.33, R), (0.40, -0.46, R), (0.54, -0.5, R)]
+    tail = bend(a[::-1], 10)
+    o1 = rope(tail + pts[1:], R)
+    whip = turned((0.525, -0.497, R), (1, -0.2, 0), [(0, R * 1.05), (0.03, R * 1.05)], mat("whipping_iron", (0.2, 0.15, 0.1), 0.8), segs=16)
+    decal(whip, lambda p, n: (p.y * 3, p.z * 3))
+    out([o1, whip], "rope_coil", 1024, tight=0.05)
+
+
+def sack(rnd, L=0.54, W=0.34, T=0.2):
+    """A full, tied burlap sack lying on its side: slumped, creased towards the neck."""
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=56, v_segments=36, radius=1)
+    e = rnd.uniform(0, 50)
+    pw = lambda v, p: math.copysign(abs(v) ** p, v)
+    for v in bm.verts:
+        d = v.co.normalized()
+        ax = d.x                                    # -1 the bottom seam .. +1 the neck
+        neck = max(0.0, (ax - 0.55) / 0.45)
+        p = Vector((pw(d.x, 0.72) * L / 2, pw(d.y, 0.62) * W / 2, pw(d.z, 0.8) * T / 2))
+        k = 1 - 0.86 * neck ** 1.3
+        p.y *= k
+        p.z *= k
+        p.x += neck ** 1.6 * 0.045
+        ang = math.atan2(d.z, d.y)
+        p += d * (0.012 * noise.noise(d * 2.2 + Vector((e, 0, 0))) + 0.005 * noise.noise(d * 6 + Vector((0, e, 0))))
+        crease = math.sin(ang * 9 + 2 * noise.noise(d * 2 + Vector((e, e, 0)))) * max(0, ax - 0.1) ** 1.2 * (1 - neck * 0.5)
+        p += Vector((0, d.y, d.z)) * 0.014 * crease
+        if ax < -0.82:                              # the sewn bottom: pinched corners
+            p.z *= 0.75
+        p.z = max(p.z, -T * 0.42) + T * 0.42        # sits flat
+        v.co = p
+    me = bpy.data.meshes.new("sack")
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new("sack", me)
+    bpy.context.scene.collection.objects.link(o)
+    finish(o, mat("burlap", (0.55, 0.47, 0.35), 0.9), smooth=180)
+    sx, sy = rnd.random(), rnd.random()
+    decal(o, lambda p, n: (p.x * 1.5 + sx, (p.y + math.copysign(p.z, p.y)) * 1.5 + sy))
+    shade(o, rnd.uniform(0.85, 1.08))
+    ps = [o]
+    nx, nz = L / 2 + 0.012, T * 0.42
+    ps.append(rope([(nx, 0.03 * math.cos(a), nz + 0.026 * math.sin(a)) for a in [k * TAU / 16 for k in range(17)]], 0.0055))
+    ps.append(rope([(nx + 0.006, 0.03 * math.cos(a), nz + 0.026 * math.sin(a)) for a in [k * TAU / 16 for k in range(17)]], 0.0055))
+    fl = turned((nx + 0.002, 0, nz), X, [(0, 0.022), (0.03, 0.036), (0.05, 0.05), (0.052, 0.046), (0.03, 0.028)], mat("burlap", (0.55, 0.47, 0.35), 0.9), segs=28, smooth=80)
+    for v in fl.data.vertices:
+        if v.co.x > nx + 0.02:
+            a = math.atan2(v.co.z - nz, v.co.y)
+            f = 1 + 0.28 * math.sin(a * 5 + e) + 0.1 * math.sin(a * 11)
+            v.co.y *= f
+            v.co.z = nz + (v.co.z - nz) * f * 0.8
+            v.co.x += 0.008 * math.sin(a * 3 + e)
+    decal(fl, lambda p, n: (p.y * 1.5, p.x * 1.5))
+    ps.append(shade(fl, 0.9))
+    ink = mat("ink_stencil", (0.05, 0.045, 0.04), 0.8)
+    return ps
 
 
 def sack_pile():
-    burlap = [mat("burlap", (0.66, 0.54, 0.36), 0.95), mat("burlap_dark", (0.55, 0.44, 0.28), 0.95)]
-    twine = mat("sack_twine", (0.38, 0.28, 0.16), 0.9)
-    stamp = mat("sack_stamp", (0.45, 0.14, 0.08), 0.9)
-    parts = []
-    spec = [((-0.18, 0.08, 0.1), 0.15, 0), ((0.2, 0.1, 0.1), -0.1, 1), ((0.0, -0.2, 0.1), 1.45, 0), ((0.02, 0.05, 0.27), 0.25, 1)]
-    for (x, y, z), yaw, t in spec:
-        b = box((0.46, 0.3, 0.2), (0, 0, 0), burlap[t], bevel=0.09, segs=3)
-        ear = sphere(0.05, (0.25, 0, 0.0), twine, scale=(1.0, 1.1, 0.8), segs=8, rings=5)
-        tip = sphere(0.06, (0.3, 0, 0.0), burlap[t], scale=(0.8, 1.2, 0.9), segs=8, rings=5)
-        mark = box((0.12, 0.004, 0.08), (-0.04, -0.15, 0.02), stamp, bevel=0.0)
-        rot_parts([b, ear, tip, mark], Matrix.Rotation(yaw, 3, "Z"), (x, y, z))
-        parts += [b, ear, tip, mark]
-    simple(parts, "sack_pile")
-
-
-def lamp_post():
-    iron = mat("post_iron", (0.1, 0.12, 0.12), 0.4, 0.75)
-    trim = mat("post_brass", (0.8, 0.58, 0.28), 0.3, 0.95)
-    glass = glow("lamp_glow", (1.0, 0.72, 0.36), 6.0, base=(1.0, 0.85, 0.6), rough=0.15)
-    parts = [lathe([(0.17, 0.0), (0.17, 0.05), (0.13, 0.08), (0.12, 0.2), (0.07, 0.3), (0.05, 0.36)], iron, 16),
-             cyl(0.04, 1.2, (0, 0, 0.94), iron, r2=0.03, verts=12),
-             torus(0.05, 0.012, (0, 0, 0.42), trim, verts=14, minor=4),
-             torus(0.042, 0.01, (0, 0, 1.4), trim, verts=14, minor=4),
-             lathe([(0.05, 1.48), (0.1, 1.53), (0.11, 1.56)], iron, 12)]
-    # the lantern: glass panes between four posts, a roof and a finial
-    zc, hw, hh = 1.67, 0.1, 0.13
-    for a in range(4):
-        R = Matrix.Rotation(a * R90, 3, "Z")
-        parts.append(box((0.17, 0.008, 0.21), R @ Vector((0, -hw + 0.004, zc)), glass, rot=(0, 0, a * R90), bevel=0.0))
-        c = R @ Vector((hw, hw, zc))
-        parts.append(box((0.022, 0.022, 0.25), c, iron, bevel=0.004, segs=1))
-    parts.append(box((0.23, 0.23, 0.03), (0, 0, zc - hh), iron, bevel=0.008, segs=1))
-    parts.append(cyl(0.18, 0.1, (0, 0, zc + hh + 0.05), iron, r2=0.03, verts=4, rot=(0, 0, math.pi / 4)))
-    parts.append(sphere(0.03, (0, 0, zc + hh + 0.12), trim, segs=10, rings=6))
-    # a crossbar arm (for a ladder or a rope)
-    parts.append(rod((-0.18, 0, 1.44), (0.18, 0, 1.44), 0.014, iron, verts=8))
-    for x in (-0.18, 0.18):
-        parts.append(sphere(0.022, (x, 0, 1.44), trim, segs=8, rings=5))
-    root = join(parts, "lamp_post")
-    bulb = join([ico(0.045, (0, 0, zc), glass, sub=2), cyl(0.012, 0.06, (0, 0, zc - 0.07), trim, verts=8)],
-                "bulb", pivot=(0, 0, zc))
-    export(root, "lamp_post", [(bulb, root)])
-
-
-def anchor():
-    iron = mat("anchor_iron", (0.13, 0.13, 0.14), 0.5, 0.7)
-    rust = mat("anchor_rust", (0.42, 0.19, 0.08), 0.85, 0.2)
-    parts = []
-    # built standing (shank along +Y on the floor plane), then laid flat
-    parts.append(rod((0, -0.4, 0), (0, 0.36, 0), 0.035, iron, verts=10))
-    parts.append(torus(0.07, 0.018, (0, 0.45, 0), rust, rot=(0, R90, 0), verts=16, minor=6))
-    parts.append(rod((-0.24, 0.28, 0), (0.24, 0.28, 0), 0.022, rust, verts=8))     # the stock
-    for x in (-0.24, 0.24):
-        parts.append(sphere(0.032, (x, 0.28, 0), rust, segs=8, rings=5))
-    pts = []
-    for i in range(13):
-        a = math.pi * (0.1 + 0.8 * i / 12)
-        pts.append((math.cos(a) * 0.3, -0.36 - math.sin(a) * 0.12 + 0.12, 0))
-    parts.append(tube(pts, [0.03] * len(pts), iron, verts=8))
-    for sx in (-1, 1):
-        tip = Vector(pts[0] if sx > 0 else pts[-1])
-        fl = prism([(-0.05, -0.02), (0.05, -0.02), (0.0, 0.1)], 0.02, (0, 0, 0), iron, bevel=0.005)
-        rot_parts([fl], Matrix.Rotation(R90, 3, "X") @ Matrix.Identity(3), (0, 0, 0))
-        rot_parts([fl], Matrix.Rotation(-sx * 0.9, 3, "Z"), tuple(tip + Vector((sx * -0.01, 0.0, 0))))
-        parts.append(fl)
-    parts.append(sphere(0.045, (0, -0.4, 0), iron, segs=10, rings=6))
-    rot_parts(parts, Matrix.Rotation(0.5, 3, "Z"), (0, 0, 0.036))
-    simple(parts, "anchor")
-
-
-def net_pile():
-    net = mat("fishing_net", (0.24, 0.32, 0.26), 0.9)
-    net_d = mat("fishing_net_dark", (0.16, 0.22, 0.18), 0.95)
-    cork = mat("net_float", (0.86, 0.44, 0.16), 0.6, coat=0.2)
-    cream = mat("net_float_cream", (0.9, 0.84, 0.7), 0.6)
-    J = jitter(77)
-    parts = []
-    for i in range(6):
-        a = i * 1.1
-        r = 0.18 if i else 0.0
-        parts.append(ico(J(0.18, 0.26), (math.cos(a) * r, math.sin(a) * r, 0.05), net if i % 2 else net_d,
-                         scale=(1.3, 1.0, 0.55), sub=2, smooth=60))
-    for i in range(6):
-        a = i * 1.05 + 0.3
-        r = J(0.16, 0.3)
-        m = cork if i % 2 == 0 else cream
-        parts.append(cyl(0.035, 0.07, (math.cos(a) * r, math.sin(a) * r, J(0.12, 0.2)), m, verts=10, bevel=0.01,
-                         rot=(J(0.4, 1.2), 0, a)))
-    rope = mat("rope", (0.72, 0.58, 0.36), 0.9)
-    parts.append(tube([(-0.3, -0.25, 0.02), (-0.1, -0.2, 0.14), (0.15, -0.12, 0.2), (0.32, 0.05, 0.1), (0.42, 0.1, 0.02)],
-                      [0.014] * 5, rope, verts=6))
-    simple(parts, "net_pile")
+    r = random.Random(21)
+    ps = []
+    for (x, y, z), yaw, roll in (((-0.2, 0.16, 0), 0.12, 0), ((0.22, 0.12, 0), 3.0, 0), ((0.0, -0.2, 0), 0.28, 0), ((0.03, 0.03, 0.155), 1.35, 0.05)):
+        ps += move(sack(r), rz(yaw) @ Matrix.Rotation(roll, 3, "X"), (x, y, z))
+    out(ps, "sack_pile", 1024, tight=0.05, edge=0.004)
 
 
 def pallet():
-    wood = mat("pallet_wood", (0.68, 0.52, 0.32), 0.8)
-    wood_d = mat("pallet_wood_dark", (0.52, 0.38, 0.22), 0.85)
-    J = jitter(5)
-    parts = []
-    for x in (-0.38, 0.0, 0.38):
-        for y in (-0.38, 0.0, 0.38):
-            parts.append(box((0.12, 0.12, 0.07), (x, y, 0.035), wood_d, bevel=0.01, segs=1))
-    for y in (-0.38, 0.0, 0.38):
-        parts.append(box((0.9, 0.12, 0.025), (0, y, 0.0825), wood, bevel=0.006, segs=1))
-    for i in range(6):
-        x = -0.39 + i * 0.156
-        parts.append(box((0.11, 0.9, 0.022), (x, 0, 0.106), wood if i % 2 else wood_d, rot=(0, 0, J(-0.01, 0.01)),
-                         bevel=0.006, segs=1))
-    simple(parts, "pallet")
+    r = random.Random(5)
+    ps = []
+    for y in (-0.4, 0.0, 0.4):
+        for x in (-0.38, 0.0, 0.38):
+            ps += board(r, (x, y, 0.055), X, Z, 0.13, 0.09, 0.075, tone=0.75)
+        ps += board(r, (0, y, 0.009), X, Z, 0.9, 0.09, 0.018, tone=0.7)
+        ps += board(r, (0, y, 0.102), X, Z, 0.9, 0.09, 0.018, tone=0.75)
+    for i in range(7):
+        ps += board(r, (-0.4 + i * 0.1333, 0, 0.12), Y, Z, 0.9, 0.092 if i % 2 else 0.1, 0.018, warp=r.uniform(-0.002, 0.004), tone=0.82,
+                    plank=r.choice([p for p in PLANKS if (p[4] in GREY) == (r.random() < 0.6)]), nails=two(0.055, 0.5, 0.945))
+    out(ps, "pallet", 1024)
 
 
-def crate_stack():
-    a = crate_parts(detail=False, seed=1)
-    b = rot_parts(crate_parts(detail=False, s=0.7, h=0.6, seed=2), Matrix.Rotation(0.3, 3, "Z"), (0.04, 0.02, CH))
-    c = rot_parts(crate_parts(detail=False, s=0.46, h=0.4, seed=3), Matrix.Rotation(-0.25, 3, "Z"), (-0.02, 0.0, CH + 0.6))
-    simple(a + b + c, "crate_stack")
+def net_pile():
+    """A drag net dropped in a heap: two layers of knotted mesh over a mound, cork floats along its headline."""
+    r = random.Random(77)
+    ps = []
+
+    def hgt(x, y, e):
+        d = math.hypot(x / 0.5, y / 0.38)
+        return max(0.0, 1 - d * d) * (0.17 + 0.1 * noise.noise(Vector((x * 4, y * 4, e)))) + 0.05 * abs(noise.noise(Vector((x * 7, y * 7, e + 9)))) + 0.008
+
+    for layer in range(3):
+        e, rot = layer * 13.7, layer * 0.7 + 0.2
+        col = mat("net_twine", (0.16, 0.24, 0.2), 0.9)
+        n = 17
+        for ax in (0, 1):
+            for i in range(n):
+                pts = []
+                for j in range(30):
+                    a, b = i / (n - 1) * 2 - 1, j / 29 * 2 - 1
+                    if a * a + b * b > 1.15:
+                        continue
+                    p = (a, b) if ax else (b, a)
+                    w = Vector((p[0] * 0.52, p[1] * 0.4, 0))
+                    w += Vector((noise.noise(Vector((p[0] * 2.2, p[1] * 2.2, e))), noise.noise(Vector((p[0] * 2.2, p[1] * 2.2, e + 5))), 0)) * 0.2
+                    w = rz(rot) @ w
+                    w.z = hgt(w.x, w.y, e * 0.1) + layer * 0.012 + r.uniform(-0.004, 0.004)
+                    pts.append(w)
+                if len(pts) > 2:
+                    o = K.tube(pts, [0.0042] * len(pts), col, verts=4, caps=False)
+                    ps.append(shade(o, r.uniform(0.7, 1.15)))
+    ps.append(turned((0, 0, 0), Z, [(0, 0.36), (0.05, 0.3), (0.12, 0.16), (0.14, 0)], dark(), segs=24))
+    line = [Vector((0.5 * math.cos(a) * (1 + 0.12 * math.sin(a * 3)), 0.38 * math.sin(a) * (1 + 0.1 * math.sin(a * 2 + 1)), 0)) for a in [k * 0.12 - 0.6 for k in range(42)]]
+    for p in line:
+        p *= 0.86
+        p.z = hgt(p.x, p.y, 0.2) + 0.03
+    ps.append(rope(line, 0.0085))
+    cork = mat("cork_float", (0.6, 0.4, 0.25), 0.8)
+    for k in range(3, 40, 5):
+        d = (line[k + 1] - line[k - 1]).normalized()
+        ps.append(turned(line[k] - d * 0.035, d, [(0, 0.012), (0.002, 0.03), (0.01, 0.036), (0.06, 0.036), (0.068, 0.03), (0.07, 0.012)], cork, segs=24))
+    for o in ps:
+        if not o.data.uv_layers.get("Decal"):
+            decal(o, lambda p, n: (p.x * 1.3, p.y * 1.3 + p.z))
+    out(ps, "net_pile", 1024, tight=0.04)
 
 
-# ------------------------------------------------------------------ main
+def anchor():
+    m = mat("anchor_rust", (0.3, 0.18, 0.12), 0.8, 0.5)
+    ps = [turned((0, -0.4, 0.05), Y, [(0, 0.03), (0.02, 0.05), (0.08, 0.05), (0.2, 0.038), (0.78, 0.03), (0.8, 0.045), (0.86, 0.045), (0.88, 0.03)], m, segs=24)]
+    ps.append(K.torus(0.075, 0.014, (0, 0.53, 0.05), m, rot=(0, 0.5, 0), verts=40, minor=12))
+    ps.append(turned((-0.3, 0.36, 0.05), X, [(0, 0.012), (0.01, 0.022), (0.3, 0.028), (0.59, 0.022), (0.6, 0.012)], m, segs=18))
+    for sx in (-1, 1):
+        ps.append(K.sphere(0.036, (sx * 0.3, 0.36, 0.05), m, segs=18, rings=12))
+        pts = [(sx * 0.42 * math.sin(a), -0.4 + 0.42 * (1 - math.cos(a)) * 0.95, 0.05) for a in [k * 1.15 / 12 for k in range(13)]]
+        ps.append(K.tube(pts, [0.05 - 0.024 * k / 12 for k in range(13)], m, verts=14))
+        tip = Vector(pts[-1])
+        a = 1.15
+        d = Vector((sx * math.cos(a), math.sin(a), 0))
+        f = prism([(-0.085, -0.1), (0.085, -0.1), (0.05, 0.03), (0.0, 0.13), (-0.05, 0.03)], 0.022, (0, 0, 0), m, bevel=0.006)
+        B = Matrix((Z, d, Z.cross(d))).transposed()
+        ps += move([f], B @ Matrix.Rotation(0.0, 3, "X"), tip - d * 0.03)
+    for o in ps:
+        for v in o.data.vertices:                    # scaled by years of rust
+            v.co += Vector((noise.noise(v.co * 30), noise.noise(v.co * 30 + Vector((9, 0, 0))), noise.noise(v.co * 30 + Vector((0, 9, 0))))) * 0.003
+    out(move(ps, rz(0.5)), "anchor", 1024)
 
-def build_all(only):
-    jobs = {"crate": lambda: crate(False), "crate_done": lambda: crate(True), "goal": goal,
-            "floor_0": lambda: floor(0), "floor_1": lambda: floor(1), "wall_0": lambda: wall(0), "wall_1": lambda: wall(1),
-            "window_wall": window_wall, "wall_corner": wall_corner, "barrel": barrel, "rope_coil": rope_coil,
-            "sack_pile": sack_pile, "lamp_post": lamp_post, "anchor": anchor, "net_pile": net_pile, "pallet": pallet,
-            "crate_stack": crate_stack}
-    for k, fn in jobs.items():
-        if not only or k in only:
-            reset()
-            fn()
 
+def bollard():
+    """A cast-iron mooring bollard with a hawser thrown round it."""
+    m = mat("bollard_paint", (0.1, 0.12, 0.12), 0.5, 0.3)
+    prof = [(0, 0.27), (0.03, 0.27)] + [(0.03 + 0.012 * math.sin(k * math.pi / 8), 0.258 + 0.012 * math.cos(k * math.pi / 8)) for k in range(1, 5)]
+    prof += [(0.05, 0.19), (0.09, 0.155), (0.16, 0.14), (0.3, 0.135), (0.38, 0.145), (0.42, 0.175), (0.45, 0.205), (0.48, 0.213), (0.52, 0.2), (0.55, 0.16), (0.565, 0.09), (0.57, 0)]
+    ps = [turned((0, 0, 0), Z, prof, m, segs=64, smooth=50)]
+    for k in range(6):
+        a = k * TAU / 6
+        ps += nut((math.cos(a) * 0.225, math.sin(a) * 0.225, 0.042), Z, 0.022, mat("nut_rust", (0.3, 0.2, 0.14), 0.7, 0.6), turn=k * 0.7)
+    R = 0.026
+    pts = []
+    for i in range(76):
+        a = i * TAU / 24
+        pts.append(((0.142 + R + 0.003 * math.sin(a * 2)) * math.cos(a), (0.142 + R) * math.sin(a), 0.14 + i * 0.0021 * 1.06 + 0.004 * math.sin(a * 1.3)))
+    end = Vector(pts[-1])
+    pts += bend([end, end + Vector((-0.09, 0.12, -0.05)), (0.05, 0.42, 0.06), (0.16, 0.56, R), (0.36, 0.6, R), (0.5, 0.5, R)], 9)[1:]
+    ps.append(rope(pts, R))
+    for o in ps:
+        if not o.data.uv_layers.get("Decal"):
+            decal(o, lambda p, n: (p.x, p.y))
+    out(ps, "bollard", 1024)
+
+
+def lamp_post():
+    m = mat("post_paint", (0.07, 0.1, 0.09), 0.45, 0.3)
+    brass = mat("post_brass", (0.7, 0.5, 0.25), 0.4, 1.0)
+    glass = mat("lamp_glow", (1.0, 0.75, 0.42), 0.2, emit=5.0, emit_color=(1.0, 0.72, 0.36))
+    ps = [turned((0, 0, 0), Z, [(0, 0.17), (0.05, 0.17), (0.06, 0.16), (0.075, 0.135), (0.09, 0.13), (0.25, 0.115), (0.265, 0.125), (0.285, 0.125), (0.3, 0.11),
+                                (0.33, 0.075), (0.42, 0.055), (0.44, 0.066), (0.46, 0.066), (0.48, 0.05), (1.45, 0.034), (1.46, 0.045), (1.48, 0.048), (1.5, 0.045), (1.51, 0.034),
+                                (1.6, 0.03), (1.64, 0.06), (1.67, 0.075), (1.69, 0.075)], m, segs=48)]
+    for k in range(12):                              # flutes on the shaft
+        a = k * TAU / 12
+        d = Vector((math.cos(a), math.sin(a), 0))
+        ps.append(K.rod(d * 0.05 + Z * 0.5, d * 0.034 + Z * 1.43, 0.0075, m, r2=0.005, verts=8))
+    for k in range(8):
+        a = k * TAU / 8
+        d = Vector((math.cos(a), math.sin(a), 0))
+        o = K.box((0.012, 0.05, 0.12), (0, 0, 0), m, bevel=0.005, segs=2)
+        ps += move([o], rz(a), d * 0.12 + Z * 0.17)
+    ps.append(K.rod((-0.2, 0, 1.54), (0.2, 0, 1.54), 0.011, m, verts=14))
+    for s in (-1, 1):
+        ps.append(K.sphere(0.02, (s * 0.2, 0, 1.54), brass, segs=18, rings=12))
+    # the lantern: tapered, six panes in an iron frame, a vented roof
+    z0, z1, a0, a1 = 1.7, 1.98, 0.085, 0.135
+    for k in range(6):
+        a, b = k * TAU / 6, (k + 1) * TAU / 6
+        p = [Vector((r * math.cos(t), r * math.sin(t), z)) for r, t, z in ((a0, a, z0), (a0, b, z0), (a1, b, z1), (a1, a, z1))]
+        ps.append(K.rod(p[0], p[3], 0.0065, m, verts=8))
+        ps.append(K.rod(p[3], p[2], 0.008, m, verts=8))
+        ps.append(K.rod(p[0], p[1], 0.008, m, verts=8))
+        me = bpy.data.meshes.new("pane")
+        me.from_pydata([v * 0.985 + Z * (v.z * 0.015) for v in p], [], [(0, 1, 2, 3)])
+        o = bpy.data.objects.new("pane", me)
+        bpy.context.scene.collection.objects.link(o)
+        ps.append(finish(o, mat("lamp_pane_glass", (1.0, 0.85, 0.6), 0.1, alpha=0.3), smooth=0))
+    ps.append(turned((0, 0, z1), Z, [(-0.004, 0.142), (0.004, 0.158), (0.012, 0.158), (0.05, 0.105), (0.09, 0.07), (0.1, 0.05), (0.13, 0.05), (0.135, 0.062), (0.15, 0.055), (0.165, 0.02)], m, segs=6, smooth=20))
+    ps.append(turned((0, 0, z1 + 0.16), Z, [(0, 0.012), (0.012, 0.022), (0.03, 0.022), (0.045, 0.01), (0.07, 0)], brass, segs=20))
+    ps.append(turned((0, 0, 1.69), Z, [(0, 0.03), (0.05, 0.03), (0.055, 0.02)], brass, segs=20))
+    ps.append(turned((0, 0, 1.745), Z, [(0, 0.012), (0.03, 0.028), (0.08, 0.036), (0.12, 0.03), (0.15, 0.012), (0.155, 0)], glass, segs=20, smooth=80))
+    for o in ps:
+        decal(o, lambda p, n: (p.x, p.z))
+    out(ps, "lamp_post", 1024)
+
+
+JOBS = dict(crate=crate, crate_stack=crate_stack, goal=goal, barrel=barrel, rope_coil=rope_coil, sack_pile=sack_pile, pallet=pallet,
+            net_pile=net_pile, anchor=anchor, bollard=bollard, lamp_post=lamp_post)
 
 if __name__ == "__main__":
-    args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ["."]
+    args = [a for a in sys.argv[sys.argv.index("--") + 1:] if not a.startswith("--")]
     K.OUT = args[0]
     os.makedirs(K.OUT, exist_ok=True)
-    reset()
-    build_all(args[1:])
+    os.makedirs(os.path.join(K.OUT, "..", "textures"), exist_ok=True)
+    for name, fn in JOBS.items():
+        if len(args) == 1 or name in args[1:]:
+            reset()
+            fn()
