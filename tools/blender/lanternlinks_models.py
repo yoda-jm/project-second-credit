@@ -90,10 +90,83 @@ from mathutils import Vector, Matrix, noise
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import blastyard_models as K
-from blastyard_models import mat, cyl, sphere, torus, rod, tube, prism, join, export, reset, finish
+from blastyard_models import mat, cyl, sphere, torus, rod, tube, prism, join, reset, finish
+
+import photoreal
 
 TAU = 2 * math.pi
 PI8 = math.pi / 8
+MASK = {"windmill": 1024, "gazebo": 1024, "lantern_post": 512, "stone_lantern": 512, "fountain": 512, "putter": 512, "bumper": 512,
+        "spinner": 256}
+
+
+def grain(o):
+    """UV2 for wood: every separate piece is mapped along its own length, from its own place in the scan."""
+    me = o.data
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    lay = bm.loops.layers.uv.get("Decal") or bm.loops.layers.uv.new("Decal")
+    seen = set()
+    rnd = random.Random(4)
+    for f0 in bm.faces:
+        if f0 in seen:
+            continue
+        st, isl = [f0], []
+        seen.add(f0)
+        while st:
+            f = st.pop()
+            isl.append(f)
+            for e in f.edges:
+                for g in e.link_faces:
+                    if g not in seen:
+                        seen.add(g)
+                        st.append(g)
+        vs = list({v for f in isl for v in f.verts})
+        c = sum((v.co for v in vs), Vector()) / len(vs)
+        far = max(vs, key=lambda v: (v.co - c).length)
+        ax = (far.co - c).normalized() if (far.co - c).length > 1e-6 else Vector((1, 0, 0))
+        # the long edges tell the direction better than a corner does
+        es = [e for f in isl for e in f.edges]
+        L = max(e.calc_length() for e in es)
+        d = Vector()
+        for e in es:
+            if e.calc_length() > L * 0.7:
+                v = (e.verts[1].co - e.verts[0].co).normalized()
+                d += v if v.dot(ax) > 0 else -v
+        ax = d.normalized() if d.length > 0.1 else ax
+        off = Vector((rnd.random(), rnd.randrange(18) / 18.0))
+        for f in isl:
+            side = ax.cross(f.normal)
+            if side.length < 0.3:
+                side = ax.orthogonal()
+            side.normalize()
+            for l in f.loops:
+                q = l.vert.co - c
+                l[lay].uv = (off.x + q.dot(ax) * 0.5, off.y + q.dot(side) * 0.5 + 0.028)
+    bm.to_mesh(me)
+    bm.free()
+
+
+def export(roots, name, children=()):
+    """K.export with the photographic extras: wood grain in UV2 and one baked wear mask (textures/mask_<name>.jpg)."""
+    if name not in MASK:
+        return K.export(roots, name, children)
+    roots = K.flatten([roots])
+    objs = roots + [c for c, _ in children]
+    for o in objs:
+        grain(o)
+    # what moves must not leave its shade on what stands
+    away = [(c, Vector((0, -6.0 * (i + 1), 0))) for i, (c, _) in enumerate(children)]
+    for c, d in away:
+        c.location += d
+    bpy.context.view_layer.update()
+    tex = os.path.join(K.OUT, "..", "textures")
+    os.makedirs(tex, exist_ok=True)
+    photoreal.bake(objs, os.path.join(tex, "mask_%s.jpg" % name), MASK[name], wide=0.16, edge=0.008, tight=0.025, samples=32)
+    for c, d in away:
+        c.location -= d
+    bpy.context.view_layer.update()
+    return K.export(roots, name, children)
 
 
 # ------------------------------------------------------------------ helpers

@@ -49,6 +49,9 @@ var _loop_base := 0.0
 var _cam_snap := true
 var _intro_t := 0.0
 var _splash_t := 10.0
+var _near := 0.0              ## how far down beside the cup the camera has come
+var _lens: CameraAttributesPractical
+var _was: Array = []
 
 
 func _ready() -> void:
@@ -65,12 +68,20 @@ func _ready() -> void:
 	camera.far = 900.0
 	camera.current = true
 	add_child(camera)
+	if not Look.compat():
+		_lens = CameraAttributesPractical.new()
+		camera.attributes = _lens
+	_was = Photo.smooth_view(get_viewport())
 	_build_ball()
 	_build_guide()
 	game.game_started.connect(_on_game)
 	# before a round starts (the seats screen) the camera drifts over the first hole
 	if not game.holes.is_empty():
 		_show_hole(game.first_hole, true)
+
+
+func _exit_tree() -> void:
+	Photo.restore_view(get_viewport(), _was)
 
 
 func _build_ball() -> void:
@@ -542,9 +553,13 @@ func _place_camera(delta: float, bpos: Vector3) -> void:
 			E.Phase.SUNK:
 				var cup2 := Vector3(h.cup.x, h.cup_h, h.cup.y)
 				var a2 := atan2(_cam_pos.z - cup2.z, _cam_pos.x - cup2.x) + delta * 0.25
-				pos = cup2 + Vector3(cos(a2) * 1.0, 0.85, sin(a2) * 1.0)
-				look = cup2 + Vector3(0, 0.05, 0)
-				rate = 2.0
+				# down to the grass beside the cup, the lanterns out of focus behind it, drifting slowly round
+				_near = move_toward(_near, 1.0, delta / 1.4)
+				var out := Vector3(cos(a2), 0, sin(a2))
+				var r2 := lerpf(1.0, 0.62, _near)
+				pos = cup2 + out * r2 + Vector3(0, lerpf(0.85, 0.24, smoothstep(0.0, 1.0, _near)), 0)
+				look = cup2 + Vector3(0, 0.07, 0) - out * 0.05
+				rate = 3.0
 			E.Phase.LOST, E.Phase.PICKUP:
 				pos = _cam_pos
 				look = bpos
@@ -574,6 +589,13 @@ func _place_camera(delta: float, bpos: Vector3) -> void:
 	_cam_snap = false
 	_cam_pos = _cam_pos.lerp(pos, k2)
 	_cam_look = _cam_look.lerp(look, k2)
+	if phase != E.Phase.SUNK:
+		_near = 0.0
+	if _lens:
+		_lens.dof_blur_far_enabled = _near > 0.02
+		_lens.dof_blur_far_distance = _cam_pos.distance_to(_cam_look) + 0.25
+		_lens.dof_blur_far_transition = 1.6
+		_lens.dof_blur_amount = 0.09 * _near
 	var j := Vector3(sin(_time * 47.0), cos(_time * 41.0), sin(_time * 37.0)) * _shake * _shake * (0.12 if Settings.camera_shake else 0.0)
 	camera.position = _cam_pos + j
 	if camera.position.distance_to(_cam_look) > 0.01:

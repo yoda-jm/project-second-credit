@@ -15,6 +15,7 @@ const SH := "res://games/lanternlinks/shaders/"
 const GROUND := -0.6
 const RAIL_T := 0.09
 const RAIL_H := 0.1
+const RAIL_C := 0.012    ## the chamfer along its upper edges
 const BED := 0.05
 const RAVINE := -1.5
 const POND := 0.32      ## a pond's floor, below its cell's height
@@ -68,7 +69,9 @@ func build(h: LinksHole) -> void:
 func _node(name: String) -> Node3D:
 	var path := M + name + ".glb"
 	if ResourceLoader.exists(path):
-		return (load(path) as PackedScene).instantiate()
+		var n: Node3D = (load(path) as PackedScene).instantiate()
+		LinksPhoto.dress(n, name)
+		return n
 	return null
 
 
@@ -102,14 +105,35 @@ func _std(col: Color, rough := 0.5, metal := 0.0, emit := 0.0) -> StandardMateri
 
 
 func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
-	# a b c d counter-clockwise seen from the front
-	var n := (b - a).cross(d - a).normalized()
+	# a b c d clockwise seen from the front (Godot's winding)
+	var n := (d - a).cross(b - a).normalized()
 	if n.length_squared() < 0.5:
-		n = (c - b).cross(a - b).normalized() * -1.0
+		n = (c - b).cross(a - b).normalized()
 	for v in [a, b, c, a, c, d]:
 		st.set_normal(n)
 		st.set_uv(Vector2(v.x + v.z, v.y))
+		st.set_uv2(Vector2((v.x + v.z) * 0.5, (v.y + (v.x - v.z) * 0.7) * 0.5))
 		st.add_vertex(v)
+
+
+## A quad of wood: UV2 runs along the grain (`along`), and across it from v; one tile of the scan is 2 m.
+func _grain_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, along: Vector2, v: float, wide: float) -> void:
+	var n := (b - a).cross(d - a).normalized()
+	var ua := (a.x * along.x + a.z * along.y) * 0.5
+	var ub := (b.x * along.x + b.z * along.y) * 0.5
+	for e in [[a, ua, v], [c, ub, v + wide * 0.5], [b, ub, v], [a, ua, v], [d, ua, v + wide * 0.5], [c, ub, v + wide * 0.5]]:
+		st.set_normal(n)
+		st.set_uv(Vector2(e[1], e[2]))
+		st.set_uv2(Vector2(e[1], e[2]))
+		st.add_vertex(e[0])
+
+
+## A quad turned so that it faces `toward`.
+func _face(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, toward: Vector3) -> void:
+	if (d - a).cross(b - a).dot(toward) >= 0.0:
+		_quad(st, a, b, c, d)
+	else:
+		_quad(st, a, d, c, b)
 
 
 ## Height of cell i's surface at p (its own floor, so edges don't jump to the neighbour's), and the normal there.
@@ -215,7 +239,8 @@ func _walls() -> void:
 	var rails := SurfaceTool.new()
 	var beds := SurfaceTool.new()
 	var sides := SurfaceTool.new()
-	for st in [rails, beds, sides]:
+	var coping := SurfaceTool.new()
+	for st in [rails, beds, sides, coping]:
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var dirs := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
 	for y in hole.h:
@@ -242,6 +267,8 @@ func _walls() -> void:
 						continue   # an open cell: the rail covers this side
 					if low < top - 0.001:
 						_side(sides, Vector2i(x, y), d, top, low)
+					if nk == H.OUT:
+						_cope(coping, Vector2i(x, y), d, top)
 				continue
 			if not _open(k) and k != H.WATER:
 				continue
@@ -255,10 +282,43 @@ func _walls() -> void:
 				if nk2 > H.WALL:
 					continue
 				_rail(rails, x, y, d)
-	var wood := Pbr.material("planks", Color(0.72, 0.5, 0.34), 1.2)
-	_mesh(rails, wood).name = "rails"
-	_mesh(beds, Pbr.material("grass_lush", Color(1.0, 1.1, 0.9), 1.4)).name = "beds"
-	_mesh(sides, Pbr.material("stone_bricks", Color(0.85, 0.8, 0.75), 1.4)).name = "plinth"
+	_mesh(rails, LinksPhoto.photo().material("rail")).name = "rails"
+	_mesh(coping, LinksPhoto.photo().material("cope"))
+	_mesh(beds, LinksPhoto.photo().material("soil")).name = "beds"
+	_mesh(sides, LinksPhoto.photo().material("brick")).name = "plinth"
+
+
+## A course of worn stones along the plinth's outer edge, holding the bed's soil in: three to a cell.
+func _cope(st: SurfaceTool, c: Vector2i, d: Vector2i, top: float) -> void:
+	var mid := (Vector2(c) + Vector2(0.5, 0.5) + Vector2(d) * 0.5) * H.CELL
+	var along := Vector2(-d.y, d.x)
+	var out := Vector2(d)
+	for k in 3:
+		var h := hash(Vector3i(c.x * 7 + d.x, c.y * 7 + d.y, k))
+		var r := float(h % 100) / 100.0
+		var half := H.CELL / 6.0 - 0.004
+		var at := mid + along * ((k - 1) * H.CELL / 3.0) + out * (0.006 + 0.008 * r)
+		var y1 := top + 0.022 + 0.014 * r
+		var y0 := top - 0.05
+		var b := 0.012
+		var p := func(u: float, v: float, y: float) -> Vector3:
+			var q := at + along * u + out * v
+			return Vector3(q.x, y + 0.006 * (r - 0.5) * u / half, q.y)
+		var lo: Array[Vector3] = []
+		var hi: Array[Vector3] = []
+		var cap: Array[Vector3] = []
+		for e in [[-1, -1], [1, -1], [1, 1], [-1, 1]]:
+			var v: float = -0.085 if e[1] < 0 else 0.012
+			lo.append(p.call(e[0] * half, v, y0))
+			hi.append(p.call(e[0] * half, v, y1 - b))
+			cap.append(p.call(e[0] * (half - b), v - e[1] * b, y1))
+		_face(st, cap[0], cap[1], cap[2], cap[3], Vector3.UP)
+		for i in 4:
+			var j := (i + 1) % 4
+			var side := (hi[i] + hi[j]) * 0.5 - Vector3(at.x, y1, at.y) - Vector3(out.x, 0, out.y) * -0.036
+			side.y = 0.0
+			_face(st, lo[i], lo[j], hi[j], hi[i], side)
+			_face(st, hi[i], hi[j], cap[j], cap[i], side + Vector3(0, 0.05, 0))
 
 
 ## A vertical face on the side `d` of cell c, from `top` down to `low`.
@@ -297,36 +357,35 @@ func _rail(st: SurfaceTool, x: int, y: int, d: Vector2i) -> void:
 	if _kind(after.x, after.y) <= H.WALL:
 		t1 += RAIL_T
 	var n := 4
-	var prev_in := Vector3.ZERO
-	var prev_out := Vector3.ZERO
-	var prev_low := 0.0
+	var prev: Array[Vector3] = []
+	var row := float(absi(hash(Vector3i(x if d.y == 0 else 0, y if d.x == 0 else 0, d.x + 2 * d.y))) % 13) / 13.0 + 0.012
 	for s in n + 1:
 		var t := lerpf(t0, t1, float(s) / n)
 		var p := start + along * t
 		var inner := p.clamp(o, o + Vector2.ONE * H.CELL)
 		var hgt := _top(i, inner + (Vector2.ONE * H.CELL * 0.5 - (inner - o)).normalized() * 0.001) + RAIL_H
 		var low := minf(_top(i, inner), _bed(x + d.x, y + d.y)) - 0.03
-		var vin := Vector3(p.x, hgt, p.y)
-		var vout := Vector3(p.x + out.x * RAIL_T, hgt, p.y + out.y * RAIL_T)
+		# a planed beam: its two upper edges taken off
+		var c := RAIL_C
+		var ring: Array[Vector3] = [Vector3(p.x, low, p.y), Vector3(p.x, hgt - c, p.y), Vector3(p.x + out.x * c, hgt, p.y + out.y * c),
+			Vector3(p.x + out.x * (RAIL_T - c), hgt, p.y + out.y * (RAIL_T - c)), Vector3(p.x + out.x * RAIL_T, hgt - c, p.y + out.y * RAIL_T),
+			Vector3(p.x + out.x * RAIL_T, low, p.y + out.y * RAIL_T)]
 		if s > 0:
-			_quad(st, prev_in, vin, vout, prev_out)                                                  # top
-			_quad(st, Vector3(prev_in.x, prev_low, prev_in.z), Vector3(vin.x, low, vin.z), vin, prev_in)   # the lane side
-			_quad(st, prev_out, vout, Vector3(vout.x, low, vout.z), Vector3(prev_out.x, prev_low, prev_out.z))
-		prev_in = vin
-		prev_out = vout
-		prev_low = low
+			var v := row
+			for k in 5:
+				var wide := ring[k].distance_to(ring[k + 1])
+				_grain_quad(st, prev[k], ring[k], ring[k + 1], prev[k + 1], along, v, minf(wide, 0.07))
+				v += minf(wide, 0.07) * 0.5
+		prev = ring
 	# end caps
 	for e in [[t0, -1.0], [t1, 1.0]]:
 		var p2: Vector2 = start + along * float(e[0])
 		var inner2 := p2.clamp(o, o + Vector2.ONE * H.CELL)
-		var hg := _top(i, inner2) + RAIL_H
-		var lo := hg - RAIL_H - 0.05
+		var hg := _top(i, inner2) + RAIL_H - RAIL_C
+		var lo := hg - RAIL_H - 0.02
 		var a := Vector3(p2.x, hg, p2.y)
 		var b := a + Vector3(out.x, 0, out.y) * RAIL_T
-		if e[1] < 0:
-			_quad(st, Vector3(b.x, lo, b.z), Vector3(a.x, lo, a.z), a, b)
-		else:
-			_quad(st, Vector3(a.x, lo, a.z), Vector3(b.x, lo, b.z), b, a)
+		_face(st, Vector3(a.x, lo, a.z), Vector3(b.x, lo, b.z), b, a, Vector3(along.x, 0, along.y) * float(e[1]))
 
 
 ## A bank cell: a rail along its face and a bed on its solid half.
@@ -352,18 +411,15 @@ func _diag_rail(rails: SurfaceTool, beds: SurfaceTool, x: int, y: int, d: int) -
 	var B := Vector3(b2.x, top, b2.y)
 	var off := Vector3(into.x, 0, into.y) * RAIL_T
 	var lo := hb - 0.03
-	_quad(rails, A, B, B + off, A + off)
+	_face(rails, A, B, B + off, A + off, Vector3.UP)
+	_face(rails, A + off, B + off, B + off - Vector3(0, RAIL_H, 0), A + off - Vector3(0, RAIL_H, 0), off)
 	var fa := Vector3(A.x, lo, A.z)
 	var fb := Vector3(B.x, lo, B.z)
-	# the face toward the open half: make sure it faces away from the solid corner
-	if (fb - fa).cross(B - fa).dot(-off) >= 0.0:
-		_quad(rails, fa, fb, B, A)
-	else:
-		_quad(rails, fb, fa, A, B)
+	_face(rails, fa, fb, B, A, -off)                  # the face toward the open half
 	var bed := hb + BED
 	var tri := [Vector3(a.x, bed, a.y), Vector3(b.x, bed, b.y), Vector3(solid_corner.x, bed, solid_corner.y)]
 	var n: Vector3 = (tri[1] - tri[0]).cross(tri[2] - tri[0])
-	if n.y < 0.0:
+	if n.y > 0.0:
 		tri = [tri[1], tri[0], tri[2]]
 	for v in tri:
 		beds.set_normal(Vector3.UP)
@@ -415,7 +471,7 @@ func _skirts() -> void:
 					if l0 < t0 - 0.004 or l1 < t1 - 0.004:
 						_quad(st, Vector3(p0.x, minf(l0, t0), p0.y), Vector3(p1.x, minf(l1, t1), p1.y),
 							Vector3(p1.x, t1, p1.y), Vector3(p0.x, t0, p0.y))
-	_mesh(st, Pbr.material("stone_bricks", Color(0.8, 0.76, 0.72), 1.6)).name = "steps"
+	_mesh(st, LinksPhoto.photo().material("brick")).name = "steps"
 
 
 func _water_and_ravine() -> void:
@@ -447,7 +503,7 @@ func _water_and_ravine() -> void:
 	if any_w:
 		var wm := _mesh(water, water_mat, false)
 		wm.name = "pond"
-		_mesh(bed, Pbr.material("soil", Color(0.45, 0.4, 0.3), 1.0))
+		_mesh(bed, LinksPhoto.photo().material("pond"))
 		# lily pads float on the ponds
 		var rng := RandomNumberGenerator.new()
 		rng.seed = hash(hole.name)
@@ -465,7 +521,7 @@ func _water_and_ravine() -> void:
 							lily.visible = false
 						add_child(lp)
 	if any_c:
-		_mesh(rocks, Pbr.material("rock", Color(0.6, 0.58, 0.55), 1.0))
+		_mesh(rocks, LinksPhoto.photo().material("pond"))
 		_mesh(stream, water_mat, false).name = "stream"
 		_ravine_marks()
 
@@ -607,7 +663,7 @@ func _tee() -> void:
 	var bm := BoxMesh.new()
 	bm.size = Vector3(0.44, 0.012, 0.44)
 	mat.mesh = bm
-	mat.material_override = _std(Color(0.12, 0.3, 0.16), 0.9)
+	mat.material_override = LinksPhoto.photo().material("mat")
 	mat.position = Vector3(t.x, hgt + 0.002, t.y)
 	mat.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mat)
@@ -619,7 +675,7 @@ func _tee() -> void:
 		cm.bottom_radius = 0.016
 		cm.height = 0.06
 		post.mesh = cm
-		post.material_override = _std(Color(0.8, 0.6, 0.3), 0.3, 0.9)
+		post.material_override = LinksPhoto.photo().material("brass")
 		post.position = Vector3(t.x + sx, hgt + 0.03, t.y - 0.18)
 		add_child(post)
 		var cap := MeshInstance3D.new()
@@ -714,15 +770,14 @@ func _gadget(g: Dictionary) -> Node3D:
 			bb.size = Vector3(half.x * 2.0, 0.22, half.y * 2.0)
 			block.mesh = bb
 			block.position.y = 0.11
-			block.material_override = Pbr.local("planks", Color(0.55, 0.32, 0.22), 2.0)
+			block.material_override = LinksPhoto.photo().material("red")
 			n.add_child(block)
 			var cap := MeshInstance3D.new()
 			var cb := BoxMesh.new()
 			cb.size = Vector3(half.x * 2.0 + 0.02, 0.03, half.y * 2.0 + 0.02)
 			cap.mesh = cb
 			cap.position.y = 0.235
-			var capm := _std(Color(0.85, 0.65, 0.3), 0.3, 0.8)
-			cap.material_override = capm
+			cap.material_override = LinksPhoto.photo().material("brass")
 			n.add_child(cap)
 			# a lamp stripe round the block
 			var strip := MeshInstance3D.new()
@@ -809,7 +864,7 @@ func _pipe(g: Dictionary) -> Node3D:
 		tm.inner_radius = H.PIPE_R
 		tm.outer_radius = H.PIPE_R + 0.03
 		ring2.mesh = tm
-		ring2.material_override = _std(Color(0.9, 0.7, 0.35), 0.25, 0.9)
+		ring2.material_override = LinksPhoto.photo().material("brass")
 		ring2.position = Vector3(e.x, hole.height(e) + 0.004, e.y)
 		n.add_child(ring2)
 		var hole_d := MeshInstance3D.new()
@@ -893,7 +948,7 @@ func _loop(g: Dictionary) -> Node3D:
 		var a := pts[k] - norms[k] * 0.004
 		var b := pts[k + 1] - norms[k + 1] * 0.004
 		_quad(strip, a - side * 0.02, b - side * 0.02, b + side * 0.02, a + side * 0.02)
-	var steel := _std(Color(0.8, 0.82, 0.86), 0.2, 0.9)
+	var steel := LinksPhoto.photo().material("steel")
 	var rm := MeshInstance3D.new()
 	rm.mesh = rails.commit()
 	rm.material_override = steel
