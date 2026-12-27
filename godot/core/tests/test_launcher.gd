@@ -78,3 +78,28 @@ func test_styles_filter_the_cards() -> void:
 	assert_str(GameRegistry.GAMES[launcher._selected]["style"]).is_equal("Sports")
 	launcher._set_style("")
 	assert_int(launcher._visible_games().size()).is_equal(GameRegistry.GAMES.size())
+
+
+## Every floating object exists (a renamed model leaves a hole), and every game's dresser can dress.
+func test_floating_objects_exist() -> void:
+	for g in GameRegistry.GAMES:
+		for prop in g.get("props", []):
+			assert_bool(ResourceLoader.exists(prop[0])).override_failure_message("%s: %s is missing" % [g["id"], prop[0]]).is_true()
+		if g.has("dress"):
+			var script := load(g["dress"]) as GDScript
+			assert_bool(script.get_script_method_list().any(func(m): return m["name"] == "dress")).is_true()
+
+
+## Leaving the menu while a thread is still loading surfaces must not freeze it.
+func test_leaving_while_the_objects_are_dressed() -> void:
+	var was: String = Settings.last_game
+	var menu := (load("res://core/ui/launcher.tscn") as PackedScene).instantiate()
+	get_tree().root.add_child(menu)
+	menu._select_game(GameRegistry.GAMES.find(GameRegistry.find("brassflow")), false)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var t := Time.get_ticks_msec()
+	menu.free()
+	assert_int(Time.get_ticks_msec() - t).is_less(20000)
+	Settings.last_game = was
+	Settings.save_settings()

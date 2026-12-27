@@ -80,3 +80,8 @@ static func photo() -> Photo:
 	if _photo == null:
 		_photo = Photo.new(T, KINDS, NAMES)
 	return _photo
+
+
+## Dresses a model by its file name (the launcher's floating objects).
+static func dress(root: Node, name := "") -> void:
+	photo().dress(root, name)
