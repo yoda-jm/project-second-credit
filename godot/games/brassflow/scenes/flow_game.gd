@@ -20,6 +20,8 @@ var high := 0
 ## the view's show at the end of a passed level: seconds left (the next level waits), and whether the glow is in
 var finale_left := 0.0
 var finale_arrived := false
+var finale_rewind := false  ## the glow is winding back
+var finale_clock := 0.0  ## where the replay is on the tape, in seconds
 var _finale_t := 0.0
 var _acc := 0.0
 var _bot: FlowBot

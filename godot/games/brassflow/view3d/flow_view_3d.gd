@@ -842,6 +842,7 @@ func _start_finale(e: FlowEngine) -> void:
 	_finale = FlowFinale.new(e)
 	game.finale_left = _finale.length()
 	game.finale_arrived = false
+	game.finale_rewind = true
 	for l in _tags:
 		(l as Node3D).visible = false
 	if not Look.compat():
@@ -866,6 +867,8 @@ func _play_finale(e: FlowEngine, delta: float) -> void:
 	if _finale == null:
 		return
 	_finale.t += delta
+	game.finale_rewind = _finale.t < FlowFinale.REWIND
+	game.finale_clock = _finale.run * _finale.head() / maxf(1.0, _finale.steps.size()) if game.finale_rewind else _finale.t - FlowFinale.REWIND
 	if not _finale.arrived and _finale.t >= FlowFinale.REWIND + _finale.run:
 		_finale.arrived = true
 		game.finale_arrived = true

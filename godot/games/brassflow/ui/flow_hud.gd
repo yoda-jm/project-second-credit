@@ -14,6 +14,7 @@ const CELL := 20.0
 @export var game: FlowGame
 
 var _pops: Array[Dictionary] = []
+var _tape: TapeOsd  ## REWIND, then REPLAY, over the end of a passed level
 var _t := 0.0
 var _placed := false
 var _turn := 0.0
@@ -27,6 +28,8 @@ var _seen := {}
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tape = TapeOsd.new()
+	add_child(_tape)
 	game.level_started.connect(func(e): e.event.connect(_on_event))
 
 
@@ -49,6 +52,7 @@ func _on_event(kind: String, d: Dictionary) -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	_tape.roll(TapeOsd.OFF if game.finale_left <= 0.0 else (TapeOsd.REWIND if game.finale_rewind else TapeOsd.REPLAY), game.finale_clock)
 	_turn = maxf(0.0, _turn - delta * 6.0)
 	_tip_t = maxf(0.0, _tip_t - delta)
 	var e := game.engine

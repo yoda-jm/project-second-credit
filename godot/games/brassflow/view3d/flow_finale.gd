@@ -5,7 +5,7 @@ extends RefCounted
 ## speed. Only a show: the rules are done by then. The view asks it where the glow and the camera are.
 
 const F = preload("res://games/brassflow/engine/flow_engine.gd")
-const REWIND := 1.7
+const REWIND := 2.1
 const TURN := 4.6
 const GLOW_Y := 0.32
 
