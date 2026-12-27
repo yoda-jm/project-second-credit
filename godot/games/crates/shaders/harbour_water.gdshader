@@ -1,5 +1,6 @@
 shader_type spatial;
 // The harbour at dusk: near-black water, small crossing ripples, the sky's light broken on them. Our own (CC BY-SA 4.0).
+uniform float quay_z = 0.0;  // the quay wall: the water near it mirrors dark stone instead of sky
 varying vec3 wpos;
 
 void vertex() {
@@ -23,7 +24,7 @@ vec3 noised(vec2 p) {  // value and gradient
 void fragment() {
 	vec2 p = wpos.xz;
 	vec2 g = vec2(0.0);
-	float f = 1.3, a = 0.05;
+	float f = 1.1, a = 0.13;
 	vec2 dir = vec2(0.8, 0.6);
 	for (int i = 0; i < 5; i++) {
 		g += noised(p * vec2(1.0, 1.5) * f + dir * TIME * (0.35 + 0.12 * float(i))).yz * a;
@@ -34,7 +35,8 @@ void fragment() {
 	}
 	float far = clamp(-VERTEX.z / 30.0, 0.0, 1.0);
 	NORMAL = normalize((VIEW_MATRIX * vec4(-g.x * (1.0 - 0.7 * far), 1.0, -g.y * (1.0 - 0.7 * far), 0.0)).xyz);
-	ALBEDO = vec3(0.012, 0.022, 0.022);
-	ROUGHNESS = 0.13 + 0.15 * far;
-	SPECULAR = 0.5;
+	float wall = exp(-max(0.0, quay_z - wpos.z + g.y * 0.8) * 1.5);
+	ALBEDO = mix(vec3(0.016, 0.034, 0.036), vec3(0.01, 0.014, 0.012), wall);
+	ROUGHNESS = 0.16 + 0.12 * far;
+	SPECULAR = 0.6 * (1.0 - 0.75 * wall);
 }

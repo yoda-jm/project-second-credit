@@ -300,7 +300,7 @@ def photographic(o):
     def uv(p, n):
         a = max(range(3), key=lambda i: abs(n[i]))
         u = (p.y, p.z) if a == 0 else (p.x, p.z) if a == 1 else (p.x, p.y)
-        return u[0] * 1.6, u[1] * 1.6
+        return u[0] * 4.5, u[1] * 4.5
     creases(o)
     photoreal.decal(o, uv)
     d = os.path.join(out_dir, "..", "textures")

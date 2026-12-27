@@ -124,7 +124,7 @@ void fragment() {
 		r = mix(r, 0.3, wet);
 		float pool = smoothstep(0.9, 1.0, wet) * smoothstep(0.75, 0.35, rgh) * step(0.9, on.y) * damp;  // standing water
 		n_view = normalize(mix(n_view, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, pool * 0.9));
-		r = mix(r, 0.13, pool);
+		r = mix(r, 0.2, pool);
 	}
 	// oxide, thickest where it is sheltered
 	float ox = clamp((1.0 - occ) * 1.5 + m.b * 0.8 + (rgh - 0.2) * 0.7, 0.0, 1.0) * tarnish;

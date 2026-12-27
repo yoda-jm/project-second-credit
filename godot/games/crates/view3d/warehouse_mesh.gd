@@ -90,6 +90,8 @@ static func _quad(st: SurfaceTool, p: Array, n: Vector3, c: Array) -> void:
 func bricks() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var nz := FastNoiseLite.new()
+	nz.frequency = 0.5
 	var rows := [[-0.14, 0.2], [0.03, 0.42], [0.16, 0.92], [0.4, 1.0], [H - 0.06, 0.8], [H, 0.42]]
 	for b: Vector2i in _solid:
 		var x0 := _x(b.x)
@@ -102,11 +104,14 @@ func bricks() -> ArrayMesh:
 			var a := Vector3(x1, 0, z1) if d.x > 0 else Vector3(x0, 0, z0) if d.x < 0 else Vector3(x0, 0, z1) if d.y > 0 else Vector3(x1, 0, z0)
 			var e := Vector3(x1, 0, z0) if d.x > 0 else Vector3(x0, 0, z1) if d.x < 0 else Vector3(x1, 0, z1) if d.y > 0 else Vector3(x0, 0, z0)
 			for r in rows.size() - 1:
-				var c0 := Color(rows[r][1], rows[r][1], rows[r][1])
-				var c1 := Color(rows[r + 1][1], rows[r + 1][1], rows[r + 1][1])
+				var tone := []
+				for at: Vector3 in [a, e]:           # damp and salts climb unevenly
+					for q: Array in [rows[r], rows[r + 1]]:
+						var v: float = q[1] * (1.0 + 0.45 * nz.get_noise_2d(at.x * 3.0 + q[0] * 4.0, at.z * 3.0 + q[0] * 2.0))
+						tone.append(Color(v, v * 0.985, v * 0.96))
 				var u0 := Vector3(0, rows[r][0], 0)
 				var u1 := Vector3(0, rows[r + 1][0], 0)
-				_quad(st, [a + u1, e + u1, e + u0, a + u0], Vector3(d.x, 0, d.y), [c1, c1, c0, c0])
+				_quad(st, [a + u1, e + u1, e + u0, a + u0], Vector3(d.x, 0, d.y), [tone[1], tone[3], tone[2], tone[0]])
 	return st.commit()
 
 
@@ -127,16 +132,19 @@ func footing() -> ArrayMesh:
 			var ha := absf(along.x) * half.x + absf(along.z) * half.y
 			var hn := absf(n.x) * half.x + absf(n.z) * half.y
 			var mid := Vector3(c.x, 0, c.y) + n * hn
+			var step := Vector2i(int(along.x), int(along.z))
+			var ends := [not _solid.has(b - step), not _solid.has(b + step)]   # mitred where the wall turns away
 			const SEG := 5
 			for i in SEG:
 				var p: Array[Vector3] = []
 				var tone: Array[Color] = []
 				for e in 2:
-					var q := mid + along * (-ha - 0.05 + (2.0 * ha + 0.1) * float(i + e) / SEG)
+					var q := mid + along * (-ha + 2.0 * ha * float(i + e) / SEG)
 					var v := nz.get_noise_2d(q.x, q.z)
 					p.append(q + Vector3(0, -0.062 + 0.026 * v, 0))
-					p.append(q + n * (0.055 + 0.05 * nz.get_noise_2d(q.x + 50.0, q.z)) + Vector3(0, -0.103, 0))
-					tone.append(Color(1, 1, 1).lerp(Color(0.62, 0.8, 0.42), clampf(v * 2.2, 0.0, 0.8)))
+					var out := 0.045 + 0.04 * nz.get_noise_2d(q.x + 50.0, q.z)
+					p.append(q + n * out + along * (out * (-1.0 if i + e == 0 and ends[0] else 1.0 if i + e == SEG and ends[1] else 0.0)) + Vector3(0, -0.103, 0))
+					tone.append(Color(1, 1, 1).lerp(Color(0.7, 0.8, 0.55), clampf(v * 2.0, 0.0, 0.6)))
 				_quad(st, [p[0], p[2], p[3], p[1]], (n + Vector3.UP).normalized(), [tone[0], tone[1], tone[1], tone[0]])
 	return st.commit()
 
@@ -160,14 +168,14 @@ func coping() -> ArrayMesh:
 
 
 func _stone(st: SurfaceTool, rng: RandomNumberGenerator, lo: Vector2, hi: Vector2, top_y: float, thick: float) -> void:
-	var t := rng.randf_range(0.8, 1.12)
+	var t := rng.randf_range(0.66, 1.16)
 	var tone := Color(t * rng.randf_range(0.97, 1.03), t, t * rng.randf_range(0.93, 1.02))
 	var top := top_y + rng.randf_range(-0.005, 0.005)
 	var tilt := Vector2(rng.randf_range(-0.006, 0.006), rng.randf_range(-0.006, 0.006))
 	# rings from the foot up over the rim to the middle: inset, height, brightness
 	var rings := [[0.0, top_y - thick - 0.002, 0.5], [0.0, top - 0.02, 0.95], [0.004, top - 0.008, 1.12], [0.012, top - 0.002, 1.18], [0.03, top, 1.0]]
 	var pts: Array[Array] = []
-	const N := 7
+	const N := 13
 	for q in rings:
 		var ring: Array[Vector3] = []
 		var a: Vector2 = lo + Vector2.ONE * float(q[0])
@@ -182,7 +190,7 @@ func _stone(st: SurfaceTool, rng: RandomNumberGenerator, lo: Vector2, hi: Vector
 	var c := (lo + hi) * 0.5
 	var n := N * 4
 	for i in n:
-		var bite := rng.randf_range(0.0, 0.004) + (rng.randf_range(0.006, 0.018) if rng.randf() < 0.16 else 0.0)
+		var bite := rng.randf_range(0.0, 0.0025) + (rng.randf_range(0.004, 0.012) if rng.randf() < 0.07 else 0.0)
 		for q in range(1, 4):
 			var v: Vector3 = pts[q][i]
 			var inw := Vector3(signf(c.x - v.x) if i % (2 * N) >= N or i % N == 0 else 0.0, 0, signf(c.y - v.z) if i % (2 * N) < N else 0.0)

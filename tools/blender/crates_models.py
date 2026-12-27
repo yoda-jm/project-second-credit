@@ -98,7 +98,7 @@ def board(rnd, c, along, normal, L, W, T, material=None, plank=None, tone=None, 
         for lp, d in zip(me.loops, me.color_attributes["Shade"].data):
             q = me.vertices[lp.vertex_index].co
             z = q.z + 0.07 * noise.noise(q * 6)
-            k = v * (0.5 + 0.5 * min(1, max(0, z / 0.22))) * (0.93 + 0.2 * noise.noise(q * 4 + Vector((e[0] * 5, 0, 0))))
+            k = v * (0.36 + 0.64 * min(1, max(0, z / 0.26))) * (0.93 + 0.2 * noise.noise(q * 4 + Vector((e[0] * 5, 0, 0))))
             d.color = (min(1, k * 1.01), min(1, k), min(1, k * 0.98), 1)
     out = [o]
     for a, b in nails:                       # nail heads, driven a hair under the face
@@ -158,9 +158,17 @@ def rz(a):
 
 def out(parts, name, size=1024, wide=0.2, edge=0.012, tight=0.03, bake=True, only=None):
     """Joins, bakes the wear mask and writes the .glb."""
-    o = join([p for p in K.flatten(parts)], name)
+    ps = K.flatten(parts)
+    ink = [p for p in ps if p.data.materials and p.data.materials[0].name.startswith("ink")]   # paint casts no shade: kept out of the bake
+    o = join([p for p in ps if p not in ink], name)
+    for p in ink:
+        p.hide_render = True
     P.bake([o], os.path.join(K.OUT, "..", "textures", "mask_%s.jpg" % name), size, wide=wide, edge=edge, tight=tight,
            samples=24, dry=not (BAKE and bake))
+    if ink:
+        for p in ink:
+            P._prepare(p)
+        o = join([o] + ink, name)
     P.export_glb(o, name)
 
 
@@ -263,7 +271,7 @@ def crate_stack():
 def goal():
     """A chequer-plate hatch let into the boards, a thin ring of amber glass round its rim."""
     st = mat("plate_iron", (0.3, 0.29, 0.28), 0.5, 0.8)
-    glow = mat("goal_glow", (1.0, 0.6, 0.2), 0.3, emit=0.8, emit_color=(1.0, 0.45, 0.1))
+    glow = mat("goal_glow", (1.0, 0.6, 0.2), 0.3, emit=0.35, emit_color=(1.0, 0.36, 0.05))
     ps = [turned((0, 0, 0), Z, [(0.0006, 0.345), (0.0012, 0.342), (0.0012, 0.0)], dark(), segs=96),
           turned((0, 0, 0), Z, [(0.0, 0.336), (0.004, 0.336), (0.0065, 0.332), (0.0065, 0.302), (0.0045, 0.299), (0.001, 0.299)], st, segs=96),
           turned((0, 0, 0), Z, [(0.001, 0.2985), (0.0042, 0.2975), (0.0052, 0.294), (0.0052, 0.283), (0.0042, 0.2795), (0.001, 0.2785)], glow, segs=96),
@@ -387,10 +395,10 @@ def sack(rnd, L=0.54, W=0.34, T=0.2):
         ang = math.atan2(d.z, d.y)
         p += d * (0.012 * noise.noise(d * 2.2 + Vector((e, 0, 0))) + 0.005 * noise.noise(d * 6 + Vector((0, e, 0))))
         crease = math.sin(ang * 9 + 2 * noise.noise(d * 2 + Vector((e, e, 0)))) * max(0, ax - 0.1) ** 1.2 * (1 - neck * 0.5)
-        p += Vector((0, d.y, d.z)) * 0.022 * crease
+        p += Vector((0, d.y, d.z)) * 0.018 * crease
         fold = 1 - abs(noise.noise(Vector((p.x * 9 + e, p.y * 5 + p.z * 7, e)))) * 2    # slack cloth: sharp ridges
-        p += d * 0.02 * max(0, fold - 0.55) / 0.45 * (1 - neck)
-        p.z -= 0.02 * max(0, 1 - (p.x / (L * 0.3)) ** 2) * max(0, d.z)                      # the top sags
+        p += d * 0.006 * max(0, fold - 0.55) / 0.45 * (1 - neck)
+        p.z -= 0.034 * max(0, 1 - (p.x / (L * 0.3)) ** 2) * max(0, d.z)                      # the top sags
         if ax < -0.82:                              # the sewn bottom: pinched corners
             p.z *= 0.75
         p.z = max(p.z, -T * 0.42) + T * 0.42        # sits flat
@@ -402,7 +410,7 @@ def sack(rnd, L=0.54, W=0.34, T=0.2):
     bpy.context.scene.collection.objects.link(o)
     finish(o, mat("burlap", (0.55, 0.47, 0.35), 0.9), smooth=180)
     sx, sy = rnd.random(), rnd.random()
-    decal(o, lambda p, n: (p.x * 1.9 + sx, (p.y + math.copysign(p.z, p.y)) * 1.9 + sy))
+    decal(o, lambda p, n: (p.x * 2.4 + sx, (p.y + math.copysign(p.z, p.y)) * 2.4 + sy))
     shade(o, rnd.uniform(0.85, 1.08))
     ps = [o]
     nx, nz = L / 2 + 0.012, T * 0.42
@@ -461,7 +469,7 @@ def tarp_stack():
     t.data.transform(Matrix.Diagonal((1.62, 1.36, 1, 1)) )
     for v in t.data.vertices:
         v.co.z += 0.012 * noise.noise(v.co * 3)
-    decal(t, lambda p, n: (p.x * 1.4, p.y * 1.4))
+    decal(t, lambda p, n: (p.x * 4, p.y * 4))
     c = t.modifiers.new("cloth", "CLOTH")
     c.settings.quality = 5
     c.settings.mass = 0.35

@@ -94,6 +94,9 @@ Second Credit stands on the work of many people. Everything below is free and op
   load the community collections they have, locally.
 - The keeper is built on the shared humanoid rig by `tools/blender/crates_keeper.py`, the warehouse by
   `tools/blender/crates_models.py`; sound effects, the harbour ambience and the theme are synthesised by `tools/audio/`.
+- Photographed surfaces (CC0 1.0, thank you): planks, floorboards, bricks, cobbles, stone, hessian, rust and the
+  `small_harbour_sunset` HDRI from Poly Haven; iron, paint, leather, scratches, fingerprints and smears from ambientCG.
+  The full list is in `godot/games/crates/art/textures/README.md`; packed by `tools/art_crates_textures.py`.
 
 ## Game 12 (Nightbite, working title)
 

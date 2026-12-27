@@ -52,7 +52,7 @@ func _ready() -> void:
 	add_child(we)
 	var sun := DirectionalLight3D.new()  # the last of the sun, low over the quay
 	sun.rotation_degrees = Vector3(-33, 58, 0)
-	sun.light_color = Color(1.0, 0.8, 0.6)
+	sun.light_color = Color(1.0, 0.85, 0.69)
 	sun.light_energy = 4.4
 	sun.light_angular_distance = 0.6
 	sun.shadow_enabled = true
@@ -125,8 +125,8 @@ func _on_puzzle(e: CratesEngine) -> void:
 		n.position = Vector3(g.x, 0.01, g.y)
 		_board.add_child(n)
 		var l := OmniLight3D.new()
-		l.light_color = Color(1.0, 0.55, 0.2)
-		l.light_energy = 0.5
+		l.light_color = Color(1.0, 0.5, 0.18)
+		l.light_energy = 0.22
 		l.omni_range = 1.1
 		l.position = Vector3(g.x, 0.3, g.y)
 		_board.add_child(l)
@@ -195,6 +195,7 @@ func _build_warehouse(lv: CratesLevel) -> void:
 	water.position = Vector3(lv.w * 0.5, -0.75, QUAY_Z - 45.0)
 	var wmat := ShaderMaterial.new()
 	wmat.shader = WATER
+	wmat.set_shader_parameter("quay_z", QUAY_Z - 0.3)
 	water.material_override = wmat
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_board.add_child(water)
@@ -253,7 +254,7 @@ func _dress_quay(lv: CratesLevel) -> void:
 			n.rotation.y = rng.randf() * TAU
 			if kind == "barrel_down":            # rolled on its side
 				n.rotation.x = PI * 0.5
-				n.position += Vector3(sin(n.rotation.y), 0, cos(n.rotation.y)) * -0.37 + Vector3(0, 0.27, 0)
+				n.position += Vector3(sin(n.rotation.y), 0, cos(n.rotation.y)) * -0.37 + Vector3(0, 0.258, 0)
 			elif kind == "barrel":
 				n.scale = Vector3.ONE * rng.randf_range(0.82, 1.06)
 			_board.add_child(n)
@@ -268,8 +269,9 @@ func _dress_quay(lv: CratesLevel) -> void:
 		_board.add_child(lp)
 		var l := OmniLight3D.new()
 		l.light_color = Color(1.0, 0.68, 0.36)
-		l.light_energy = 1.1
+		l.light_energy = 1.8
 		l.light_size = 0.06
+		l.light_specular = 0.15
 		l.omni_range = 5.5
 		l.omni_attenuation = 1.4
 		l.position = corner + Vector3(0, 1.72, 0)
