@@ -51,4 +51,5 @@ else
 fi
 [ $rc -eq 0 ] || echo "godot exited with $rc" >&2
 grep -iE "^(ERROR|SCRIPT ERROR|WARNING)" "$log" | grep -v "V-Sync" >&2 || true
+grep -h "^capture:" "$log" || true
 ls "$out"/frame*.png 2>/dev/null || { echo "no frames written; log:" >&2; tail -20 "$log" >&2; exit 1; }

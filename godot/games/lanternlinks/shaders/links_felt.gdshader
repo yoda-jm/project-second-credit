@@ -3,8 +3,11 @@
 shader_type spatial;
 render_mode cull_back;
 
-uniform vec3 felt_a : source_color = vec3(0.09, 0.36, 0.17);
-uniform vec3 felt_b : source_color = vec3(0.12, 0.43, 0.2);
+uniform vec3 felt_a : source_color = vec3(0.06, 0.165, 0.065);
+uniform vec3 felt_b : source_color = vec3(0.07, 0.185, 0.075);
+uniform sampler2D cloud : filter_linear_mipmap, repeat_enable;
+uniform sampler2D turf : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D turf_n : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec4 holes[5];
 varying vec3 wpos;
 
@@ -17,6 +20,8 @@ float vnoise(vec2 p) {
 
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	TANGENT = normalize(vec3(1.0, 0.0, 0.0) - NORMAL * NORMAL.x);      // the scan lies along the world, not each cell
+	BINORMAL = -normalize(vec3(0.0, 0.0, 1.0) - NORMAL * NORMAL.z);
 }
 
 void fragment() {
@@ -26,31 +31,37 @@ void fragment() {
 			discard;
 		}
 	}
-	// mowing stripes, 0.5 m wide, very soft
-	float stripe = smoothstep(0.35, 0.65, 0.5 + 0.5 * sin(p.x * 6.2832 + 0.3 * sin(p.y * 1.3)));
-	vec3 c = mix(felt_a, felt_b, stripe * 0.6);
-	// fibres: fine noise at two scales
-	float n1 = vnoise(p * 180.0);
-	float n2 = vnoise(p * 23.0);
-	c *= 0.86 + 0.18 * n1 + 0.1 * (n2 - 0.5);
-	// wear: slightly paler around the cup where everyone putts
-	float wear = 0.0;
+	// lengths of carpet 1 m wide laid side by side, their pile leaning one way or the other
+	float seam_x = abs(fract(p.y * 1.0 + 0.5) - 0.5);
+	float lay = hash(vec2(floor(p.y + 0.5), 3.0));
+	vec3 c = mix(felt_a, felt_b, lay);
+	// the tufts, one scan at two places so they never line up twice
+	vec2 tq = p * vec2(2.4, 3.4);
+	float pick = smoothstep(0.4, 0.6, texture(cloud, p * 0.27 + 0.6).r);
+	float pile = mix(texture(turf, tq).r, texture(turf, tq * 1.07 + 0.37).r, pick);
+	float n2 = texture(cloud, p * 1.7).r;
+	float n3 = texture(cloud, p * 0.19).r * 0.65 + texture(cloud, p.yx * 0.61 + 0.3).r * 0.35;
+	c *= (0.12 + 1.75 * pile) * (0.9 + 0.2 * n2);
+	// feet and rain: paler, greyer, dustier where people stand; darker damp patches
+	float wear = smoothstep(0.5, 0.95, n3) * 0.35;
 	if (holes[0].z > 0.0) {
-		wear = smoothstep(0.9, 0.15, distance(p, holes[0].xy)) * 0.08;
+		wear += smoothstep(1.0, 0.15, distance(p, holes[0].xy)) * 0.35;
 	}
-	c = mix(c, c * 1.25 + vec3(0.02, 0.03, 0.0), wear);
+	float g = dot(c, vec3(0.3, 0.6, 0.1));
+	c = mix(c, vec3(g) * vec3(0.95, 1.3, 0.8) + vec3(0.006, 0.008, 0.004), wear);
+	c *= mix(1.0, 0.85, smoothstep(0.5, 0.2, n3));
+	c *= mix(0.6, 1.0, smoothstep(0.0, 0.006, seam_x));
+	// grit and bits of leaf blown on
+	vec2 gi = floor(p * 38.0);
+	float bit = step(0.994, hash(gi)) * smoothstep(0.1 + 0.25 * hash(gi + 9.0), 0.08, length((fract(p * 38.0) - 0.5) * vec2(1.0, 1.8 + hash(gi + 2.0))));
+	c = mix(c, vec3(0.13, 0.085, 0.035) * (0.6 + hash(gi + 5.0)), bit);
 	ALBEDO = c;
-	ROUGHNESS = 0.85 - 0.1 * stripe;
-	SPECULAR = 0.3;
-	// the pile's micro normal
-	float e = 1.0 / 180.0;
-	float nx = vnoise((p + vec2(e, 0.0)) * 180.0) - n1;
-	float ny = vnoise((p + vec2(0.0, e)) * 180.0) - n1;
-	NORMAL_MAP = normalize(vec3(-nx * 1.6, -ny * 1.6, 1.0)) * 0.5 + 0.5;
-	NORMAL_MAP_DEPTH = 0.6;
+	ROUGHNESS = 0.9;
+	SPECULAR = 0.2;
+	NORMAL_MAP = mix(texture(turf_n, tq).rgb, texture(turf_n, tq * 1.07 + 0.37).rgb, pick);
+	NORMAL_MAP_DEPTH = 0.5;
 	// sheen: pile catches light at grazing angles
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
-	BACKLIGHT = vec3(0.05, 0.12, 0.05);
-	RIM = fres * 0.5;
+	RIM = fres * 0.35;
 	RIM_TINT = 0.6;
 }

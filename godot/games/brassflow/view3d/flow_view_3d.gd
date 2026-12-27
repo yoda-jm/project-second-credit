@@ -53,11 +53,9 @@ var _time := 0.0
 var _shake := 0.0
 var _punch := 0.0
 var _punch_at := Vector3.ZERO
-var _sweep := 0.0
 var _cam_pos := Vector3.ZERO
 var _cam_look := Vector3.ZERO
 var _lean := Vector3.ZERO
-var _celebrate := 0.0
 var _flung: Array[Dictionary] = []
 var _feed_gear: Node3D
 var _feed_spin := 0.0
@@ -71,7 +69,34 @@ var _flywheel: Node3D
 var _fly_speed := 0.0
 var _inlet_arrow: MeshInstance3D
 var _inlet_base := Vector3.ZERO
+var _piece_count := 0
 var _twist := 0.0              ## the front piece's quarter turn, easing out
+
+
+var _aa := []
+var _finale: FlowFinale
+var _tags: Array = []
+var _lens: CameraAttributesPractical
+
+
+## Fine brass edges crawl under multisampling alone: this game resolves them over time instead (Forward+ only).
+func _enter_tree() -> void:
+	if Look.compat():
+		return
+	var v := get_viewport()
+	_aa = [v.use_taa, v.msaa_3d, v.screen_space_aa]
+	v.use_taa = true
+	v.msaa_3d = Viewport.MSAA_DISABLED
+	v.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+
+
+func _exit_tree() -> void:
+	Engine.time_scale = 1.0
+	if not _aa.is_empty():
+		var v := get_viewport()
+		v.use_taa = _aa[0]
+		v.msaa_3d = _aa[1]
+		v.screen_space_aa = _aa[2]
 
 
 func _ready() -> void:
@@ -206,7 +231,9 @@ func _tube(curve: Callable) -> ArrayMesh:
 func _model(name: String) -> Node3D:
 	var path := M + name + ".glb"
 	if ResourceLoader.exists(path):
-		return (load(path) as PackedScene).instantiate()
+		var n := (load(path) as PackedScene).instantiate() as Node3D
+		FlowPhotoMat.dress(n, name)
+		return n
 	return null
 
 
@@ -271,6 +298,8 @@ func _piece_node(piece: String) -> Node3D:
 				gp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				root.set_meta(gn, gp)
 		n.rotation.y = turns(piece) * PI * 0.5
+		_piece_count += 1
+		FlowPhotoMat.set_seed(n, fmod(_piece_count * 0.377, 7.0))
 	root.add_child(n)
 	return root
 
@@ -325,7 +354,7 @@ func _on_level(e: FlowEngine) -> void:
 	_pieces.clear()
 	_glows.clear()
 	_queue.clear()
-	_celebrate = 0.0
+	_end_finale()
 	_head_light.light_energy = 0.0
 	# the board: the workshop has its own bed, grid and frame; else an inset grid of tiles in a brass frame
 	if _shop == null:
@@ -397,6 +426,7 @@ func _build_level(e: FlowEngine) -> void:
 	if _outlet:
 		_outlet.material_override = _glow_mat
 		_outlet.set_instance_shader_parameter("fill", 0.0)
+	_tank_light(sh)
 	_build_engine(e)
 	# the cursor
 	_cursor = _model("cursor")
@@ -415,13 +445,26 @@ func _build_level(e: FlowEngine) -> void:
 		_place_camera(1.0, true)
 
 
+## The liquid lights the brass, the plate and the leather round its tank.
+func _tank_light(at: Node3D) -> OmniLight3D:
+	var l := OmniLight3D.new()
+	l.light_color = Color(0.3, 1.0, 0.66)
+	l.light_energy = 0.9
+	l.omni_range = 2.4
+	l.omni_attenuation = 1.4
+	l.position = Vector3(0, 0.5, 0)
+	l.light_specular = 0.4
+	at.add_child(l)
+	return l
+
+
 ## The engine the glow must reach: a second boiler, empty, its port turned to the inlet, a flywheel that spins up
 ## when the glow arrives, a glowing arrow on the floor into the inlet and its name over it.
 func _build_engine(e: FlowEngine) -> void:
 	var holder := Node3D.new()
 	holder.position = _cell_pos(e.exit_cell)
 	_board.add_child(holder)
-	var body := _model("source")
+	var body := _model("engine")
 	if body == null:
 		body = Node3D.new()
 		var tank := _cyl(0.35, 1.0, COPPER)
@@ -437,22 +480,12 @@ func _build_engine(e: FlowEngine) -> void:
 		og.material_override = _glow_mat
 		og.set_instance_shader_parameter("fill", 0.0)
 		_exit_port = og
-	# the flywheel on top, copper with brass spokes
-	_flywheel = Node3D.new()
-	_flywheel.position = Vector3(0, 1.35, 0)
-	_flywheel.rotation.x = PI * 0.5
-	var rim := MeshInstance3D.new()
-	var tm := TorusMesh.new()
-	tm.inner_radius = 0.3
-	tm.outer_radius = 0.38
-	rim.mesh = tm
-	rim.material_override = _mat(COPPER, 0.25, 1.0)
-	_flywheel.add_child(rim)
-	for k in 3:
-		var sp := _box(Vector3(0.62, 0.04, 0.05), BRASS, 0.3, 1.0)
-		sp.rotation.y = k * PI / 3.0
-		_flywheel.add_child(sp)
-	holder.add_child(_flywheel)
+	# the flywheel on its bearings over the dome; it faces the player whichever way the port points
+	var stand := _model("engine_wheel")
+	_flywheel = null
+	if stand:
+		holder.add_child(stand)
+		_flywheel = stand.find_child("flywheel", true, false) as Node3D
 	_fly_speed = 0.0
 	# the arrow into the inlet, on the feed cell's side of the engine
 	var d: Vector2i = F.DIRS[e.exit_dir]
@@ -478,10 +511,12 @@ func _build_engine(e: FlowEngine) -> void:
 	tag.outline_modulate = Color(0.2, 0.08, 0.0)
 	tag.modulate = Color(1.0, 0.8, 0.4)
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	tag.position = Vector3(0, 1.95, 0)
+	tag.position = Vector3(0, 2.1, 0)
+	_tags = [tag]
 	holder.add_child(tag)
 	var src := tag.duplicate() as Label3D
 	src.text = "BOILER"
+	_tags.append(src)
 	src.modulate = Color(0.55, 1.0, 0.75)
 	src.position = _cell_pos(e.source) + Vector3(0, 1.75, 0)
 	_board.add_child(src)
@@ -490,7 +525,8 @@ func _build_engine(e: FlowEngine) -> void:
 func _push_queue(piece: String, slot: int, drop: bool) -> void:
 	var n := _piece_node(piece)
 	n.scale = Vector3.ONE * 0.8
-	n.position = _slot_pos(slot) + (Vector3(0, 2.5, -1.5) if drop else Vector3.ZERO)
+	# a new one comes out of the hopper's mouth, one step behind the last
+	n.position = _slot_pos(slot + 1 if drop else slot)
 	_board.add_child(n)
 	_queue.append({"node": n, "piece": piece})
 
@@ -530,7 +566,7 @@ func _on_event(kind: String, d: Dictionary) -> void:
 			_shake = maxf(_shake, 0.25)
 		"flow_start":
 			var p := _cell_pos(e.source) + Vector3(0, 1.0, 0)
-			_fx.burst(p, Color(0.9, 0.9, 0.85), 10, 1.0, 1.0, 0.1, 0.0, 1.0, 1.0, "smoke")
+			_fx.burst(p, Color(0.8, 0.8, 0.76, 0.13), 26, 0.8, 1.3, 0.06, 0.0, 1.0, 1.0, "smoke")
 			_fx.flash(_cell_pos(e.source), GLOW, 2.0)
 			_shake = maxf(_shake, 0.3)
 		"fill":
@@ -563,24 +599,14 @@ func _on_event(kind: String, d: Dictionary) -> void:
 			_board.add_child(s)
 			create_tween().tween_property(s, "scale", Vector3.ONE, 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			_fx.burst(p + Vector3(0, 0.3, 0), GLOW, 60, 5.0, 1.0, 0.08, 1.0, -12.0, 1.0, "glow")
-			_fx.burst(p + Vector3(0, 0.4, 0), Color(0.9, 0.95, 0.9), 14, 1.5, 1.4, 0.25, 0.0, 1.0, 1.0, "smoke")
+			_fx.burst(p + Vector3(0, 0.4, 0), Color(0.8, 0.86, 0.8, 0.16), 26, 1.3, 1.5, 0.12, 0.0, 1.0, 1.0, "smoke")
 			_fx.flash(p, GLOW, 4.0)
 			_shake = 1.0
 			_punch = 0.8
 			_punch_at = p
 			_head_light.position = p + Vector3(0, 0.5, 0)
 		"passed":
-			_fly_speed = 14.0
-			if _exit_tank:
-				create_tween().tween_property(_exit_tank, "scale:y", 1.0, 0.8)
-			var xp := _cell_pos(e.exit_cell) + Vector3(0, 1.2, 0)
-			_fx.burst(xp, Color(0.9, 0.95, 0.9), 16, 1.6, 1.4, 0.18, 0.0, 2.0, 1.0, "smoke")
-			_fx.burst(xp, Color(1.0, 0.85, 0.35), 50, 5.0, 1.0, 0.08, 1.0, -6.0, 1.0, "glow")
-			_fx.flash(xp, GLOW, 4.0)
-			_punch = 0.8
-			_punch_at = xp
-			_sweep = 1.0
-			_celebrate = 3.0
+			_start_finale(e)
 			if _shop:
 				_shop.call("alarm", 0.0)
 		"failed":
@@ -598,7 +624,6 @@ func _process(delta: float) -> void:
 	_time += delta
 	_shake = maxf(0.0, _shake - delta * 1.6)
 	_punch = maxf(0.0, _punch - delta)
-	_sweep = maxf(0.0, _sweep - delta * 0.4)
 	var e := game.engine
 	if e == null or _board == null:
 		return
@@ -608,7 +633,7 @@ func _process(delta: float) -> void:
 	_place_cursor(e, delta)
 	_place_machinery(e, delta)
 	_alarm(e)
-	_celebration(e, delta)
+	_play_finale(e, delta)
 	for f in _flung:
 		f["t"] += delta
 		var n: Node3D = f["node"]
@@ -646,7 +671,9 @@ func _place_pieces(_e: FlowEngine, delta: float) -> void:
 func _place_queue(delta: float) -> void:
 	for i in _queue.size():
 		var n: Node3D = _queue[i]["node"]
-		n.position = n.position.lerp(_slot_pos(i), minf(1.0, delta * 12.0))
+		# the whole queue rolls forward together, quicker if the player is ahead of it
+		var to := _slot_pos(i)
+		n.position = n.position.move_toward(to, delta * maxf(2.2, n.position.distance_to(to) * 7.0))
 		if i > 0:
 			n.rotation.y = 0.0
 
@@ -660,15 +687,18 @@ func _place_machinery(e: FlowEngine, delta: float) -> void:
 		_feed_gear.rotation.x -= _feed_spin * 9.0 * delta
 	if _tank:
 		var left := 1.0 - 0.75 * clampf(float(e.filled) / e.length, 0.0, 1.0) if e.flowing else 1.0
+		if _finale:  # full again at the rewind, then down as the glow runs
+			left = 1.0 - 0.75 * _finale.head() / _finale.steps.size()
 		_tank.scale.y = lerpf(_tank.scale.y, left, minf(1.0, delta * 3.0))
 	if _flywheel:
-		_fly_speed = maxf(0.6, _fly_speed - delta * 1.5) if e.reached else 0.6
+		var on := e.reached and (_finale == null or _finale.arrived)
+		_fly_speed = move_toward(_fly_speed, 10.0 if on else 0.6, delta * (4.0 if on else 8.0))
 		_flywheel.rotate_object_local(Vector3.UP, _fly_speed * delta)
 	if _inlet_arrow:
 		_inlet_arrow.position = _inlet_base * (1.0 + 0.12 * sin(_time * 5.0))
 		_inlet_arrow.visible = not e.reached
 	if _exit_port:
-		_exit_port.set_instance_shader_parameter("fill", 1.0 if e.reached else 0.0)
+		_exit_port.set_instance_shader_parameter("fill", 1.0 if e.reached and (_finale == null or _finale.arrived) else 0.0)
 		_exit_port.set_instance_shader_parameter("reverse", 1.0)
 	_twist = lerpf(_twist, 0.0, minf(1.0, delta * 14.0))
 	if not _queue.is_empty():
@@ -679,6 +709,8 @@ func _place_machinery(e: FlowEngine, delta: float) -> void:
 		var f := 0.0
 		if e.flowing:
 			f = e.progress if e.head == e.source and e.phase == F.Phase.PLAY else 1.0
+			if _finale:
+				f = clampf(_finale.head(), 0.0, 1.0)
 		_outlet.set_instance_shader_parameter("fill", f)
 
 
@@ -693,13 +725,18 @@ func _place_glow(e: FlowEngine) -> void:
 			var f := 1.0
 			if e.flowing and c == e.head and enter == e.head_from and e.phase == F.Phase.PLAY:
 				f = e.progress
+			if _finale:
+				f = _finale.fill(c, enter)
 			var g: GeometryInstance3D = _glows[key][0]
 			g.set_instance_shader_parameter("fill", f)
 			g.set_instance_shader_parameter("reverse", 1.0 if _glows[key][1] else 0.0)
 	_glow_mat.set_shader_parameter("speed", 4.0 if e.fast else 1.0)
-	if e.flowing and e.phase == F.Phase.PLAY:
+	if _finale:
+		_head_light.light_energy = lerpf(_head_light.light_energy, 1.4, 0.1)
+		_head_light.position = _finale.point(_finale.head() - 0.35) + Vector3(0, 0.75, 0)
+	elif e.flowing and e.phase == F.Phase.PLAY:
 		_head_light.light_energy = lerpf(_head_light.light_energy, 2.2, 0.1)
-		_head_light.position = _head_point(e) + Vector3(0, 0.35, 0)
+		_head_light.position = _head_point(e) + Vector3(0, 0.75, 0)
 	elif e.phase == F.Phase.PLAY:
 		_head_light.light_energy = 0.0
 
@@ -800,26 +837,71 @@ func _alarm(e: FlowEngine) -> void:
 	_shop.call("alarm", a)
 
 
-## A finished pipeline lights up end to end, sparks rising from each piece in turn.
-func _celebration(e: FlowEngine, delta: float) -> void:
-	if _celebrate <= 0.0:
+## The end of a passed level (see FlowFinale). The clean shot has no names or cursor over it, and a shallow focus.
+func _start_finale(e: FlowEngine) -> void:
+	_finale = FlowFinale.new(e)
+	game.finale_left = _finale.length()
+	game.finale_arrived = false
+	game.finale_rewind = true
+	for l in _tags:
+		(l as Node3D).visible = false
+	if not Look.compat():
+		_lens = CameraAttributesPractical.new()
+		_lens.dof_blur_far_enabled = true
+		_lens.dof_blur_amount = 0.05
+		camera.attributes = _lens
+
+
+func _end_finale() -> void:
+	if _finale == null:
 		return
-	var before := _celebrate
-	_celebrate -= delta
-	var cells: Array = e.grid.keys().filter(func(c): return not (e.grid[c]["filled"] as Array).is_empty())
-	cells.sort_custom(func(a, b): return a.x + a.y < b.x + b.y)
-	var n := cells.size()
-	for i in n:
-		var at := 3.0 - 2.0 * float(i) / maxi(1, n)
-		if before > at and _celebrate <= at:
-			var p := _cell_pos(cells[i]) + Vector3(0, 0.4, 0)
-			_fx.burst(p, GLOW if i % 2 == 0 else Color(1.0, 0.8, 0.35), 14, 3.0, 0.8, 0.06, 1.0, -3.0, 1.0, "glow")
-			if _pieces.has(cells[i]):
-				_pieces[cells[i]]["pulse"] = 1.0
+	_finale = null
+	Engine.time_scale = 1.0
+	game.finale_left = 0.0
+	camera.attributes = null
+	camera.fov = 36
+	_tags.clear()
+
+
+func _play_finale(e: FlowEngine, delta: float) -> void:
+	if _finale == null:
+		return
+	_finale.t += delta
+	game.finale_rewind = _finale.t < FlowFinale.REWIND
+	game.finale_clock = _finale.run * _finale.head() / maxf(1.0, _finale.steps.size()) if game.finale_rewind else _finale.t - FlowFinale.REWIND
+	if not _finale.arrived and _finale.t >= FlowFinale.REWIND + _finale.run:
+		_finale.arrived = true
+		game.finale_arrived = true
+		_arrive(e)
+		# the moment itself in slow motion
+		Engine.time_scale = 0.35
+		create_tween().tween_property(Engine, "time_scale", 1.0, 0.5).set_delay(0.45)
+
+
+## The glow is in: the tank fills, steam and sparks, the wheel starts to turn.
+func _arrive(e: FlowEngine) -> void:
+	if _exit_tank:
+		create_tween().tween_property(_exit_tank, "scale:y", 1.0, 1.4).set_trans(Tween.TRANS_SINE)
+	var xp := _cell_pos(e.exit_cell) + Vector3(0, 1.2, 0)
+	_fx.burst(xp + Vector3(-0.3, -0.1, -0.2), Color(0.75, 0.76, 0.74, 0.12), 24, 0.8, 1.4, 0.05, 0.0, 1.2, 1.0, "smoke")
+	_fx.burst(xp - Vector3(0, 0.9, -0.3), Color(1.0, 0.8, 0.45), 16, 2.6, 0.7, 0.012, 1.0, -6.0, 1.0, "glow")
+	_fx.flash(_cell_pos(e.exit_cell) + Vector3(0, 0.6, 0), GLOW, 2.0)
 
 
 func _place_camera(delta: float, snap := false) -> void:
 	var e := game.engine
+	if _finale:
+		var shot := _finale.camera()
+		var ease_in := minf(1.0, delta * lerpf(2.5, 9.0, smoothstep(0.6, 2.2, _finale.t)))
+		_cam_pos = _cam_pos.lerp(shot[0], ease_in)
+		_cam_look = _cam_look.lerp(shot[1], ease_in)
+		camera.fov = lerpf(camera.fov, shot[2], ease_in)
+		if _lens:
+			_lens.dof_blur_far_distance = _cam_pos.distance_to(_cam_look) + 0.9
+			_lens.dof_blur_far_transition = 3.0
+		camera.position = _cam_pos
+		camera.look_at(_cam_look, Vector3.UP)
+		return
 	var aspect := get_viewport().get_visible_rect().size.aspect()
 	var half_v := tan(deg_to_rad(camera.fov * 0.5))
 	# the board a little left of centre: the map of the board sits at the bottom right
@@ -838,10 +920,6 @@ func _place_camera(delta: float, snap := false) -> void:
 		var k := sin(_punch / 0.8 * PI) * 0.18
 		look = look.lerp(_punch_at, k)
 		pos = pos.lerp(_punch_at + off * 0.6, k)
-	if _sweep > 0.0:
-		var k := sin(_sweep * PI)
-		var a := (1.0 - _sweep) * TAU * 0.12
-		pos = look + Vector3(sin(a) * cos(el), sin(el) - 0.12 * k, cos(a) * cos(el)) * dist * (1.0 - 0.15 * k)
 	var j := Vector3(sin(_time * 47.0), cos(_time * 41.0), 0) * _shake * _shake * (0.12 if Settings.camera_shake else 0.0)
 	var k2 := 1.0 if snap else minf(1.0, delta * 3.0)
 	_cam_pos = _cam_pos.lerp(pos, k2)

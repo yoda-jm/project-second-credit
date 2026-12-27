@@ -1,39 +1,49 @@
-// Tinplate Turbo board ground: the theme's texture with broad two-tone patches, an optional mown stripe, worn paths
-// and a darker rim towards the board's edge. Our own shader (CC BY-SA 4.0); the textures are the shared CC0 ones.
 shader_type spatial;
-
-uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable;
-uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap, repeat_enable;
-uniform vec4 tint : source_color = vec4(1.0);
-uniform vec4 patch_col : source_color = vec4(0.8, 0.9, 0.5, 1.0);
-uniform float patch_amount = 0.35;
-uniform float stripes = 0.0;
-uniform float tex_scale = 0.12;
-uniform float plain = 0.0;          // 1: no texture colour (snow)
+// Tinplate Turbo board: the ground scan laid twice at odds so it never repeats, lighter and darker by broad clouds, an
+// optional second colour, trodden along the board's rim. Ours (CC BY-SA 4.0).
+uniform sampler2D t_col : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D t_nrm : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D t_rgh : filter_linear_mipmap, repeat_enable;
+uniform sampler2D cloud : filter_linear_mipmap, repeat_enable;
+uniform vec3 tint : source_color = vec3(1.0);
+uniform vec3 other : source_color = vec3(0.5);
+uniform float other_amount = 0.0;
+uniform float tile = 0.1;
+uniform float twice = 1.0;          // 0 for planks and setts, which must stay in line
+uniform float bump = 1.0;
+uniform float wet = 0.0;
+uniform float sheen = 0.2;
+uniform float snow = 0.0;
 uniform vec2 board_min = vec2(-9.0, -6.5);
 uniform vec2 board_max = vec2(57.0, 34.5);
+varying vec3 w;
 
-varying vec3 wpos;
-
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float noise(vec2 p) {
-	vec2 i = floor(p); vec2 f = fract(p);
-	vec2 u = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y);
+void vertex() {
+	w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	TANGENT = vec3(1.0, 0.0, 0.0);
+	BINORMAL = vec3(0.0, 0.0, -1.0);
 }
 
-void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
-
 void fragment() {
-	vec2 uv = wpos.xz * tex_scale;
-	vec3 base = mix(texture(albedo_tex, uv).rgb, vec3(1.0), plain) * tint.rgb;
-	float n = noise(wpos.xz * 0.09) * 0.65 + noise(wpos.xz * 0.27) * 0.35;
-	base = mix(base, base * patch_col.rgb * 1.3, smoothstep(0.45, 0.7, n) * patch_amount);
-	base *= 1.0 + stripes * 0.07 * (step(0.5, fract(wpos.x * 0.25)) * 2.0 - 1.0);
-	// darker towards the board's rim
-	vec2 e = min(wpos.xz - board_min, board_max - wpos.xz);
-	base *= mix(0.78, 1.0, smoothstep(0.0, 4.0, min(e.x, e.y)));
-	ALBEDO = base;
-	NORMAL_MAP = texture(normal_tex, uv).rgb;
-	ROUGHNESS = mix(0.9, 0.75, plain);
+	vec2 p = w.xz * tile;
+	vec2 q = vec2(-p.y, p.x) * 0.83 + 0.37;
+	float big = texture(cloud, w.xz * 0.019).r;
+	float mid = texture(cloud, w.xz * 0.11 + 0.2).r;
+	float m = smoothstep(0.42, 0.58, big * 0.6 + mid * 0.4) * twice;
+	vec3 col = mix(texture(t_col, p).rgb, texture(t_col, q).rgb, m);
+	vec3 n1 = texture(t_nrm, p).rgb;
+	vec3 n2 = texture(t_nrm, q).rgb;
+	n2.xy = vec2(n2.y, 1.0 - n2.x);
+	col = min(col, vec3(0.62, 0.5, 0.4) + snow);      // no shell or straw brighter than the light allows
+	float l = dot(col, vec3(0.3, 0.55, 0.15));
+	col = mix(col, other * l * 2.6, other_amount * smoothstep(0.35, 0.65, mid * 0.5 + texture(cloud, w.zx * 0.047).r * 0.5));
+	col *= tint * (0.62 + 0.76 * big) * (0.8 + 0.4 * mid);
+	vec2 e = min(w.xz - board_min, board_max - w.xz);
+	col *= mix(0.55, 1.0, smoothstep(0.0, 2.5, min(e.x, e.y) + mid));
+	float pool = wet * smoothstep(0.5, 0.66, big * 0.5 + mid * 0.5);
+	ALBEDO = col * mix(1.0, 0.55, pool);
+	NORMAL_MAP = mix(n1, n2, m);
+	NORMAL_MAP_DEPTH = bump * (1.0 - 0.8 * pool);
+	ROUGHNESS = mix(0.72 + 0.28 * texture(t_rgh, p).r, 0.13, pool);
+	SPECULAR = mix(sheen, 0.5, pool);
 }

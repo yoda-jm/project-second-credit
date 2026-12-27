@@ -73,7 +73,7 @@ func _process(delta: float) -> void:
 	_t -= delta
 	if _solved_t >= 0.0:
 		_solved_t += delta
-		if _solved_t > (3.0 if demo else 99.0):
+		if _solved_t > (7.0 if demo else INF):
 			start((index + 1) % puzzles.size())
 		return
 	if not _queue.is_empty():

@@ -94,6 +94,9 @@ Second Credit stands on the work of many people. Everything below is free and op
   load the community collections they have, locally.
 - The keeper is built on the shared humanoid rig by `tools/blender/crates_keeper.py`, the warehouse by
   `tools/blender/crates_models.py`; sound effects, the harbour ambience and the theme are synthesised by `tools/audio/`.
+- Photographed surfaces (CC0 1.0, thank you): planks, floorboards, bricks, cobbles, stone, hessian, rust and the
+  `small_harbour_sunset` HDRI from Poly Haven; iron, paint, leather, scratches, fingerprints and smears from ambientCG.
+  The full list is in `godot/games/crates/art/textures/README.md`; packed by `tools/art_crates_textures.py`.
 
 ## Game 12 (Nightbite, working title)
 
@@ -153,9 +156,13 @@ Second Credit stands on the work of many people. Everything below is free and op
 
 - Inspired by *Rick Dangerous* (Core Design, 1989). None of its code, graphics, sounds, music or levels are in this
   repo: the explorer, the temple automatons, our levels and the score are original.
-- The explorer is built on the shared humanoid rig; models by `tools/blender/relic_models.py`; levels drawn by a
+- The explorer is built on the shared humanoid rig; characters by `tools/blender/relic_models.py`; levels drawn by a
   script (in the scratchpad history) into `godot/games/relic/levels/temple.relic`; sound effects and music by
   `tools/audio/relic_sfx.py` and `relic_music.py`.
+- The temple's stones, traps and treasures are built by `tools/blender/relic_stone.py`. Photographed surfaces, plants,
+  mossy rocks and boxes (CC0 1.0, thank you) from Poly Haven, with the `castle_zavelstein_cellar` and `mossy_forest`
+  HDRIs; iron, leather, scratches, fingerprints and smears from ambientCG. The full list is in
+  `godot/games/relic/art/textures/README.md`; packed by `tools/art_relic_textures.py`.
 
 ## Game 20 (Henhouse Heist, working title)
 
@@ -210,8 +217,12 @@ Second Credit stands on the work of many people. Everything below is free and op
   holes, code, graphics or sounds are in this repo: the nine holes of the Lantern Garden, the garden and its props,
   the sounds and the music are our own.
 - Props by `tools/blender/lanternlinks_models.py`; the course's felt, rails, beds, water, pipes and loop are built in
-  the game from the hole files (`godot/games/lanternlinks/view3d/links_course.gd`), the sky adapted from Jelly Spike's;
-  sound effects and music by `tools/audio/lanternlinks_sfx.py` and `lanternlinks_music.py`.
+  the game from the hole files (`godot/games/lanternlinks/view3d/links_course.gd`), the
+  grading of the sky and the lawn are shaders of ours; sound effects and music by `tools/audio/lanternlinks_sfx.py` and
+  `lanternlinks_music.py`.
+- Photographed surfaces, the park's panorama, trees, shrubs, flowers, rocks and the bench come from Poly Haven and
+  ambientCG (all CC0 1.0), prepared by `tools/blender/lantern_garden.py` and `tools/art_lanternlinks_textures.py`; the
+  full list is in `godot/games/lanternlinks/art/textures/README.md`.
 
 ## Game 27 (Marble Drift, working title)
 
@@ -235,6 +246,9 @@ Second Credit stands on the work of many people. Everything below is free and op
   repo: the pieces, the workshop, the rules' tuning and the music are our own.
 - Models by `tools/blender/brassflow_models.py`; the glow written as a shader (`godot/games/brassflow/shaders/`);
   sound effects and music by `tools/audio/brassflow_sfx.py` and `brassflow_music.py`.
+- Photographed surfaces (CC0 1.0, thank you): brass, copper, steel, iron, paint, leather, paper, scratches, fingerprints
+  and smears from ambientCG; the bench wood, the bricks and the `artist_workshop` HDRI from Poly Haven. The full list is
+  in `godot/games/brassflow/art/textures/README.md`; packed by `tools/art_brassflow_textures.py`.
 
 ## Game 30 (Ridgefire, working title)
 
@@ -250,6 +264,9 @@ Second Credit stands on the work of many people. Everything below is free and op
   repo: the six tracks (`tools/tinplate_tracks.py`), the tin cars, the dioramas and the music are our own.
 - Models by `tools/blender/tinplate_models.py`; the road and barriers written as shaders
   (`godot/games/tinplate/shaders/`); sound effects and music by `tools/audio/tinplate_sfx.py` and `tinplate_music.py`.
+- Photographed surfaces, the workshop's light, trees and boulders come from Poly Haven and ambientCG (all CC0 1.0),
+  prepared by `tools/blender/tinplate_scans.py` and `tools/art_tinplate_textures.py`; the full list is in
+  `godot/games/tinplate/art/textures/README.md`.
 
 ## Game 32 (Tunnel Pop, working title)
 

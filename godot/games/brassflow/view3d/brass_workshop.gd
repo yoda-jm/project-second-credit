@@ -48,17 +48,16 @@ var _fluid: ShaderMaterial
 var _moon_spots: Array[SpotLight3D] = []
 
 
-## The environment the view applies. Keys as PopBackdrop.environment_for: sky_top, sky_horizon, ground_horizon,
-## ground_bottom (a ProceduralSkyMaterial for ambient and reflections: warm, the room hides the background),
+## The environment the view applies. Keys as PopBackdrop.environment_for: env_energy, env_turn (the photographed
+## workshop that lights the scene and shows in the metal: its strength, and its turn in degrees),
 ## sun_color, sun_rotation (degrees, the key light over the bench: a warm work light from the upper left front),
 ## sun_energy, ambient_color, ambient_energy, fog_color, fog_density, fog_sun_scatter, exposure, glow_intensity,
 ## glow_threshold, saturation, contrast, night (true: keep the board's own glows strong).
 func environment() -> Dictionary:
 	return {
-		"sky_top": Color("#2a1c14"), "sky_horizon": Color("#6a4a30"),
-		"ground_horizon": Color("#4a3020"), "ground_bottom": Color("#1c120c"),
-		"sun_color": Color("#ffd9a8"), "sun_rotation": Vector3(-62, -24, 0), "sun_energy": 0.9,
-		"ambient_color": Color("#6a5040"), "ambient_energy": 0.45,
+		"env_energy": 0.9, "env_turn": 0.0,
+		"sun_color": Color("#ffd9a8"), "sun_rotation": Vector3(-50, -38, 0), "sun_energy": 2.7,
+		"ambient_energy": 0.26,
 		"fog_color": Color("#3a2a20"), "fog_density": 0.006, "fog_sun_scatter": 0.0,
 		"exposure": 1.0, "glow_intensity": 0.6, "glow_threshold": 1.0, "saturation": 1.08, "contrast": 1.06,
 		"night": true,
@@ -69,21 +68,18 @@ func environment() -> Dictionary:
 static func make_environment(d: Dictionary) -> Environment:
 	var env := Environment.new()
 	var sky := Sky.new()
-	var sm := ProceduralSkyMaterial.new()
-	sm.sky_top_color = d["sky_top"]
-	sm.sky_horizon_color = d["sky_horizon"]
-	sm.ground_horizon_color = d["ground_horizon"]
-	sm.ground_bottom_color = d["ground_bottom"]
-	sm.sun_angle_max = 20.0
+	var sm := PanoramaSkyMaterial.new()  # a photographed workshop: what the brass and the glass reflect
+	sm.panorama = load("res://games/brassflow/art/textures/workshop_env.hdr")
+	sm.energy_multiplier = d["env_energy"]
 	sky.sky_material = sm
-	sky.radiance_size = Sky.RADIANCE_SIZE_64
+	sky.radiance_size = Sky.RADIANCE_SIZE_512
 	env.sky = sky
 	env.background_mode = Environment.BG_SKY
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = d["ambient_color"]
+	env.sky_rotation = Vector3(0, deg_to_rad(d["env_turn"]), 0)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_energy = d["ambient_energy"]
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	env.tonemap_exposure = d["exposure"]
 	env.tonemap_white = 6.0
 	env.fog_enabled = true
@@ -101,8 +97,8 @@ static func make_environment(d: Dictionary) -> Environment:
 	env.set_glow_level(3, 0.7)
 	env.set_glow_level(4, 0.4)
 	env.ssao_enabled = not Look.compat()
-	env.ssao_radius = 0.5
-	env.ssao_intensity = 1.4
+	env.ssao_radius = 0.35
+	env.ssao_intensity = 2.6
 	env.adjustment_enabled = true
 	env.adjustment_saturation = d["saturation"]
 	env.adjustment_contrast = d["contrast"]
@@ -113,8 +109,12 @@ static func setup_sun(sun: DirectionalLight3D, d: Dictionary) -> void:
 	sun.rotation_degrees = d["sun_rotation"]
 	sun.light_color = d["sun_color"]
 	sun.light_energy = d["sun_energy"]
+	sun.light_angular_distance = 1.6  # a lamp, not a star: shadows soften as they stretch
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 40.0
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance = 32.0
+	sun.shadow_bias = 0.045
+	sun.shadow_normal_bias = 1.1
 
 
 func build() -> void:
@@ -142,7 +142,6 @@ func build() -> void:
 	_add_lights()
 	_add_steam()
 	_add_bubbles()
-	_add_probe()
 	_apply(0.0)
 
 
@@ -166,9 +165,11 @@ func _dress(r: Node3D) -> void:
 		for i in mi.mesh.get_surface_count():
 			var src := mi.mesh.surface_get_material(i)
 			var mn := src.resource_name if src else ""
-			if not cache.has(mn):
-				cache[mn] = _material_for(mn, src)
-			var m: Material = cache[mn]
+			var m := FlowPhotoMat.get_material(mn, nm)
+			if m == null:
+				if not cache.has(mn):
+					cache[mn] = _material_for(mn, src)
+				m = cache[mn]
 			if m != src:
 				mi.set_surface_override_material(i, m)
 		if nm == "vat_glass" or nm == "vat_glow":
@@ -178,14 +179,7 @@ func _dress(r: Node3D) -> void:
 func _material_for(mn: String, src: Material) -> Material:
 	match mn:
 		"brick":
-			return _shader("brass_brick")
-		"bench_wood":
-			var m := _shader("brass_wood")
-			m.set_shader_parameter("tint_a", Color(0.32, 0.19, 0.1))
-			m.set_shader_parameter("tint_b", Color(0.19, 0.1, 0.05))
-			m.set_shader_parameter("plank_width", 1.6)
-			m.set_shader_parameter("plank_length", 11.0)
-			return m
+			return FlowPhotoMat.get_material("brick", "")
 		"floor_wood":
 			var m := _shader("brass_wood")
 			m.set_shader_parameter("tint_a", Color(0.3, 0.17, 0.09))
@@ -194,13 +188,6 @@ func _material_for(mn: String, src: Material) -> Material:
 			m.set_shader_parameter("along_z", true)
 			m.set_shader_parameter("varnish", 0.6)
 			m.set_shader_parameter("wear", 0.6)
-			return m
-		"shelf_wood":
-			var m := _shader("brass_wood")
-			m.set_shader_parameter("tint_a", Color(0.3, 0.18, 0.1))
-			m.set_shader_parameter("tint_b", Color(0.18, 0.1, 0.05))
-			m.set_shader_parameter("plank_width", 0.9)
-			m.set_shader_parameter("varnish", 0.5)
 			return m
 		"window_night_glow", "window_moon_glow":
 			var m := _shader("brass_window")
@@ -222,11 +209,6 @@ func _material_for(mn: String, src: Material) -> Material:
 			_alarm_mat.emission = ALARM
 			_alarm_mat.emission_energy_multiplier = 0.3
 			return _alarm_mat
-		"board_leather":
-			var m := (src as StandardMaterial3D).duplicate() as StandardMaterial3D
-			m.roughness = 0.75
-			m.metallic_specular = 0.3
-			return m
 	if src is StandardMaterial3D and (mn.contains("glass") or mn.begins_with("bottle_")):
 		var g := (src as StandardMaterial3D).duplicate() as StandardMaterial3D
 		g.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -269,11 +251,10 @@ func _add_lights() -> void:
 		l.name = "lamp_light_%d" % i
 		l.position = a.position + Vector3(0, -0.35, 0)
 		l.light_color = LAMP
-		l.light_energy = 2.4 if i < 3 else 1.6
+		l.light_energy = 0.55 if i < 3 else 0.5
 		l.omni_range = 13.0
 		l.omni_attenuation = 1.2
-		l.shadow_enabled = i == 1
-		l.light_specular = 0.8
+		l.light_specular = 0.25
 		add_child(l)
 		_lamps.append(l)
 		i += 1
@@ -291,6 +272,17 @@ func _add_lights() -> void:
 		s.light_specular = 0.4
 		add_child(s)
 		_moon_spots.append(s)
+	# the work lamp: a warm pool over the board that dies away towards the ends of the bench
+	var pool := SpotLight3D.new()
+	pool.name = "pool"
+	pool.look_at_from_position(Vector3(3.2, 11.0, 8.5), Vector3(4.6, 0.0, 3.4))
+	pool.light_color = Color(1.0, 0.84, 0.64)
+	pool.light_energy = 5.0
+	pool.spot_range = 24.0
+	pool.spot_angle = 34.0
+	pool.spot_angle_attenuation = 0.7
+	pool.light_specular = 0.3
+	add_child(pool)
 	_alarm_light = OmniLight3D.new()
 	_alarm_light.name = "alarm_light"
 	_alarm_light.position = _anchor("alarm_light")
@@ -402,19 +394,6 @@ func _add_bubbles() -> void:
 	pm.color_ramp = gt
 
 
-func _add_probe() -> void:
-	var p := ReflectionProbe.new()
-	p.name = "probe"
-	p.position = Vector3(5.0, 3.0, 2.0)
-	p.size = Vector3(30.0, 14.0, 16.0)
-	p.origin_offset = Vector3(0.0, -1.0, 2.0)
-	p.box_projection = true
-	p.interior = true
-	p.update_mode = ReflectionProbe.UPDATE_ONCE
-	p.max_distance = 40.0
-	add_child(p)
-
-
 ## 0..1: how close the glow is to spilling. The vents hiss harder, the lamps flicker towards red, the alarm lamp
 ## glows and throbs. Eased on the workshop's clock, so it may be set every frame.
 func alarm(level: float) -> void:
@@ -452,7 +431,7 @@ func _apply(delta: float) -> void:
 	for i in _lamps.size():
 		var l := _lamps[i]
 		l.light_color = lamp_col
-		l.light_energy = (2.4 if i < 3 else 1.6) * flick * (1.0 + 0.03 * sin(_t * 1.7 + i))
+		l.light_energy = (1.2 if i < 3 else 0.9) * flick * (1.0 + 0.03 * sin(_t * 1.7 + i))
 	if _lamp_mat:
 		_lamp_mat.emission = lamp_col
 		_lamp_mat.emission_energy_multiplier = 6.0 * flick

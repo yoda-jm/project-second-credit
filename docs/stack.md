@@ -12,6 +12,7 @@ including paid options we rejected, is in [../research/stack-report.md](../resea
 | Letting the AI see the game | Run under **Xvfb**, save viewport frames to PNG; **GdUnit4** for tests | A small script in the repo |
 | 3D | **Blender 5** + Blender MCP (official Blender Lab MCP, or ahujasid/mcp-for-blender) + `blender -b -P` batch scripts | glTF (.glb) into Godot |
 | Art direction | Stylised, toy-like or diorama, low to mid poly; the "wow" comes from lighting, glow, particles and shaders | Chosen so Claude can build assets procedurally |
+| Photographic look | Brassflow, Crate Keeper, Relic Run, Lantern Links and Tinplate Turbo: CC0 scans laid on our own models, one baked wear mask per model (`tools/blender/photoreal.py`), one shared material (`godot/core/art/photo.gd`, `shaders/photo_surface.gdshader`), an HDRI for the light | The first assets looked like toys; each game was criticised from screenshots four times. Method: [photoreal.md](photoreal.md) |
 | Free asset kits | Quaternius, Kenney, Poly Haven, ambientCG (all CC0), Rigify for rigs | No Mixamo |
 | 2D art, UI, concept art | ChatGPT image generation (by hand in the app), or local FLUX.2 klein 4B / FLUX.1 schnell (Apache-2.0) via ComfyUI | 6 GB VRAM needs quantised models (speed not tested) |
 | Sound effects | **jsfxr** (Claude writes the parameters, renders WAV), Python synthesis, Kenney audio, CC0 Freesound clips | |

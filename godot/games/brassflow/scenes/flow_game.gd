@@ -17,6 +17,12 @@ var demo := false
 var demo_locked := false
 var over := false
 var high := 0
+## the view's show at the end of a passed level: seconds left (the next level waits), and whether the glow is in
+var finale_left := 0.0
+var finale_arrived := false
+var finale_rewind := false  ## the glow is winding back
+var finale_clock := 0.0  ## where the replay is on the tape, in seconds
+var _finale_t := 0.0
 var _acc := 0.0
 var _bot: FlowBot
 var _tries := 0
@@ -48,7 +54,12 @@ func _process(delta: float) -> void:
 		if demo:
 			get_tree().create_timer(5.0).timeout.connect(func(): start(0))
 		return
-	if engine.phase == F.Phase.DONE and engine.phase_t <= 0.0:
+	if finale_left > 0.0:
+		finale_left -= delta
+		_finale_t += delta
+	else:
+		_finale_t = 0.0
+	if engine.phase == F.Phase.DONE and engine.phase_t <= 0.0 and finale_left <= 0.0:
 		if engine.passed():
 			level += 1
 		_load(engine.score, engine.chances)
@@ -102,6 +113,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if over and event.is_action_pressed("ui_accept"):
 		start(0)
+		return
+	if finale_left > 0.0:
+		# a key or a click skips the show (not at once: the player may still be laying pipe)
+		var skip: bool = (event is InputEventKey and event.pressed and not event.echo and not event.is_action("ui_cancel")) \
+			or (event is InputEventJoypadButton and event.pressed) \
+			or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT)
+		if skip and _finale_t > 1.0:
+			finale_left = 0.0
+			engine.phase_t = 0.0
 		return
 	var place: bool = (event is InputEventKey and event.pressed and not event.echo and event.physical_keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]) \
 		or (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_A)

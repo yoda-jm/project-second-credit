@@ -1,0 +1,59 @@
+# The photographic look
+
+Five games are rebuilt this way: Brassflow, Crate Keeper, Relic Run, Lantern Links and Tinplate Turbo. The rules, levels
+and controls did not change; only what you see did.
+
+## How it is made
+
+1. **Our own models, scanned surfaces.** Shapes come from Blender scripts (`tools/blender/<game>_*.py`, helpers in
+   `photoreal.py`). Their fine surface comes from tiling CC0 scans (Poly Haven, ambientCG), trimmed for the game by
+   `tools/art_<game>_textures.py`. Each source is listed in `CREDITS.md`.
+2. **One wear mask per model**, baked with Cycles: red is soft shade, green the edges that rub bright, blue the hollows
+   where dirt gathers.
+3. **One shared material**: `godot/core/art/shaders/photo_surface.gdshader`, used through `godot/core/art/photo.gd`. A game
+   gives its kinds (`{"brass": {"scan": ..., "edge": ...}}`) and calls `dress()` on its models.
+4. **Light from a photograph**: an HDRI with real shapes in it (a window, a skylight), so metal has something to mirror,
+   and one strong sun or lamp for clear shadows.
+5. **A close-up at the end of a level**, to show the objects. Any key skips it where the player would wait.
+   If the action runs backwards first, say so: `core/ui/tape_osd.gd` writes REWIND, then REPLAY, like an old video recorder.
+
+## How a game is reviewed
+
+Take the same handful of pictures each round: two or three playing views and two close-ups, without the HUD. Give them to
+a new agent that knows nothing of the work and ask what gives them away as computer pictures. Fix, repeat, four rounds.
+Half a point up or down between rounds means little, since each critic is new. Then look at a film strip of the motion:
+still pictures hide wheels turning on the wrong axis and things passing through each other.
+
+Scores of the fourth critic, out of 10 (10 passes for a photograph):
+
+| Game | Playing view | Close-ups | Weakest part |
+|---|---|---|---|
+| Brassflow | 4.5 | 5.5 | Bench wood from a single scan, even light, flat liquid |
+| Crate Keeper | 6 | 4.5 | The docker |
+| Relic Run | 6 | 4.5 | The explorer |
+| Lantern Links | 4.5 | 6.5 | Trees and shrubs |
+| Tinplate Turbo | 5.5 | 6.5 | Trees, canyon sand |
+
+## In the menu
+
+The objects floating behind the launcher are the games' own models. A game's `"dress"` entry in `core/game_registry.gd` names
+the script that gives them their scanned surfaces; the launcher loads them on a thread and draws a lighter version.
+
+## Limits to keep
+
+- 16.6 ms a frame at 1080p on the development GPU (`godot/tools/perf/perf_probe.tscn`), about 40 MB a pack.
+- Signs of play come first: an oil slick or a goal must be seen at a glance, even if a real one would not be.
+- Check the Compatibility renderer too: the web build uses it.
+
+## Learned on the way
+
+- Small things that move fast smear under TAA: Tinplate Turbo uses MSAA 4x and FXAA.
+- Value noise shows as rectangles on large surfaces: use a seamless cloud texture.
+- Leaf cards need no specular, or tree crowns get a grey rim.
+- A scan repeated over a wide floor is noticed at once: mix two scales or two scans, and vary each piece.
+- A miniature is easier to believe than a full-size landscape.
+
+## Clips and cards
+
+On the capture scene, `--from=N` saves only the end of a demo, `--jpg=1` writes the frames much faster and `--nohud=1` hides the HUD. Cards are 480 x 360 PNG
+(`godot/core/ui/cards/`), site posters 960 x 540 JPEG and loops 12 s of 960 x 540 VP9 at 30 fps (`site/media/`).

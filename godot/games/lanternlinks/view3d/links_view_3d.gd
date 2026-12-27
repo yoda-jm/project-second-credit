@@ -24,6 +24,7 @@ var course: LinksCourse
 var fx: LinksFx
 var _ball: MeshInstance3D
 var _ball_light: OmniLight3D
+var _ball_foot: MeshInstance3D
 var _ball_mat: StandardMaterial3D
 var _ball_ghost: MeshInstance3D
 var _trail: MeshInstance3D
@@ -49,6 +50,9 @@ var _loop_base := 0.0
 var _cam_snap := true
 var _intro_t := 0.0
 var _splash_t := 10.0
+var _near := 0.0              ## how far down beside the cup the camera has come
+var _lens: CameraAttributesPractical
+var _was: Array = []
 
 
 func _ready() -> void:
@@ -65,6 +69,10 @@ func _ready() -> void:
 	camera.far = 900.0
 	camera.current = true
 	add_child(camera)
+	if not Look.compat():
+		_lens = CameraAttributesPractical.new()
+		camera.attributes = _lens
+	_was = Photo.smooth_view(get_viewport())
 	_build_ball()
 	_build_guide()
 	game.game_started.connect(_on_game)
@@ -73,13 +81,17 @@ func _ready() -> void:
 		_show_hole(game.first_hole, true)
 
 
+func _exit_tree() -> void:
+	Photo.restore_view(get_viewport(), _was)
+
+
 func _build_ball() -> void:
 	_ball = MeshInstance3D.new()
 	var sm := SphereMesh.new()
 	sm.radius = P.R
 	sm.height = P.R * 2.0
-	sm.radial_segments = 32
-	sm.rings = 16
+	sm.radial_segments = 48
+	sm.rings = 24
 	_ball.mesh = sm
 	_ball_ghost = MeshInstance3D.new()
 	_ball_ghost.mesh = sm
@@ -94,31 +106,30 @@ func _build_ball() -> void:
 	_ball_ghost.visible = false
 	_ball.add_child(_ball_ghost)
 	_ball_mat = StandardMaterial3D.new()
-	_ball_mat.albedo_color = Color(0.97, 0.97, 0.95)
-	_ball_mat.roughness = 0.25
-	_ball_mat.clearcoat_enabled = true
-	_ball_mat.clearcoat = 0.8
-	_ball_mat.clearcoat_roughness = 0.1
-	# dimples: a cellular noise as a normal map, mapped in the ball's own space so they roll with it
-	var nt := NoiseTexture2D.new()
-	var fn := FastNoiseLite.new()
-	fn.noise_type = FastNoiseLite.TYPE_CELLULAR
-	fn.frequency = 0.09
-	fn.cellular_return_type = FastNoiseLite.RETURN_DISTANCE
-	nt.noise = fn
-	nt.width = 256
-	nt.height = 128
-	nt.seamless = true
-	nt.as_normal_map = true
-	nt.bump_strength = 6.0
+	_ball_mat.albedo_color = Color(0.6, 0.595, 0.565)
+	_ball_mat.roughness = 0.42
+	# dimples: a normal map over the sphere, so they roll with it (tools/art_lanternlinks_textures.py)
 	_ball_mat.normal_enabled = true
-	_ball_mat.normal_texture = nt
-	_ball_mat.normal_scale = 0.5
+	_ball_mat.normal_texture = load(LinksPhoto.T + "ball_nrm.jpg")
+	_ball_mat.normal_scale = 1.6
+	_ball_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	_ball_mat.emission_enabled = true
 	_ball_mat.emission = Color(1, 1, 1)
 	_ball_mat.emission_energy_multiplier = 0.0
 	_ball.material_override = _ball_mat
 	add_child(_ball)
+	# where it touches: a soft darkness no shadow map is fine enough for
+	_ball_foot = MeshInstance3D.new()
+	var fq := QuadMesh.new()
+	fq.size = Vector2.ONE * P.R * 3.4
+	fq.orientation = PlaneMesh.FACE_Y
+	_ball_foot.mesh = fq
+	var fm := ShaderMaterial.new()
+	fm.shader = Shader.new()
+	fm.shader.code = "shader_type spatial;\nrender_mode unshaded, blend_mul, depth_draw_never, shadows_disabled;\nvoid fragment() { float r = length(UV - 0.5) * 2.0; ALBEDO = vec3(1.0 - 0.85 * pow(max(0.0, 1.0 - r), 1.6)); }"
+	_ball_foot.material_override = fm
+	_ball_foot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_ball_foot)
 	_ball_light = OmniLight3D.new()
 	_ball_light.omni_range = 0.9
 	_ball_light.light_energy = 0.0
@@ -305,7 +316,7 @@ func _process(delta: float) -> void:
 	var clock := e.clock if e else _time
 	var bpos := _ball_pos()
 	var near := e != null and bpos.distance_to(Vector3(e.hole.cup.x, e.hole.cup_h, e.hole.cup.y)) < 0.9
-	course.update(clock, delta, near)
+	course.update(clock, delta, near, e != null and e.phase == E.Phase.SUNK)
 	# behind a glassy mill the ball also shows as a soft x-ray outline, drawn over everything
 	_ball_ghost.visible = course.fade_windmills(camera.global_position, bpos, delta) > 0.3 and _ball.visible
 	_update_ball(delta, bpos)
@@ -368,11 +379,14 @@ func _update_ball(delta: float, p: Vector3) -> void:
 	_ball.scale = Vector3(1.0 + (1.0 - sq) * 0.5, sq, 1.0 + (1.0 - sq) * 0.5)
 	var lamp := garden.lamp_level()
 	_ball_mat.emission = col.lerp(Color.WHITE, 0.5)
-	_ball_mat.emission_energy_multiplier = maxf(0.0, lamp - 0.3) * 0.3
+	_ball_mat.emission_energy_multiplier = maxf(0.0, lamp - 0.3) * 0.05
 	_ball_light.visible = showing
+	var under: float = game.engine.hole.height(Vector2(p.x, p.z)) if game.engine else -9.0
+	_ball_foot.visible = showing and absf(p.y - P.R - under) < 0.02
+	_ball_foot.position = Vector3(p.x, under + 0.004, p.z)
 	_ball_light.position = p + Vector3(0, 0.08, 0)
 	_ball_light.light_color = col.lerp(Color.WHITE, 0.3)
-	_ball_light.light_energy = maxf(0.0, lamp - 0.3) * 0.45
+	_ball_light.light_energy = maxf(0.0, lamp - 0.3) * 0.15
 	# the trail: recent positions while the ball moves fast
 	var speed := moved.length() / maxf(delta, 1e-4)
 	if showing and speed > 0.4:
@@ -542,9 +556,13 @@ func _place_camera(delta: float, bpos: Vector3) -> void:
 			E.Phase.SUNK:
 				var cup2 := Vector3(h.cup.x, h.cup_h, h.cup.y)
 				var a2 := atan2(_cam_pos.z - cup2.z, _cam_pos.x - cup2.x) + delta * 0.25
-				pos = cup2 + Vector3(cos(a2) * 1.0, 0.85, sin(a2) * 1.0)
-				look = cup2 + Vector3(0, 0.05, 0)
-				rate = 2.0
+				# down to the grass beside the cup, the lanterns out of focus behind it, drifting slowly round
+				_near = move_toward(_near, 1.0, delta / 1.4)
+				var out := Vector3(cos(a2), 0, sin(a2))
+				var r2 := lerpf(1.0, 0.62, _near)
+				pos = cup2 + out * r2 + Vector3(0, lerpf(0.85, 0.24, smoothstep(0.0, 1.0, _near)), 0)
+				look = cup2 + Vector3(0, 0.07, 0) - out * 0.05
+				rate = 3.0
 			E.Phase.LOST, E.Phase.PICKUP:
 				pos = _cam_pos
 				look = bpos
@@ -574,6 +592,13 @@ func _place_camera(delta: float, bpos: Vector3) -> void:
 	_cam_snap = false
 	_cam_pos = _cam_pos.lerp(pos, k2)
 	_cam_look = _cam_look.lerp(look, k2)
+	if phase != E.Phase.SUNK:
+		_near = 0.0
+	if _lens:
+		_lens.dof_blur_far_enabled = _near > 0.02
+		_lens.dof_blur_far_distance = _cam_pos.distance_to(_cam_look) + 0.25
+		_lens.dof_blur_far_transition = 1.6
+		_lens.dof_blur_amount = 0.09 * _near
 	var j := Vector3(sin(_time * 47.0), cos(_time * 41.0), sin(_time * 37.0)) * _shake * _shake * (0.12 if Settings.camera_shake else 0.0)
 	camera.position = _cam_pos + j
 	if camera.position.distance_to(_cam_look) > 0.01:

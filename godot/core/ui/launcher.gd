@@ -22,7 +22,14 @@ var _sfx := {}
 var _sfx_player: AudioStreamPlayer
 var _music: AudioStreamPlayer
 const PROP_COUNT := 90
-var _prop_mm := {}  ## mesh path -> MultiMeshInstance3D
+var _prop_mm := {}  ## mesh path -> the parts of the model: [[MultiMeshInstance3D, its place in the model], ...]
+var _undressed := {}  ## mesh path -> the script that gives it its surfaces, until its game is first selected
+var _dressing: Array[Dictionary] = []  ## models whose surfaces are being loaded
+var _dresser: Thread
+var _env: Environment
+var _light: DirectionalLight3D
+var _rim: OmniLight3D
+var _lit := 0.0  ## scanned surfaces are darker than painted ones: their games get more light
 var _prop_norm := {}  ## mesh path -> scale that brings the prop to a common size
 var _prop_count := {}
 var _previous := 0
@@ -89,8 +96,11 @@ func _ready() -> void:
 		_web_pick()
 	_fade_from_black()
 	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--select="):  # for captures: change card after a second
-			get_tree().create_timer(1.0).timeout.connect(_select_game.bind(int(arg.substr(9))))
+		if arg.begins_with("--select="):  # for captures: change card after a second (then each second and a half: 3,7,12)
+			var wait := 1.0
+			for card in arg.substr(9).split(","):
+				get_tree().create_timer(wait).timeout.connect(_select_game.bind(int(card)))
+				wait += 1.5
 		if arg == "--open-library":  # for captures: the library panel after two seconds
 			get_tree().create_timer(2.0).timeout.connect(_library.open_panel)
 
@@ -106,22 +116,34 @@ func _build_backdrop() -> void:
 	env.glow_bloom = 0.15
 	env.glow_hdr_threshold = 0.8
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	# metal and glass need something to mirror
+	var studio := ShaderMaterial.new()
+	studio.shader = load("res://core/art/shaders/menu_sky.gdshader")
+	env.sky = Sky.new()
+	env.sky.sky_material = studio
+	env.sky.radiance_size = Sky.RADIANCE_SIZE_128
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_energy = 0.6
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.05, 0.04, 0.08)
 	env.fog_density = 0.05
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
+	_env = env
 	var light := DirectionalLight3D.new()
 	light.rotation_degrees = Vector3(-40, 30, 0)
 	light.light_energy = 0.7
 	add_child(light)
+	_light = light
 	var rim := OmniLight3D.new()
 	rim.position = Vector3(-4, 2, 3)
 	rim.light_color = Color(0.4, 0.8, 1.0)
 	rim.light_energy = 3.0
 	rim.omni_range = 14.0
 	add_child(rim)
+	_rim = rim
 	_camera = Camera3D.new()
 	_camera.fov = 50
 	_camera.position = Vector3(0, 0, 9)
@@ -134,19 +156,21 @@ func _build_backdrop() -> void:
 	# one multimesh per distinct prop of every game; each floating object picks its shape from the selected game
 	_add_props(DOWNLOAD_PROPS)
 	for g in GameRegistry.GAMES:
-		_add_props(g.get("props", []))
+		_add_props(g.get("props", []), g.get("dress", ""))
 	_from_keys.resize(PROP_COUNT)
 
 
-func _add_props(props: Array) -> void:
+func _add_props(props: Array, dresser := "") -> void:
 	for prop in props:
 		var key: String = prop[0]
 		if not ResourceLoader.exists(key):
 			continue   # a model not made yet, or a game not downloaded: it floats other props
 		if not _prop_mm.has(key):
-			var mmi := _multimesh(key, PROP_COUNT, _prop_material(prop[1]))
-			if mmi:
-				_prop_mm[key] = mmi
+			var parts := _multimesh(key, PROP_COUNT, _prop_material(prop[1]))
+			if not parts.is_empty():
+				_prop_mm[key] = parts
+				if dresser != "" and ResourceLoader.exists(dresser):
+					_undressed[key] = dresser
 
 
 func _prop_material(kind: String) -> Material:
@@ -216,33 +240,142 @@ func _begin_morph() -> void:
 	_morph_t = 0.0
 
 
-func _multimesh(path: String, count: int, mat: Material) -> MultiMeshInstance3D:
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	if path.ends_with(".glb"):  # a game model: its first mesh, with the materials made in Blender
+## The scanned surfaces of game g's objects, put on when it is first selected: they are too many to load for every game,
+## and take half a second, so a worker thread makes them while the objects change shape.
+func _dress_props(g: int) -> void:
+	for prop in GameRegistry.GAMES[g].get("props", []):
+		var key: String = prop[0]
+		if _undressed.has(key):
+			_dressing.append({"key": key, "script": _undressed[key], "meshes": []})
+			_undressed.erase(key)
+
+
+## One model at a time: starts the next one, and takes what the thread has finished.
+func _dress_next() -> void:
+	if _dressing.is_empty():
+		return
+	var job: Dictionary = _dressing[0]
+	if _dresser == null:
+		_dresser = Thread.new()
+		_dresser.start(_dress_model.bind(job), Thread.PRIORITY_LOW)
+	elif not _dresser.is_alive():
+		_dresser.wait_to_finish()
+		_dresser = null
+		_dressing.pop_front()
+		var parts: Array = _prop_mm[job["key"]]
+		for i in mini(parts.size(), job["meshes"].size()):
+			(parts[i][0] as MultiMeshInstance3D).multimesh.mesh = job["meshes"][i]
+
+
+func _exit_tree() -> void:
+	if _dresser:
+		# the thread hands its textures and meshes to the renderer, which takes them on this one: keep serving it, or both wait
+		while _dresser.is_alive():
+			RenderingServer.force_sync()
+			OS.delay_msec(2)
+		_dresser.wait_to_finish()
+
+
+static func _dress_model(job: Dictionary) -> void:
+	var script := load(job["script"]) as GDScript
+	if script == null or not script.get_script_method_list().any(func(m): return m["name"] == "dress"):
+		return   # an older copy of the game
+	var root := (load(job["key"]) as PackedScene).instantiate()
+	script.call("dress", root, (job["key"] as String).get_file().get_basename())
+	for n in root.find_children("*", "MeshInstance3D", true, false):
+		job["meshes"].append(_calm((n as MeshInstance3D).mesh, n))
+	root.free()
+
+
+## A light copy of a model's mesh with the materials it wears. What glows is calmed, for it was made for a lit scene and is
+## too bright against the dark.
+static func _calm(mesh: Mesh, wearer: MeshInstance3D) -> Mesh:
+	var light := ArrayMesh.new()
+	for k in mesh.get_surface_count():
+		var m := wearer.get_active_material(k)
+		if m is BaseMaterial3D and m.emission_enabled:
+			m = m.duplicate()
+			m.emission_energy_multiplier = minf(m.emission_energy_multiplier, 0.9)
+		var arrays := mesh.surface_get_arrays(k)
+		_lighten(mesh, k, arrays)
+		light.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		light.surface_set_material(k, m)
+	return light
+
+
+## The game models are made for close-ups; ninety of them float here, small. Each surface takes the coarser version made at
+## import (its level of detail) that keeps about a seventh of the triangles.
+static func _lighten(mesh: Mesh, k: int, arrays: Array) -> void:
+	if arrays[Mesh.ARRAY_INDEX] == null:
+		return
+	var full: int = arrays[Mesh.ARRAY_INDEX].size()
+	if full < 900:
+		return
+	var best := PackedInt32Array()
+	var wide: bool = arrays[Mesh.ARRAY_VERTEX].size() > 65535
+	for lod in RenderingServer.mesh_get_surface(mesh.get_rid(), k).get("lods", []):
+		var raw: PackedByteArray = lod["index_data"]
+		var n := raw.size() / (4 if wide else 2)
+		if n < full / 7 or n >= full:
+			continue
+		if best.is_empty() or n < best.size():
+			best.resize(n)
+			for i in n:
+				best[i] = raw.decode_u32(i * 4) if wide else raw.decode_u16(i * 2)
+	if not best.is_empty():
+		arrays[Mesh.ARRAY_INDEX] = best
+
+
+## A prop drawn many times: one multimesh for each part of the model.
+func _multimesh(path: String, count: int, mat: Material) -> Array:
+	var parts := []
+	var box := AABB()
+	var meshes := []
+	if path.ends_with(".glb"):  # a game model, with the materials made in Blender
 		var ps := load(path) as PackedScene
 		if ps == null:
-			return null   # there but not imported yet
+			return []   # there but not imported yet
 		var root := ps.instantiate()
 		for n in root.find_children("*", "MeshInstance3D", true, false):
-			mm.mesh = (n as MeshInstance3D).mesh
-			break
+			var at := (n as Node3D).transform
+			var up := n.get_parent()
+			while up is Node3D:
+				at = (up as Node3D).transform * at
+				up = up.get_parent()
+			meshes.append([_calm((n as MeshInstance3D).mesh, n), at])
 		root.free()
 	else:
-		mm.mesh = load(path)
-	mm.instance_count = count
-	# every prop floats at about the same size, whatever its size in its own game (a gem, a podium, a tank)
-	_prop_norm[path] = 1.7 / maxf(0.05, mm.mesh.get_aabb().get_longest_axis_size()) if mm.mesh else 1.0
-	var inst := MultiMeshInstance3D.new()
-	inst.multimesh = mm
-	if mat:
-		inst.material_override = mat
-	add_child(inst)
-	return inst
+		meshes.append([load(path), Transform3D.IDENTITY])
+	for m in meshes:
+		var b: AABB = (m[1] as Transform3D) * (m[0] as Mesh).get_aabb()
+		box = b if parts.is_empty() else box.merge(b)
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = m[0]
+		mm.instance_count = count
+		mm.visible_instance_count = 0
+		var inst := MultiMeshInstance3D.new()
+		inst.multimesh = mm
+		if mat:
+			inst.material_override = mat
+		add_child(inst)
+		parts.append([inst, m[1]])
+	# every prop floats at about the same size, whatever its size in its own game (a gem, a podium, a tank), and turns
+	# about its middle
+	_prop_norm[path] = 1.7 / maxf(0.05, box.get_longest_axis_size())
+	for part in parts:
+		part[1] = Transform3D(Basis.IDENTITY, -box.get_center()) * (part[1] as Transform3D)
+	return parts
 
 
 func _process(delta: float) -> void:
 	_time += delta
+	_dress_next()
+	_lit = move_toward(_lit, 1.0 if GameRegistry.GAMES[_selected].has("dress") and _has_props(_selected) else 0.0, delta * 2.0)
+	_light.light_energy = lerpf(0.7, 2.5, _lit)
+	_rim.light_energy = lerpf(3.0, 5.0, _lit)
+	_env.ambient_light_energy = lerpf(0.6, 1.0, _lit)
+	_env.background_energy_multiplier = lerpf(1.0, 3.0, _lit)
 	if Library.busy() and Engine.get_process_frames() % 12 == 0:
 		_refresh_cards()  # the progress bar
 	for key in _prop_mm:
@@ -263,11 +396,13 @@ func _process(delta: float) -> void:
 		var b := Basis(Vector3(s.w, 1.0, 0.3).normalized(), spin).scaled(Vector3.ONE * (0.6 + s.w * 0.8) * _prop_norm.get(key, 1.0) * maxf(grow * edge, 0.001))
 		if not _prop_mm.has(key):
 			continue
-		var mm: MultiMesh = _prop_mm[key].multimesh
-		mm.set_instance_transform(_prop_count[key], Transform3D(b, p))
+		var at := Transform3D(b, p)
+		for part in _prop_mm[key]:
+			(part[0] as MultiMeshInstance3D).multimesh.set_instance_transform(_prop_count[key], at * (part[1] as Transform3D))
 		_prop_count[key] += 1
 	for key in _prop_mm:
-		_prop_mm[key].multimesh.visible_instance_count = _prop_count[key]
+		for part in _prop_mm[key]:
+			(part[0] as MultiMeshInstance3D).multimesh.visible_instance_count = _prop_count[key]
 	_camera.position = Vector3(sin(_time * 0.07) * 1.2, cos(_time * 0.05) * 0.5, 9.0)
 	_camera.look_at(Vector3(0, 0, -3))
 	for i in _cards.size():
@@ -797,6 +932,7 @@ func _select_game(i: int, sound: bool = true) -> void:
 		_previous = _selected
 		_begin_morph()
 	_selected = i
+	_dress_props(i)
 	if Settings.last_game != GameRegistry.GAMES[i]["id"]:
 		Settings.last_game = GameRegistry.GAMES[i]["id"]
 		Settings.save_settings()
@@ -1012,8 +1148,9 @@ func _download(id: String, then_play := false) -> void:
 
 func _on_downloaded(id: String) -> void:
 	var gi := GameRegistry.GAMES.find(GameRegistry.find(id))
-	_add_props(GameRegistry.GAMES[gi].get("props", []))
+	_add_props(GameRegistry.GAMES[gi].get("props", []), GameRegistry.GAMES[gi].get("dress", ""))
 	if gi == _selected:
+		_dress_props(gi)
 		_begin_morph()  # the floppies and clouds turn into the game's own things
 	if id == _play_when_ready:
 		_play_when_ready = ""
