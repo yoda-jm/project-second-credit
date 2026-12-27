@@ -235,6 +235,34 @@ def slim(material, ratio=None, bone=None, delete=False):
         bpy.ops.object.shade_smooth()
 
 
+def fuse(bone, material, voxel, smooth, rough=0.0):
+    """Melts the parts of one material on one bone into a single skin (voxel remesh), so no ball shows."""
+    from mathutils import noise
+    os_ = [o for o in bpy.context.scene.objects if o.type == "MESH" and o.get("bone") == bone and o.data.materials[0] is material]
+    if not os_:
+        print("nothing to fuse on", bone, material.name)
+        return
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in os_:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = os_[0]
+    bpy.ops.object.join()
+    o = bpy.context.view_layer.objects.active
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    for kind, kw in (("REMESH", dict(mode="VOXEL", voxel_size=voxel)), ("SMOOTH", dict(factor=0.6, iterations=smooth)), ("DECIMATE", dict(ratio=0.3))):
+        m = o.modifiers.new("f", kind)
+        for a, v in kw.items():
+            setattr(m, a, v)
+        bpy.ops.object.modifier_apply(modifier=m.name)
+    if rough:
+        for v in o.data.vertices:
+            v.co += v.normal * rough * noise.noise(v.co * 130)
+    if not o.data.materials:
+        o.data.materials.append(material)
+    o["bone"] = bone
+    bpy.ops.object.shade_smooth()
+
+
 def rotated(o, rot):
     o.rotation_euler = rot
     humanoid._select_only(o)
@@ -291,6 +319,7 @@ def keeper():
     shirt = mat("keeper_shirt", (0.22, 0.38, 0.6), 0.8)
     trousers = mat("keeper_trousers", (0.2, 0.19, 0.18), 0.85)
     boots = mat("keeper_boots", (0.26, 0.14, 0.07), 0.45, coat=0.3)
+    glove = mat("keeper_glove", (0.4, 0.28, 0.16), 0.7)
     sole = mat("keeper_sole", (0.07, 0.05, 0.04), 0.7)
     apron = mat("keeper_apron", (0.78, 0.55, 0.22), 0.8)
     strap = mat("keeper_strap", (0.32, 0.18, 0.08), 0.55, coat=0.2)
@@ -298,23 +327,24 @@ def keeper():
     cap = mat("keeper_cap", (0.2, 0.22, 0.28), 0.85)
     cap_band = mat("keeper_cap_band", (0.13, 0.13, 0.16), 0.7)
     scarf = mat("keeper_scarf", (0.8, 0.16, 0.1), 0.75)
-    human_body(SK, skin, shirt, trousers, white, iris, shoes=boots, sole=sole, glove=skin, sleeves="short",
+    human_body(SK, skin, shirt, trousers, white, iris, shoes=boots, sole=sole, glove=glove, sleeves="long",
                hands="relaxed", shape=sh, head=False, shoe_height=0.26)
-    # rolled sleeves: the shirt to above the elbow, a thick rolled cuff
-    for X, s in (("L", 1), ("R", -1)):
-        tube(arm_path(SK, X, 0.008, 0.0, 0.45, shape=sh["arms"]), "~arm." + X, shirt, 18, 0.016, lateral=(s, 0, 0),
-             caps=(True, False))
-        tube(arm_path(SK, X, 0.022, 0.33, 0.45, shape=sh["arms"]), "~arm." + X, shirt, 14, 0.02, lateral=(s, 0, 0))
     # the head: big and friendly, rosy cheeks, a bushy moustache, hair under the cap
     k = HEAD
     head_detailed(skin, white, iris, center=H, hair=None, size=k, brow=hair)
     cx, cy, cz = H
     sphere(0.106 * k, (0, cy + 0.03, cz + 0.02), "head", hair, (0.95, 1.0, 0.85), 20, 10)      # hair round the back
     for s in (-1, 1):
-        sphere(0.02 * k, (0.058 * k * s, cy - 0.07 * k, cz - 0.03 * k), "head", cheek, (1.0, 0.6, 0.8), 10, 6)
-        sphere(0.024 * k, (0.024 * k * s, cy - 0.1 * k, cz - 0.047 * k), "head", hair, (1.5, 0.75, 0.7), 12, 7)  # moustache
-        sphere(0.016 * k, (0.05 * k * s, cy - 0.094 * k, cz - 0.058 * k), "head", hair, (1.2, 0.8, 1.0), 10, 6)
-        sphere(0.02 * k, (0.092 * k * s, cy - 0.01 * k, cz - 0.02 * k), "head", hair, (0.5, 0.9, 1.3), 10, 6)    # sideburns
+        sphere(0.022 * k, (0.05 * k * s, cy - 0.066 * k, cz - 0.022 * k), "head", skin, (1.0, 0.7, 0.8), 12, 8)   # cheekbones
+        sphere(0.0145 * k, (0.033 * k * s, cy - 0.0795 * k, cz + 0.0225 * k), "head", skin, (1.25, 0.85, 0.6), 12, 8)  # upper lids
+        sphere(0.018 * k, (0.022 * k * s, cy - 0.098 * k, cz - 0.045 * k), "head", hair, (1.5, 0.6, 0.55), 12, 7)  # moustache
+        sphere(0.034 * k, (0.058 * k * s, cy - 0.03 * k, cz - 0.062 * k), "head", hair, (0.8, 1.35, 1.1), 14, 9)   # the beard along the jaw
+        sphere(0.018 * k, (0.087 * k * s, cy - 0.018 * k, cz - 0.015 * k), "head", hair, (0.45, 0.9, 1.6), 12, 7)  # sideburns
+    sphere(0.045 * k, (0, cy - 0.066 * k, cz - 0.092 * k), "head", hair, (1.25, 0.95, 0.85), 18, 10)               # the beard on the chin
+    fuse("head", skin, 0.0036, 6)
+    fuse("head", hair, 0.0042, 3, rough=0.0035)
+    for X in "LR":
+        fuse("hand." + X, glove, 0.0045, 5)
     # the flat cap: a band, a soft crown pulled forward over a short drooping brim, a button on top
     body_loft([(cz + 0.035 * k, 0.106 * k, 0.112 * k, cy + 0.005), (cz + 0.07 * k, 0.108 * k, 0.114 * k, cy + 0.005)],
               "head", cap_band, 24, 0)

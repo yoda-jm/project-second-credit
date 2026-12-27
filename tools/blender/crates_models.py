@@ -8,7 +8,7 @@ One grid cell = 1 unit, the front faces -Y, the origin at the cell's centre on t
   crate_0..2   0.86 x 0.86 x 0.74: boards on battens, steel straps ("strap_band"), corner irons, a stencil, rope
                handles, a signal lamp on the top and one on the front ("lamp_lens": the view lights it on a goal)
   goal         a steel plate let into the floor with an inset ring of amber glass ("goal_glow"), 0.012 tall
-  dressing     barrel, rope_coil, sack_pile, pallet, crate_stack, net_pile, anchor, bollard, lamp_post (its glass
+  dressing     barrel, rope_coil, sack_pile, pallet, crate_stack, tarp_stack, anchor, bollard, lamp_post (its glass
                "lamp_glow", the light at z = 1.86)
 """
 import bpy, bmesh, math, os, sys, random
@@ -70,6 +70,9 @@ def board(rnd, c, along, normal, L, W, T, material=None, plank=None, tone=None, 
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     sharp = [ed for ed in bm.edges if len(ed.link_faces) == 2 and ed.calc_face_angle() > 1.0]
     bmesh.ops.bevel(bm, geom=sharp, offset=min(bevel, T * 0.3), segments=2, affect="EDGES", profile=0.6)
+    for v_ in bm.verts:                      # no arris stays straight for long
+        q = v_.co * 14 + Vector((e[1] * 7, e[2] * 7, e[0] * 7))
+        v_.co += Vector((noise.noise(q), noise.noise(q + Vector((7, 0, 0))), noise.noise(q + Vector((0, 7, 0))))) * 0.0022
     me = bpy.data.meshes.new("board")
     bm.to_mesh(me)
     bm.free()
@@ -89,8 +92,14 @@ def board(rnd, c, along, normal, L, W, T, material=None, plank=None, tone=None, 
             k = 1 - k
         return (s + a / ppl) / 2048, 1 - (y0 + (y1 - y0) * min(1, max(0, k))) / 2048
     decal(o, uv)
-    v = rnd.uniform(0.86, 1.06) if tone is None else tone * rnd.uniform(0.95, 1.05)
+    v = rnd.uniform(0.82, 1.06) if tone is None else tone * rnd.uniform(0.92, 1.05)
     shade(o, v)
+    if px == PX:                             # damp and boot marks climb from the floor, unevenly
+        for lp, d in zip(me.loops, me.color_attributes["Shade"].data):
+            q = me.vertices[lp.vertex_index].co
+            z = q.z + 0.07 * noise.noise(q * 6)
+            k = v * (0.5 + 0.5 * min(1, max(0, z / 0.22))) * (0.93 + 0.2 * noise.noise(q * 4 + Vector((e[0] * 5, 0, 0))))
+            d.color = (min(1, k * 1.01), min(1, k), min(1, k * 0.98), 1)
     out = [o]
     for a, b in nails:                       # nail heads, driven a hair under the face
         p = c + u * (a - 0.5) * L + w * (b - 0.5) * W + n * (T / 2 + warp * ((2 * a - 1) ** 2 - 0.3))
@@ -221,9 +230,9 @@ def crate_parts(rnd, s=CS, h=CH, straps=True, text="S.C.", number="042", lamps=T
         for o in ps[-3:]:
             decal(o, lambda p, nn: (p.x * 0.45, p.y * 0.45 + p.z * 0.45))
     if lamps:
-        bez = mat("lamp_bezel", (0.6, 0.45, 0.2), 0.35, 1.0)
+        bez = mat("lamp_bezel_iron", (0.3, 0.3, 0.3), 0.5, 0.8)
         lens = mat("lamp_lens", (0.1, 0.2, 0.12), 0.1)
-        for p, d in (((0.0, -0.3 * s, h + 0.001), Z), ((0, -s / 2 + 0.017, h * 0.36), -Y)):
+        for p, d in (((0.0, -0.3 * s, h + 0.001), Z),):
             ps.append(turned(p, d, [(0, 0.043), (0.006, 0.043), (0.009, 0.039), (0.012, 0.034), (0.018, 0.033), (0.02, 0.03), (0.016, 0.0275), (0.008, 0.027)], bez, segs=36))
             ps.append(turned(p, d, [(0.004, 0.0272)] + [(0.010 + 0.011 * math.sin(k * math.pi / 12), 0.0272 * math.cos(k * math.pi / 12)) for k in range(6)] + [(0.021, 0)], lens, segs=32))
             for k in range(3):
@@ -252,24 +261,28 @@ def crate_stack():
 
 
 def goal():
+    """A chequer-plate hatch let into the boards, a thin ring of amber glass round its rim."""
     st = mat("plate_iron", (0.3, 0.29, 0.28), 0.5, 0.8)
-    brass = mat("ring_brass", (0.75, 0.55, 0.28), 0.35, 1.0)
-    glow = mat("goal_glow", (1.0, 0.6, 0.2), 0.3, emit=0.5, emit_color=(1.0, 0.42, 0.08))
-    ps = [turned((0, 0, 0), Z, [(-0.02, 0.33), (0.004, 0.33), (0.007, 0.326), (0.007, 0.262), (0.004, 0.259), (0.001, 0.259), (0.001, 0.0)], st, segs=96)]
-    ps.append(turned((0, 0, 0), Z, [(0.0, 0.257), (0.009, 0.257), (0.011, 0.254), (0.011, 0.244), (0.008, 0.241), (0.0, 0.241)], brass, segs=96))
-    ps.append(turned((0, 0, 0), Z, [(0.0, 0.2), (0.009, 0.2), (0.011, 0.197), (0.011, 0.188), (0.009, 0.185), (0.007, 0.0)], brass, segs=96))
-    # the glass ring between the two brass ones
-    ps.append(turned((0, 0, 0), Z, [(0.001, 0.2405), (0.0065, 0.239), (0.008, 0.232), (0.008, 0.209), (0.0065, 0.202), (0.001, 0.2005)], glow, segs=96))
+    glow = mat("goal_glow", (1.0, 0.6, 0.2), 0.3, emit=0.8, emit_color=(1.0, 0.45, 0.1))
+    ps = [turned((0, 0, 0), Z, [(0.0006, 0.345), (0.0012, 0.342), (0.0012, 0.0)], dark(), segs=96),
+          turned((0, 0, 0), Z, [(0.0, 0.336), (0.004, 0.336), (0.0065, 0.332), (0.0065, 0.302), (0.0045, 0.299), (0.001, 0.299)], st, segs=96),
+          turned((0, 0, 0), Z, [(0.001, 0.2985), (0.0042, 0.2975), (0.0052, 0.294), (0.0052, 0.283), (0.0042, 0.2795), (0.001, 0.2785)], glow, segs=96),
+          turned((0, 0, 0), Z, [(0.001, 0.278), (0.0045, 0.278), (0.0062, 0.275), (0.0062, 0.262), (0.004, 0.259), (0.0032, 0.259), (0.0032, 0.0)], st, segs=96)]
     for k in range(8):
         a = k * TAU / 8 + 0.2
-        ps += screw((math.cos(a) * 0.294, math.sin(a) * 0.294, 0.006), 0.013, nail_m(), dark(), turn=k * 1.3)
-    for k in range(6):                         # raised treads on the inner plate
-        for j in range(3):
-            a = k * TAU / 6 + (0.26 if j % 2 else 0)
-            r = 0.05 + j * 0.05
-            o = K.box((0.034, 0.009, 0.006), (0, 0, 0), brass, bevel=0.003, segs=2)
-            ps += move([o], rz(a + (0.785 if (k + j) % 2 else -0.785)), (math.cos(a) * r, math.sin(a) * r, 0.0085))
-    out(ps, "goal", 1024, edge=0.006)
+        ps += screw((math.cos(a) * 0.317, math.sin(a) * 0.317, 0.0058), 0.0105, nail_m(), dark(), turn=k * 1.3)
+    g = 0.036
+    for i in range(-7, 8):                     # the raised lozenges, each at right angles to the next
+        for j in range(-7, 8):
+            if math.hypot(i * g, j * g) > 0.24:
+                continue
+            o = K.sphere(1.0, (0, 0, 0), st, segs=10, rings=6)
+            o.data.transform(Matrix.Diagonal((0.0165, 0.0052, 0.0036, 1)))
+            ps += move([o], rz(math.pi / 4 if (i + j) % 2 else -math.pi / 4), (i * g, j * g, 0.0032))
+    for x in (-0.09, 0.09):                    # two finger holes to lift it by
+        ps.append(turned((x, 0, 0.0034), Z, [(0, 0.017), (0.0034, 0.017), (0.0044, 0.0145), (0.002, 0.013), (0.002, 0)], st, segs=24))
+        ps.append(turned((x, 0, 0.0034), Z, [(0.0021, 0.0125), (0.0024, 0.0)], dark(), segs=20))
+    out(ps, "goal", 1024, edge=0.005)
 
 
 # ------------------------------------------------------------------ dressing
@@ -374,9 +387,9 @@ def sack(rnd, L=0.54, W=0.34, T=0.2):
         ang = math.atan2(d.z, d.y)
         p += d * (0.012 * noise.noise(d * 2.2 + Vector((e, 0, 0))) + 0.005 * noise.noise(d * 6 + Vector((0, e, 0))))
         crease = math.sin(ang * 9 + 2 * noise.noise(d * 2 + Vector((e, e, 0)))) * max(0, ax - 0.1) ** 1.2 * (1 - neck * 0.5)
-        p += Vector((0, d.y, d.z)) * 0.016 * crease
+        p += Vector((0, d.y, d.z)) * 0.022 * crease
         fold = 1 - abs(noise.noise(Vector((p.x * 9 + e, p.y * 5 + p.z * 7, e)))) * 2    # slack cloth: sharp ridges
-        p += d * 0.011 * max(0, fold - 0.55) / 0.45 * (1 - neck)
+        p += d * 0.02 * max(0, fold - 0.55) / 0.45 * (1 - neck)
         p.z -= 0.02 * max(0, 1 - (p.x / (L * 0.3)) ** 2) * max(0, d.z)                      # the top sags
         if ax < -0.82:                              # the sewn bottom: pinched corners
             p.z *= 0.75
@@ -389,7 +402,7 @@ def sack(rnd, L=0.54, W=0.34, T=0.2):
     bpy.context.scene.collection.objects.link(o)
     finish(o, mat("burlap", (0.55, 0.47, 0.35), 0.9), smooth=180)
     sx, sy = rnd.random(), rnd.random()
-    decal(o, lambda p, n: (p.x * 2.6 + sx, (p.y + math.copysign(p.z, p.y)) * 2.6 + sy))
+    decal(o, lambda p, n: (p.x * 1.9 + sx, (p.y + math.copysign(p.z, p.y)) * 1.9 + sy))
     shade(o, rnd.uniform(0.85, 1.08))
     ps = [o]
     nx, nz = L / 2 + 0.012, T * 0.42
@@ -431,49 +444,70 @@ def pallet():
     out(ps, "pallet", 1024)
 
 
-def net_pile():
-    """A drag net dropped in a heap: two layers of knotted mesh over a mound, cork floats along its headline."""
-    r = random.Random(77)
-    ps = []
-
-    def hgt(x, y, e):
-        d = math.hypot(x / 0.5, y / 0.38)
-        return max(0.0, 1 - d * d) * (0.1 + 0.07 * noise.noise(Vector((x * 4, y * 4, e)))) + 0.06 * abs(noise.noise(Vector((x * 7, y * 7, e + 9)))) + 0.008
-
-    for layer in range(2):
-        e, rot = layer * 13.7, layer * 0.42 + 0.2
-        col = mat("net_twine", (0.16, 0.24, 0.2), 0.9)
-        n = 23
-        for ax in (0, 1):
-            for i in range(n):
-                pts = []
-                for j in range(30):
-                    a, b = i / (n - 1) * 2 - 1, j / 29 * 2 - 1
-                    if a * a + b * b > 1.15:
-                        continue
-                    p = (a, b) if ax else (b, a)
-                    w = Vector((p[0] * 0.52, p[1] * 0.4, 0))
-                    w += Vector((noise.noise(Vector((p[0] * 2.2, p[1] * 2.2, e))), noise.noise(Vector((p[0] * 2.2, p[1] * 2.2, e + 5))), 0)) * 0.085
-                    w = rz(rot) @ w
-                    w.z = hgt(w.x, w.y, e * 0.1) + layer * 0.012 + r.uniform(-0.004, 0.004)
-                    pts.append(w)
-                if len(pts) > 2:
-                    o = K.tube(pts, [0.0034] * len(pts), col, verts=4, caps=False)
-                    ps.append(shade(o, r.uniform(0.7, 1.15)))
-    ps.append(turned((0, 0, 0), Z, [(0, 0.3), (0.02, 0.24), (0.05, 0.1), (0.06, 0)], mat("net_twine", (0.16, 0.24, 0.2), 0.9), segs=24))
-    line = [Vector((0.5 * math.cos(a) * (1 + 0.12 * math.sin(a * 3)), 0.38 * math.sin(a) * (1 + 0.1 * math.sin(a * 2 + 1)), 0)) for a in [k * 0.12 - 0.6 for k in range(42)]]
-    for p in line:
-        p *= 0.86
-        p.z = hgt(p.x, p.y, 0.2) + 0.03
-    ps.append(rope(line, 0.009))
-    cork = mat("cork_float", (0.6, 0.4, 0.25), 0.8)
-    for k in range(3, 40, 5):
-        d = (line[k + 1] - line[k - 1]).normalized()
-        ps.append(turned(line[k] - d * 0.035, d, [(0, 0.012), (0.002, 0.03), (0.01, 0.036), (0.06, 0.036), (0.068, 0.03), (0.07, 0.012)], cork, segs=24))
-    for o in ps:
-        if not o.data.uv_layers.get("Decal"):
-            decal(o, lambda p, n: (p.x * 1.3, p.y * 1.3 + p.z))
-    out(ps, "net_pile", 1024, tight=0.04)
+def tarp_stack():
+    """Goods under a tarpaulin: the canvas is a cloth simulation dropped over three cases, then roped down."""
+    sc = bpy.context.scene
+    tmp = mat("tmp", (0.5, 0.5, 0.5))
+    cases = [K.box((0.62, 0.5, 0.42), (-0.1, 0.05, 0.21), tmp, rot=(0, 0, 0.12), bevel=0.02), K.box((0.4, 0.36, 0.3), (-0.12, 0.04, 0.57), tmp, rot=(0, 0, 0.5), bevel=0.02),
+             K.box((0.3, 0.42, 0.26), (0.36, -0.04, 0.13), tmp, rot=(0, 0, -0.2), bevel=0.02)]
+    bpy.ops.mesh.primitive_plane_add(size=6)
+    ground = K.active()
+    for o in cases + [ground]:
+        m = o.modifiers.new("c", "COLLISION")
+        o.collision.thickness_outer = 0.008
+        o.collision.cloth_friction = 12
+    bpy.ops.mesh.primitive_grid_add(x_subdivisions=76, y_subdivisions=66, size=1, location=(0.04, 0, 0.78))
+    t = K.active()
+    t.data.transform(Matrix.Diagonal((1.62, 1.36, 1, 1)) )
+    for v in t.data.vertices:
+        v.co.z += 0.012 * noise.noise(v.co * 3)
+    decal(t, lambda p, n: (p.x * 1.4, p.y * 1.4))
+    c = t.modifiers.new("cloth", "CLOTH")
+    c.settings.quality = 5
+    c.settings.mass = 0.35
+    c.settings.tension_stiffness = c.settings.compression_stiffness = 25
+    c.settings.shear_stiffness = 12
+    c.settings.bending_stiffness = 0.35
+    c.collision_settings.distance_min = 0.006
+    c.collision_settings.use_self_collision = True
+    c.collision_settings.self_distance_min = 0.004
+    c.point_cache.frame_end = 46
+    for f in range(1, 47):
+        sc.frame_set(f)
+        bpy.context.view_layer.update()
+    K.select(t)
+    bpy.ops.object.modifier_apply(modifier=c.name)
+    for o in cases + [ground]:
+        bpy.data.objects.remove(o)
+    u_ = t.modifiers.new("u", "SUBSURF")
+    u_.levels = 1
+    bpy.ops.object.modifier_apply(modifier=u_.name)
+    s_ = t.modifiers.new("s", "SOLIDIFY")
+    s_.thickness = 0.004
+    bpy.ops.object.modifier_apply(modifier=s_.name)
+    t.data.transform(t.matrix_world)
+    t.matrix_world = Matrix.Identity(4)
+    finish(t, mat("tarp_canvas", (0.3, 0.33, 0.27), 0.85), smooth=180)
+    sc.frame_set(1)
+    ps = [t]
+    # two lashings that follow the canvas over the heap
+    from mathutils.bvhtree import BVHTree
+    bvh = BVHTree.FromObject(t, bpy.context.evaluated_depsgraph_get())
+    for (x0, y0), (x1, y1) in (((-0.3, -0.62), (-0.1, 0.62)), ((0.12, -0.62), (0.02, 0.62))):
+        pts, last = [], None
+        for k in range(61):
+            x, y = x0 + (x1 - x0) * k / 60, y0 + (y1 - y0) * k / 60
+            hit = bvh.ray_cast(Vector((x, y, 2)), Vector((0, 0, -1)))[0]
+            pts.append(Vector((x, y, (hit.z if hit else 0.0) + 0.011)))
+        top = [p.z for p in pts]                 # taut: the upper hull of the profile
+        for i in range(61):
+            for a in range(0, i + 1, 3):
+                for b_ in range(i, 61, 3):
+                    if b_ > a:
+                        z = top[a] + (top[b_] - top[a]) * (i - a) / (b_ - a)
+                        pts[i].z = max(pts[i].z, z - 0.004 - 0.0 * z)
+        ps.append(rope(pts, 0.0095))
+    out(ps, "tarp_stack", 2048, wide=0.25, edge=0.004, tight=0.04)
 
 
 def anchor():
@@ -562,7 +596,7 @@ def lamp_post():
 
 
 JOBS = dict(crate_0=lambda: crate(0), crate_1=lambda: crate(1), crate_2=lambda: crate(2), crate_stack=crate_stack, goal=goal, barrel=barrel, rope_coil=rope_coil, sack_pile=sack_pile, pallet=pallet,
-            net_pile=net_pile, anchor=anchor, bollard=bollard, lamp_post=lamp_post)
+            tarp_stack=tarp_stack, anchor=anchor, bollard=bollard, lamp_post=lamp_post)
 
 if __name__ == "__main__":
     args = [a for a in sys.argv[sys.argv.index("--") + 1:] if not a.startswith("--")]

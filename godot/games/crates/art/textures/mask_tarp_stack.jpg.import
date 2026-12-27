@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b8ev0qno18wuh"
-path="res://.godot/imported/mask_net_pile.jpg-5b43f793595a19ba8c9ac780ee1be8eb.ctex"
+uid="uid://b230ivoo3hwt3"
+path="res://.godot/imported/mask_tarp_stack.jpg-55b8e165dfcf76754e5adca0daad057e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://games/crates/art/textures/mask_net_pile.jpg"
-dest_files=["res://.godot/imported/mask_net_pile.jpg-5b43f793595a19ba8c9ac780ee1be8eb.ctex"]
+source_file="res://games/crates/art/textures/mask_tarp_stack.jpg"
+dest_files=["res://.godot/imported/mask_tarp_stack.jpg-55b8e165dfcf76754e5adca0daad057e.ctex"]
 
 [params]
 

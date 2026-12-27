@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://cca63itq2eqfo"
-path="res://.godot/imported/net_pile.glb-f717ce4751894cd713cd65e58b25e708.scn"
+uid="uid://c0bg5c8p1re1p"
+path="res://.godot/imported/tarp_stack.glb-4f82aa02fbf5c7a0c24156d88125611d.scn"
 
 [deps]
 
-source_file="res://games/crates/art/models/net_pile.glb"
-dest_files=["res://.godot/imported/net_pile.glb-f717ce4751894cd713cd65e58b25e708.scn"]
+source_file="res://games/crates/art/models/tarp_stack.glb"
+dest_files=["res://.godot/imported/tarp_stack.glb-4f82aa02fbf5c7a0c24156d88125611d.scn"]
 
 [params]
 

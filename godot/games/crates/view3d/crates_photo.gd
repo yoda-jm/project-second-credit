@@ -7,16 +7,15 @@ const PLANK := Color(0.648, 0.505, 0.338)
 const IRON := Color(0.362, 0.362, 0.37)
 
 const KINDS := {
-	"plank": {"scan": "plank", "by_uv2": true, "mean": PLANK, "tint": Color(0.84, 0.83, 0.82), "contrast": 1.15, "saturation": 0.68, "rough_lo": 0.5,
-		"rough_hi": 0.98, "bump": 1.2, "edge": 0.4, "edge_col": Color(0.62, 0.5, 0.36), "edge_metal": 0.0, "edge_rough": 0.85, "dirt": 0.95,
-		"dirt_col": Color(0.045, 0.034, 0.026), "contact": 0.45, "specular": 0.4},
+	"plank": {"scan": "plank", "by_uv2": true, "mean": PLANK, "tint": Color(0.74, 0.735, 0.73), "contrast": 1.25, "saturation": 0.62, "rough_lo": 0.5,
+		"rough_hi": 0.98, "bump": 1.2, "edge": 0.4, "edge_col": Color(0.62, 0.5, 0.36), "edge_metal": 0.0, "edge_rough": 0.85, "dirt": 1.1, "scratches": 0.3,
+		"dirt_col": Color(0.045, 0.036, 0.028), "contact": 0.55, "specular": 0.4},
 	"ink": {"scan": "plank", "mean": PLANK, "tint": Color(0.075, 0.07, 0.07), "saturation": 0.2, "scale": 0.5, "rough_lo": 0.6, "rough_hi": 0.95,
 		"edge": 0.0, "dirt": 0.0, "bump": 0.6},
 	"oak": {"scan": "plank", "by_uv2": true, "mean": PLANK, "tint": Color(0.46, 0.36, 0.29), "contrast": 1.3, "saturation": 0.8, "rough_lo": 0.4,
 		"rough_hi": 0.95, "bump": 1.3, "edge": 0.3, "edge_col": Color(0.42, 0.3, 0.2), "edge_metal": 0.0, "edge_rough": 0.8, "dirt": 0.95, "contact": 0.4},
-	"band_red": {"scan": "paint", "mean": Color(0.212, 0.423, 0.895), "saturation": 0.0, "tint": Color(0.85, 0.2, 0.13), "contrast": 0.8, "scale": 1.6,
-		"rough_lo": 0.35, "rough_hi": 0.75, "bump": 0.6, "edge": 1.0, "edge_col": Color(0.3, 0.2, 0.15), "edge_metal": 0.6, "edge_rough": 0.4,
-		"dirt": 0.8, "scratches": 0.6, "chip": true},
+	"band_red": {"scan": "rust", "mean": Color(0.386, 0.225, 0.124), "metallic": 0.4, "scale": 2.2, "tint": Color(0.62, 0.46, 0.42), "contrast": 1.5,
+		"saturation": 0.8, "rough_lo": 0.4, "rough_hi": 0.95, "bump": 1.4, "edge": 0.8, "edge_col": Color(0.42, 0.36, 0.32), "edge_rough": 0.4, "dirt": 0.8},
 	"band_green": {"scan": "paint", "mean": Color(0.212, 0.423, 0.895), "saturation": 0.0, "tint": Color(0.12, 0.72, 0.3), "contrast": 0.6, "scale": 1.6,
 		"rough_lo": 0.35, "rough_hi": 0.75, "bump": 0.6, "edge": 1.0, "edge_col": Color(0.3, 0.2, 0.15), "edge_metal": 0.6, "edge_rough": 0.4,
 		"dirt": 0.8, "scratches": 0.6, "chip": true},
@@ -31,23 +30,24 @@ const KINDS := {
 		"dirt_col": Color(0.1, 0.05, 0.028), "tarnish": 0.6, "tarnish_col": Color(0.42, 0.25, 0.15), "scratches": 0.6},
 	"brass": {"scan": "iron", "mean": IRON, "metallic": 1.0, "scale": 1.6, "tint": Color(1.45, 1.06, 0.56), "contrast": 1.0, "rough_lo": 0.2, "rough_hi": 0.7,
 		"bump": 0.5, "edge": 0.4, "edge_col": Color(0.86, 0.7, 0.42), "edge_rough": 0.2, "dirt": 0.9, "tarnish": 0.6, "tarnish_col": Color(0.4, 0.32, 0.2)},
-	"burlap": {"scan": "burlap", "by_uv2": true, "mean": Color(0.55, 0.47, 0.349), "tint": Color(0.86, 0.8, 0.74), "contrast": 1.2, "saturation": 0.8,
-		"rough_lo": 0.8, "rough_hi": 1.0, "bump": 1.6, "edge": 0.0, "dirt": 0.6, "contact": 0.8, "specular": 0.2},
+	"burlap": {"scan": "burlap", "by_uv2": true, "mean": Color(0.55, 0.47, 0.349), "tint": Color(0.7, 0.67, 0.63), "contrast": 1.6, "saturation": 0.7,
+		"rough_lo": 0.8, "rough_hi": 1.0, "bump": 2.4, "edge": 0.0, "dirt": 0.6, "contact": 0.8, "specular": 0.2},
 	"rope": {"scan": "rope", "by_uv2": true, "mean": Color(0.581, 0.472, 0.314), "tint": Color(0.8, 0.78, 0.76), "contrast": 1.0, "saturation": 0.75,
 		"rough_lo": 0.75, "rough_hi": 1.0, "bump": 1.1, "edge": 0.0, "dirt": 0.75, "contact": 0.8, "specular": 0.2},
-	"net": {"scan": "burlap", "by_uv2": true, "mean": Color(0.55, 0.47, 0.349), "tint": Color(0.4, 0.5, 0.42), "saturation": 0.4, "rough_lo": 0.8,
-		"rough_hi": 1.0, "edge": 0.0, "dirt": 0.5, "contact": 0.8, "specular": 0.25},
-	"cork": {"scan": "rust", "mean": Color(0.386, 0.225, 0.124), "tint": Color(1.5, 1.35, 1.3), "contrast": 1.3, "saturation": 0.7, "scale": 2.5,
-		"rough_lo": 0.7, "rough_hi": 1.0, "bump": 1.2, "edge": 0.0, "dirt": 0.6},
+	"tarp": {"scan": "burlap", "by_uv2": true, "mean": Color(0.55, 0.47, 0.349), "tint": Color(0.4, 0.47, 0.4), "saturation": 0.25, "contrast": 0.8,
+		"rough_lo": 0.6, "rough_hi": 0.95, "bump": 0.6, "edge": 0.3, "edge_col": Color(0.42, 0.43, 0.37), "edge_metal": 0.0, "edge_rough": 0.9, "dirt": 0.8,
+		"dirt_col": Color(0.07, 0.06, 0.045), "contact": 0.8, "specular": 0.3},
 	"dark": {"scan": "", "tint": Color(0.012, 0.009, 0.007), "rough_lo": 1.0, "rough_hi": 1.0, "edge": 0.0, "dirt": 0.0, "specular": 0.1},
 	# the place itself: laid out in the world, so nothing repeats from cell to cell
-	"floor": {"scan": "floor", "world": true, "mean": Color(0.35, 0.29, 0.23), "scale": 0.36, "level": true, "tint": Color(0.92, 0.9, 0.88), "contrast": 1.1,
+	"floor": {"scan": "floor", "world": true, "mean": Color(0.35, 0.29, 0.23), "scale": 0.384615, "level": true, "tint": Color(0.92, 0.92, 0.92), "contrast": 1.1,
 		"saturation": 0.62, "rough_lo": 0.42, "rough_hi": 0.95, "bump": 1.6, "edge": 0.0, "dirt": 0.0, "scratches": 0.4, "fingers": 0.1, "detail_scale": 0.3,
 		"specular": 0.4, "marks_pale": Color(0.42, 0.36, 0.29)},
 	"brick": {"scan": "brick", "world": true, "mean": Color(0.664, 0.454, 0.323), "scale": 0.77, "tint": Color(0.5, 0.46, 0.46), "contrast": 1.0,
 		"saturation": 0.5, "rough_lo": 0.75, "rough_hi": 1.0, "bump": 2.0, "edge": 0.0, "dirt": 0.0, "specular": 0.3},
-	"cope": {"scan": "stone", "world": true, "mean": Color(0.7, 0.72, 0.64), "scale": 0.8, "tint": Color(0.46, 0.41, 0.36), "contrast": 1.5,
-		"saturation": 0.5, "rough_lo": 0.65, "rough_hi": 1.0, "bump": 1.5, "edge": 0.0, "dirt": 0.0, "damp": 0.3, "specular": 0.35},
+	"cope": {"scan": "stone", "world": true, "mean": Color(0.7, 0.72, 0.64), "scale": 1.35, "tint": Color(0.47, 0.465, 0.46), "contrast": 1.7,
+		"saturation": 0.25, "rough_lo": 0.6, "rough_hi": 1.0, "bump": 0.7, "edge": 0.0, "dirt": 0.0, "damp": 0.45, "specular": 0.35},
+	"footing": {"scan": "stone", "world": true, "mean": Color(0.7, 0.72, 0.64), "scale": 2.2, "tint": Color(0.25, 0.235, 0.2), "contrast": 2.0,
+		"saturation": 0.5, "rough_lo": 0.7, "rough_hi": 1.0, "bump": 1.8, "edge": 0.0, "dirt": 0.0, "specular": 0.25},
 	"cobble": {"scan": "cobble", "world": true, "mean": Color(0.572, 0.546, 0.501), "scale": 0.36, "level": true, "tint": Color(0.52, 0.52, 0.52), "contrast": 1.3,
 		"saturation": 0.6, "rough_lo": 0.55, "rough_hi": 1.0, "bump": 1.6, "edge": 0.0, "dirt": 0.0, "damp": 1.0, "specular": 0.5},
 	# the keeper's clothes, by UV2 so they stay put on him as he moves
@@ -68,10 +68,9 @@ const KINDS := {
 }
 
 const NAMES := {"strap_band": "band_red", "corner_iron": "iron", "nail_iron": "iron", "plate_iron": "iron", "ring_brass": "brass", "lamp_bezel": "brass",
-	"post_brass": "brass", "ink_stencil": "ink", "oak_wood": "oak", "hoop_rust": "rust", "rope_lay": "rope", "whipping_iron": "rope", "net_twine": "net",
-	"cork_float": "cork", "gap_dark": "dark", "lamp_lens": "",
+	"post_brass": "brass", "ink_stencil": "ink", "oak_wood": "oak", "hoop_rust": "rust", "rope_lay": "rope", "whipping_iron": "rope", 	"gap_dark": "dark", "lamp_lens": "",
 	"keeper_skin": "skin", "keeper_cheek": "skin", "keeper_hair": "hair", "keeper_shirt": "denim", "keeper_trousers": "wool", "keeper_boots": "leather",
-	"keeper_sole": "dark", "keeper_apron": "canvas", "keeper_pocket": "canvas", "keeper_strap": "leather", "keeper_brass": "brass", "keeper_cap": "wool",
+	"keeper_sole": "dark", "keeper_apron": "canvas", "keeper_pocket": "canvas", "keeper_strap": "leather", "keeper_glove": "leather", "keeper_brass": "brass", "keeper_cap": "wool",
 	"keeper_cap_band": "leather", "keeper_scarf": "redcloth"}
 
 static var _photo: Photo

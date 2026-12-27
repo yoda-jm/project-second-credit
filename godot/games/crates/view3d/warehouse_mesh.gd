@@ -110,6 +110,37 @@ func bricks() -> ArrayMesh:
 	return st.commit()
 
 
+## Mortar, grit and moss packed against the foot of the walls, uneven all along.
+func footing() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var nz := FastNoiseLite.new()
+	nz.frequency = 2.3
+	for b: Vector2i in _solid:
+		var c := Vector2(_x(b.x) + _x(b.x + 1), _x(b.y) + _x(b.y + 1)) * 0.5
+		var half := Vector2(_x(b.x + 1) - _x(b.x), _x(b.y + 1) - _x(b.y)) * 0.5
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			if _solid.has(b + d) or _lv.inside(Vector2i(floori((b.x + d.x) / 3.0), floori((b.y + d.y) / 3.0))):
+				continue
+			var n := Vector3(d.x, 0, d.y)
+			var along := Vector3(d.y, 0, -d.x)        # to the right, seen from outside
+			var ha := absf(along.x) * half.x + absf(along.z) * half.y
+			var hn := absf(n.x) * half.x + absf(n.z) * half.y
+			var mid := Vector3(c.x, 0, c.y) + n * hn
+			const SEG := 5
+			for i in SEG:
+				var p: Array[Vector3] = []
+				var tone: Array[Color] = []
+				for e in 2:
+					var q := mid + along * (-ha - 0.05 + (2.0 * ha + 0.1) * float(i + e) / SEG)
+					var v := nz.get_noise_2d(q.x, q.z)
+					p.append(q + Vector3(0, -0.062 + 0.026 * v, 0))
+					p.append(q + n * (0.055 + 0.05 * nz.get_noise_2d(q.x + 50.0, q.z)) + Vector3(0, -0.103, 0))
+					tone.append(Color(1, 1, 1).lerp(Color(0.62, 0.8, 0.42), clampf(v * 2.2, 0.0, 0.8)))
+				_quad(st, [p[0], p[2], p[3], p[1]], (n + Vector3.UP).normalized(), [tone[0], tone[1], tone[1], tone[0]])
+	return st.commit()
+
+
 ## The coping: a stone per rectangle, worn round at its rims, each of its own tone and a touch out of level.
 func coping() -> ArrayMesh:
 	var st := SurfaceTool.new()
@@ -183,8 +214,7 @@ func _stone(st: SurfaceTool, rng: RandomNumberGenerator, lo: Vector2, hi: Vector
 			st.add_vertex(v)
 
 
-## The boards of the room: one flat sheet under the inside cells (the scan shows the boards), an iron stud at each corner
-## where four cells meet, so the grid can be read.
+## The boards of the room: one flat sheet under the inside cells (the scan shows the boards), nailed down by nails().
 func floor_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -196,12 +226,18 @@ func floor_mesh() -> ArrayMesh:
 	return st.commit()
 
 
-func studs() -> PackedVector2Array:
+## Nail heads, in pairs, where each board crosses the joists: one joist under every seam between two columns of cells, so
+## the grid can be read. The boards are five to a cell; SEAM is where the scan has its first joint.
+const SEAM := 80.0 / 2048.0 * 2.6
+
+func nails() -> PackedVector2Array:
 	var out := PackedVector2Array()
-	for y in _lv.h:
-		for x in _lv.w:
-			if _lv.inside(Vector2i(x, y)) and _lv.inside(Vector2i(x + 1, y)) and _lv.inside(Vector2i(x, y + 1)) and _lv.inside(Vector2i(x + 1, y + 1)):
-				out.append(Vector2(x + 0.5, y + 0.5))
+	for k in range(floori(-1.0 / 0.2), ceili((_lv.h + 1.0) / 0.2)):
+		var z := SEAM + k * 0.2
+		for x in _lv.w - 1:
+			for v: float in [z + 0.05, z + 0.15]:
+				if _lv.inside(Vector2i(x, roundi(v))) and _lv.inside(Vector2i(x + 1, roundi(v))):
+					out.append(Vector2(x + 0.5 + 0.006 * sin(k * 5.1 + x), v))
 	return out
 
 

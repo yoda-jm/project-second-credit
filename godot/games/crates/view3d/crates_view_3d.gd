@@ -29,6 +29,7 @@ var _cam_target := Vector3.ZERO
 var _smooth: Array = []
 var _low := 0.0              ## 0 the board from above, 1 down among the crates (solved)
 var _low_a := 0.0
+var _low_at := Vector3.ZERO
 var _lens_blur := CameraAttributesPractical.new()
 
 static var _lenses: Array[StandardMaterial3D] = []
@@ -36,11 +37,13 @@ static var _lenses: Array[StandardMaterial3D] = []
 
 func _ready() -> void:
 	game.view = self
-	var env := Photo.environment(CratesPhoto.T + "harbour_dusk.hdr", 0.5, 0.62, 200.0)
+	var env := Photo.environment(CratesPhoto.T + "harbour_dusk.hdr", 0.5, 0.7, 83.0)
 	env.tonemap_exposure = 1.0
 	env.glow_enabled = true
-	env.glow_intensity = 0.5
-	env.glow_hdr_threshold = 1.4
+	env.glow_intensity = 0.25
+	env.glow_hdr_threshold = 2.0
+	env.ambient_light_color = Color(0.5, 0.66, 1.0)  # the clear sky overhead fills the shadows with blue
+	env.ambient_light_sky_contribution = 0.45
 	env.adjustment_enabled = true
 	env.adjustment_contrast = 1.06
 	env.adjustment_saturation = 1.05
@@ -49,7 +52,7 @@ func _ready() -> void:
 	add_child(we)
 	var sun := DirectionalLight3D.new()  # the last of the sun, low over the quay
 	sun.rotation_degrees = Vector3(-33, 58, 0)
-	sun.light_color = Color(1.0, 0.76, 0.54)
+	sun.light_color = Color(1.0, 0.8, 0.6)
 	sun.light_energy = 4.4
 	sun.light_angular_distance = 0.6
 	sun.shadow_enabled = true
@@ -59,8 +62,8 @@ func _ready() -> void:
 	add_child(sun)
 	camera = Camera3D.new()
 	camera.fov = FOV
-	_lens_blur.dof_blur_far_distance = 4.6
-	_lens_blur.dof_blur_far_transition = 7.0
+	_lens_blur.dof_blur_far_distance = 3.2
+	_lens_blur.dof_blur_far_transition = 5.0
 	camera.attributes = _lens_blur
 	camera.current = true
 	add_child(camera)
@@ -159,17 +162,17 @@ func _build_warehouse(lv: CratesLevel) -> void:
 	boards.set_shader_parameter("has_marks", true)
 	boards.set_shader_parameter("t_marks", wm.floor_marks())
 	boards.set_shader_parameter("marks_box", Vector4(-0.5, -0.5, lv.w, lv.h))
-	for part in [[wm.bricks(), ph.material("brick")], [wm.coping(), ph.material("cope")], [wm.floor_mesh(), boards]]:
+	for part in [[wm.bricks(), ph.material("brick")], [wm.coping(), ph.material("cope")], [wm.footing(), ph.material("footing")], [wm.floor_mesh(), boards]]:
 		var mi := MeshInstance3D.new()
 		mi.mesh = part[0]
 		mi.material_override = part[1]
 		_board.add_child(mi)
-	var at := wm.studs()
+	var at := wm.nails()
 	var stud := CylinderMesh.new()
-	stud.top_radius = 0.016
-	stud.bottom_radius = 0.021
-	stud.height = 0.005
-	stud.radial_segments = 14
+	stud.top_radius = 0.0075
+	stud.bottom_radius = 0.0085
+	stud.height = 0.0016
+	stud.radial_segments = 8
 	stud.rings = 1
 	stud.material = ph.material("iron")
 	var mm := MultiMesh.new()
@@ -177,7 +180,7 @@ func _build_warehouse(lv: CratesLevel) -> void:
 	mm.mesh = stud
 	mm.instance_count = at.size()
 	for i in at.size():
-		mm.set_instance_transform(i, Transform3D(Basis(), Vector3(at[i].x, 0.002, at[i].y)))
+		mm.set_instance_transform(i, Transform3D(Basis(), Vector3(at[i].x, 0.0006, at[i].y)))
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
 	_board.add_child(mmi)
@@ -218,38 +221,43 @@ func _lay_ground(lv: CratesLevel, stood: Array[Vector3]) -> void:
 func _dress_quay(lv: CratesLevel) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = lv.w * 131 + lv.h
-	var kinds := ["barrel", "rope_coil", "sack_pile", "pallet", "crate_stack", "net_pile", "barrel", "bollard", "anchor"]
-	var sizes := {"barrel": 0.34, "rope_coil": 0.5, "sack_pile": 0.6, "pallet": 0.68, "crate_stack": 0.66, "net_pile": 0.58, "bollard": 0.55, "anchor": 0.6}
+	# goods stand together as they were unloaded, with bare quay between the groups
+	var groups := [["barrel", "barrel", "sack_pile", "barrel_down"], ["tarp_stack", "rope_coil"], ["crate_stack", "pallet", "sack_pile"],
+			["bollard", "rope_coil"], ["pallet", "barrel", "crate_stack"], ["anchor", "rope_coil"], ["tarp_stack", "barrel", "barrel"], ["bollard"]]
+	var sizes := {"barrel": 0.31, "barrel_down": 0.42, "rope_coil": 0.42, "sack_pile": 0.5, "pallet": 0.62, "crate_stack": 0.6, "tarp_stack": 0.78, "bollard": 0.4, "anchor": 0.55}
 	var taken: Array[Vector3] = []   # x, z, radius
 	var lamps := [Vector3(-1.05, 0, -0.9), Vector3(lv.w + 0.05, 0, -0.9), Vector3(-1.05, 0, lv.h - 0.1), Vector3(lv.w + 0.05, 0, lv.h - 0.1)]
 	for p in lamps:
 		taken.append(Vector3(p.x, p.z, 0.2))
-	var i := 0
-	for tries in 160:
-		if i >= 22:
-			break
-		var kind: String = kinds[i % kinds.size()]
-		var r: float = sizes[kind]
-		var t := rng.randf()
-		var out := 0.75 + r + absf(rng.randfn(0.0, 0.75))
-		var p := Vector2()
-		match tries % 4:
-			0: p = Vector2(-1.5 + t * (lv.w + 2.0), -out + 0.1)
-			1: p = Vector2(-1.5 + t * (lv.w + 2.0), lv.h - 1.1 + out)
-			2: p = Vector2(-out + 0.1, t * lv.h)
-			3: p = Vector2(lv.w - 1.1 + out, t * lv.h)
-		var free := true
-		for q in taken:
-			free = free and p.y - r > QUAY_Z + 0.3 and p.distance_to(Vector2(q.x, q.y)) > r + q.z
-		if not free:
-			continue
-		taken.append(Vector3(p.x, p.y, r))
-		var n := _scene(kind)
-		n.position = Vector3(p.x, -0.1, p.y)
-		n.rotation.y = rng.randf() * TAU
-		_board.add_child(n)
-		Photo.seed_of(n, rng.randf() * 6.0)
-		i += 1
+	for gi in groups.size():
+		var side := [2, 3, 1, 0, 3, 1, 2, 0][gi] as int
+		var t := rng.randf_range(0.05, 0.4) if gi < 4 else rng.randf_range(0.6, 0.95)
+		var hub := [Vector2(-0.5 + t * lv.w, -1.7), Vector2(-0.5 + t * lv.w, lv.h + 0.75), Vector2(-2.0, t * lv.h), Vector2(lv.w + 1.0, t * lv.h)][side] as Vector2
+		for kind: String in groups[gi]:
+			var r: float = sizes[kind]
+			var p := Vector2.INF
+			for tries in 40:                     # as near the group's middle as there is room
+				var q := hub + Vector2.from_angle(rng.randf() * TAU) * (0.05 * tries)
+				var hall := Rect2(-0.5, -0.5, lv.w, lv.h).grow(r + 0.05)
+				var free := q.y - r > QUAY_Z + 0.3 and not hall.has_point(q)
+				for o in taken:
+					free = free and q.distance_to(Vector2(o.x, o.y)) > r + o.z
+				if free:
+					p = q
+					break
+			if p == Vector2.INF:
+				continue
+			taken.append(Vector3(p.x, p.y, r))
+			var n := _scene(kind.trim_suffix("_down"))
+			n.position = Vector3(p.x, -0.1, p.y)
+			n.rotation.y = rng.randf() * TAU
+			if kind == "barrel_down":            # rolled on its side
+				n.rotation.x = PI * 0.5
+				n.position += Vector3(sin(n.rotation.y), 0, cos(n.rotation.y)) * -0.37 + Vector3(0, 0.27, 0)
+			elif kind == "barrel":
+				n.scale = Vector3.ONE * rng.randf_range(0.82, 1.06)
+			_board.add_child(n)
+			Photo.seed_of(n, rng.randf() * 6.0)
 	var stood: Array[Vector3] = []
 	for q in taken:
 		stood.append(Vector3(q.x, q.y, q.z * 0.62))
@@ -392,9 +400,15 @@ func _place_camera(e: CratesEngine) -> void:
 	var eye := high
 	if _low > 0.0:
 		if t > 0.0:
-			_low_a = 0.75 + 0.11 * t
-		var near := _keeper.position + Vector3(0, 0.42, 0)
-		var low := near + Vector3(sin(_low_a) * 2.9, 0.95, cos(_low_a) * 2.9)
+			_low_at = _keeper.position
+			for c in _crates:
+				if c.position.distance_to(_keeper.position) < 1.2:
+					_low_at = c.position
+			# from the open side of the room, a little round from the keeper's back
+			var mid := _cam_target - _low_at
+			_low_a = atan2(mid.x, mid.z + 0.4) + 0.55 + 0.1 * t
+		var near := _low_at + Vector3(0, 0.45, 0)
+		var low := near + Vector3(sin(_low_a) * 2.5, 1.15, cos(_low_a) * 2.5)
 		eye = high.lerp(low, _low)
 		look = look.lerp(near, minf(1.0, _low * 1.4))
 	camera.fov = lerpf(FOV, 38.0, _low)
