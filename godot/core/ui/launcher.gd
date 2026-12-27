@@ -241,8 +241,11 @@ func _begin_morph() -> void:
 
 
 ## The scanned surfaces of game g's objects, put on when it is first selected: they are too many to load for every game,
-## and take half a second, so a worker thread makes them while the objects change shape.
+## and take half a second, so a worker thread makes them while the objects change shape. The browser build has no threads
+## (a started one never ends, and waiting for it hangs the page): there the objects keep their plain materials.
 func _dress_props(g: int) -> void:
+	if not OS.has_feature("threads"):
+		return
 	for prop in GameRegistry.GAMES[g].get("props", []):
 		var key: String = prop[0]
 		if _undressed.has(key):

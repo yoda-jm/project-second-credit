@@ -76,6 +76,8 @@ func _process(delta: float) -> void:
 			if (_warm_frames > 20 and _smooth_frames >= 12) or (_warm_frames > 3 and _warm_time > 8.0) or _warm_frames > 3000:
 				_progress = 1.0
 				_phase = "fade"
+				if OS.has_feature("web"):
+					print("loading: %s runs" % target)   # what tools/web_test.mjs waits for
 				get_tree().paused = false
 		"fade":
 			_alpha = maxf(0.0, _alpha - delta * 2.5)
