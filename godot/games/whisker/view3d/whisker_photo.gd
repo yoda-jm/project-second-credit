@@ -60,6 +60,8 @@ static func photo() -> Photo:
 	}
 	var names := {"wood": "boards", "wood_dark": "dark", "brass": "brass", "cage_gold": "brass", "tassel": "brass", "window_paint": "paint", "window_frame": "paint", "flower_box": "dark", "shutter": "shutter",
 		"cloth_shirt": "shirt", "collar": "dress", "cloth_towel": "towel", "towel_stripe": "band", "heart_cord": "cord", "cloth_dress": "dress", "cloth_socks": "socks", "sock_band": "band", "peg": "boards"}
+	if RenderingServer.get_current_rendering_method() == "gl_compatibility":   # eight lamps an object: the big wall misses most of its own
+		kinds["brick"] = _kind(brick, {"tint": Color(2.3, 1.75, 1.5)})
 	for k in kinds:   # nothing here varies piece by piece
 		kinds[k] = _kind(kinds[k], {"by_place": false})
 	_photo = Photo.new(T, kinds, names)
