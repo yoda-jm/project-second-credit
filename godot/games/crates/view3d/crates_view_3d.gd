@@ -7,6 +7,9 @@ extends Node3D
 
 const M := "res://games/crates/art/models/"
 const MOVE_TIME := 0.14
+const FOV := 30.0
+const QUAY_Z := -2.75        ## the edge of the quay, the harbour beyond
+const WATER := preload("res://games/crates/shaders/harbour_water.gdshader")
 
 @export var game: CratesGame
 
@@ -24,14 +27,17 @@ var _pushing_t := 0.0
 var _time := 0.0
 var _cam_target := Vector3.ZERO
 var _smooth: Array = []
+var _low := 0.0              ## 0 the board from above, 1 down among the crates (solved)
+var _low_a := 0.0
+var _lens_blur := CameraAttributesPractical.new()
 
 static var _lenses: Array[StandardMaterial3D] = []
 
 
 func _ready() -> void:
 	game.view = self
-	var env := Photo.environment(CratesPhoto.T + "harbour_dusk.hdr", 0.5, 0.75, 200.0)
-	env.tonemap_exposure = 1.15
+	var env := Photo.environment(CratesPhoto.T + "harbour_dusk.hdr", 0.5, 0.62, 200.0)
+	env.tonemap_exposure = 1.0
 	env.glow_enabled = true
 	env.glow_intensity = 0.5
 	env.glow_hdr_threshold = 1.4
@@ -43,8 +49,8 @@ func _ready() -> void:
 	add_child(we)
 	var sun := DirectionalLight3D.new()  # the last of the sun, low over the quay
 	sun.rotation_degrees = Vector3(-33, 58, 0)
-	sun.light_color = Color(1.0, 0.79, 0.6)
-	sun.light_energy = 1.5
+	sun.light_color = Color(1.0, 0.76, 0.54)
+	sun.light_energy = 4.4
 	sun.light_angular_distance = 0.6
 	sun.shadow_enabled = true
 	sun.shadow_blur = 1.0
@@ -52,7 +58,10 @@ func _ready() -> void:
 	sun.directional_shadow_max_distance = 26.0
 	add_child(sun)
 	camera = Camera3D.new()
-	camera.fov = 30
+	camera.fov = FOV
+	_lens_blur.dof_blur_far_distance = 4.6
+	_lens_blur.dof_blur_far_transition = 7.0
+	camera.attributes = _lens_blur
 	camera.current = true
 	add_child(camera)
 	_fx = CratesEffects.new()
@@ -113,20 +122,20 @@ func _on_puzzle(e: CratesEngine) -> void:
 		n.position = Vector3(g.x, 0.01, g.y)
 		_board.add_child(n)
 		var l := OmniLight3D.new()
-		l.light_color = Color(1.0, 0.62, 0.25)
-		l.light_energy = 0.3
+		l.light_color = Color(1.0, 0.55, 0.2)
+		l.light_energy = 0.5
 		l.omni_range = 1.1
 		l.position = Vector3(g.x, 0.3, g.y)
 		_board.add_child(l)
 	for i in e.crates.size():
-		var n := _scene("crate")
+		var n := _scene("crate_%d" % (i % 3))
 		n.position = Vector3(e.crates[i].x, 0, e.crates[i].y)
 		n.rotation.y = float(i % 4) * PI * 0.5
 		_board.add_child(n)
 		Photo.seed_of(n, 0.0)
 		_crates.append(n)
 		_crate_lit.append(false)
-		_light_crate(n, false)
+		_light_crate(i, false)
 		_set_lit(i, e.goals.has(e.crates[i]))
 	_keeper = _scene("keeper")
 	_keeper.scale = Vector3.ONE * 1.3
@@ -172,12 +181,36 @@ func _build_warehouse(lv: CratesLevel) -> void:
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
 	_board.add_child(mmi)
+	var kerb := MeshInstance3D.new()
+	kerb.mesh = wm.kerb(-22.0, lv.w + 22.0, QUAY_Z)
+	kerb.material_override = ph.material("cope")
+	_board.add_child(kerb)
+	var water := MeshInstance3D.new()
+	var wp := PlaneMesh.new()
+	wp.size = Vector2(160, 90)
+	water.mesh = wp
+	water.position = Vector3(lv.w * 0.5, -0.75, QUAY_Z - 45.0)
+	var wmat := ShaderMaterial.new()
+	wmat.shader = WATER
+	water.material_override = wmat
+	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_board.add_child(water)
+
+
+## The cobbles, stained where the walls and the goods stand (x, z, radius).
+func _lay_ground(lv: CratesLevel, stood: Array[Vector3]) -> void:
+	var area := Rect2(-5, QUAY_Z, lv.w + 9, lv.h + 4 - QUAY_Z)
+	var m := CratesPhoto.photo().material("cobble").duplicate() as ShaderMaterial
+	m.set_shader_parameter("has_marks", true)
+	m.set_shader_parameter("t_marks", WarehouseMesh.new(lv).ground_marks(area, stood))
+	m.set_shader_parameter("marks_box", Vector4(area.position.x, area.position.y, area.size.x, area.size.y))
+	m.set_shader_parameter("marks_pale", Color(0.3, 0.28, 0.25))
 	var ground := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
-	pm.size = Vector2(lv.w + 40, lv.h + 40)
+	pm.size = Vector2(lv.w + 44, lv.h + 24)
 	ground.mesh = pm
-	ground.material_override = ph.material("cobble")
-	ground.position = Vector3(lv.w * 0.5, -0.1, lv.h * 0.5)
+	ground.material_override = m
+	ground.position = Vector3(lv.w * 0.5, -0.1, QUAY_Z + 0.24 + pm.size.y * 0.5)
 	_board.add_child(ground)
 
 
@@ -190,7 +223,7 @@ func _dress_quay(lv: CratesLevel) -> void:
 	var taken: Array[Vector3] = []   # x, z, radius
 	var lamps := [Vector3(-1.05, 0, -0.9), Vector3(lv.w + 0.05, 0, -0.9), Vector3(-1.05, 0, lv.h - 0.1), Vector3(lv.w + 0.05, 0, lv.h - 0.1)]
 	for p in lamps:
-		taken.append(Vector3(p.x, p.z, 0.3))
+		taken.append(Vector3(p.x, p.z, 0.2))
 	var i := 0
 	for tries in 160:
 		if i >= 22:
@@ -207,7 +240,7 @@ func _dress_quay(lv: CratesLevel) -> void:
 			3: p = Vector2(lv.w - 1.1 + out, t * lv.h)
 		var free := true
 		for q in taken:
-			free = free and p.distance_to(Vector2(q.x, q.y)) > r + q.z
+			free = free and p.y - r > QUAY_Z + 0.3 and p.distance_to(Vector2(q.x, q.y)) > r + q.z
 		if not free:
 			continue
 		taken.append(Vector3(p.x, p.y, r))
@@ -217,13 +250,17 @@ func _dress_quay(lv: CratesLevel) -> void:
 		_board.add_child(n)
 		Photo.seed_of(n, rng.randf() * 6.0)
 		i += 1
+	var stood: Array[Vector3] = []
+	for q in taken:
+		stood.append(Vector3(q.x, q.y, q.z * 0.62))
+	_lay_ground(lv, stood)
 	for corner: Vector3 in lamps:
 		var lp := _scene("lamp_post")
 		lp.position = corner + Vector3(0, -0.1, 0)
 		_board.add_child(lp)
 		var l := OmniLight3D.new()
 		l.light_color = Color(1.0, 0.68, 0.36)
-		l.light_energy = 1.5
+		l.light_energy = 1.1
 		l.light_size = 0.06
 		l.omni_range = 5.5
 		l.omni_attenuation = 1.4
@@ -236,15 +273,15 @@ func _set_lit(i: int, on: bool) -> void:
 	if _crate_lit[i] == on:
 		return
 	_crate_lit[i] = on
-	_light_crate(_crates[i], on)
+	_light_crate(i, on)
 
 
-func _light_crate(n: Node3D, on: bool) -> void:
-	for c in n.find_children("*", "MeshInstance3D", true, false):
+func _light_crate(i: int, on: bool) -> void:
+	for c in _crates[i].find_children("*", "MeshInstance3D", true, false):
 		var mi := c as MeshInstance3D
 		for k in mi.mesh.get_surface_count():
 			match mi.mesh.surface_get_material(k).resource_name:
-				"strap_band": mi.set_surface_override_material(k, CratesPhoto.photo().material("band_green" if on else "band_red", "crate"))
+				"strap_band": mi.set_surface_override_material(k, CratesPhoto.photo().material("band_green" if on else "band_red", "crate_%d" % (i % 3)))
 				"lamp_lens": mi.set_surface_override_material(k, _lens(on))
 
 
@@ -345,6 +382,23 @@ func _place_camera(e: CratesEngine) -> void:
 	var lv := e.level
 	var aspect := get_viewport().get_visible_rect().size.aspect()
 	var need := maxf(lv.h * 0.5 + 1.0, (lv.w * 0.56 + 0.8) / aspect)
-	var dist := need / tan(deg_to_rad(camera.fov * 0.5))
-	camera.position = _cam_target + Vector3(0, 0.83, 0.56).normalized() * dist
-	camera.look_at(_cam_target + Vector3(0, 0, -0.12), Vector3.UP)
+	var dist := need / tan(deg_to_rad(FOV * 0.5))
+	var high := _cam_target + Vector3(0, 0.83, 0.56).normalized() * dist
+	var look := _cam_target + Vector3(0, 0, -0.12)
+	# solved: the camera comes down among the crates and drifts round the keeper
+	var t := game.solved_time() - 0.7
+	var k := smoothstep(0.0, 2.6, t) if t > 0.0 else 0.0
+	_low = move_toward(_low, k, 1.0 if k > _low else get_process_delta_time() * 1.6)
+	var eye := high
+	if _low > 0.0:
+		if t > 0.0:
+			_low_a = 0.75 + 0.11 * t
+		var near := _keeper.position + Vector3(0, 0.42, 0)
+		var low := near + Vector3(sin(_low_a) * 2.9, 0.95, cos(_low_a) * 2.9)
+		eye = high.lerp(low, _low)
+		look = look.lerp(near, minf(1.0, _low * 1.4))
+	camera.fov = lerpf(FOV, 38.0, _low)
+	camera.position = eye
+	camera.look_at(look, Vector3.UP)
+	_lens_blur.dof_blur_far_enabled = _low > 0.3 and not Look.compat()
+	_lens_blur.dof_blur_amount = 0.09 * _low

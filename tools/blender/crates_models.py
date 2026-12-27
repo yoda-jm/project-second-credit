@@ -5,7 +5,7 @@ Original designs. Deterministic; output CC BY-SA 4.0; provenance: this script; s
 Run: blender -b --factory-startup -P tools/blender/crates_models.py -- <out>/models [name ...] [--nobake]
 
 One grid cell = 1 unit, the front faces -Y, the origin at the cell's centre on the floor. One node per file.
-  crate        0.86 x 0.86 x 0.74: boards on battens, steel straps ("strap_band"), corner irons, a stencil, rope
+  crate_0..2   0.86 x 0.86 x 0.74: boards on battens, steel straps ("strap_band"), corner irons, a stencil, rope
                handles, a signal lamp on the top and one on the front ("lamp_lens": the view lights it on a goal)
   goal         a steel plate let into the floor with an inset ring of amber glass ("goal_glow"), 0.012 tall
   dressing     barrel, rope_coil, sack_pile, pallet, crate_stack, net_pile, anchor, bollard, lamp_post (its glass
@@ -191,7 +191,7 @@ def crate_parts(rnd, s=CS, h=CH, straps=True, text="S.C.", number="042", lamps=T
         steel = mat("strap_band", (0.5, 0.2, 0.1), 0.45, 0.7)
         for x in (-0.24 * s, 0.24 * s):
             q = s / 2 + 0.004
-            path = [(-q, 0.015), (-q, h - 0.014), (-q + 0.012, h + 0.0035), (q - 0.012, h + 0.0035), (q, h - 0.014), (q, 0.015)]
+            path = [(-q + 0.03, 0.001), (-q, 0.004), (-q, h - 0.014), (-q + 0.012, h + 0.0035), (q - 0.012, h + 0.0035), (q, h - 0.014), (q, 0.004), (q - 0.03, 0.001)]
             for (y0, z0), (y1, z1) in zip(path, path[1:]):
                 d = Vector((0, y1 - y0, z1 - z0))
                 nrm = Vector((0, -d.z, d.y)).normalized()
@@ -238,8 +238,9 @@ def crate_parts(rnd, s=CS, h=CH, straps=True, text="S.C.", number="042", lamps=T
     return ps
 
 
-def crate():
-    out(crate_parts(random.Random(11)), "crate", 2048)
+def crate(v):
+    text, number, grey = (("S.C.", "042", 0.25), ("PORT", "117", 0.55), ("TEA", "No 9", 0.1))[v]
+    out(crate_parts(random.Random(11 + v * 7), text=text, number=number, grey=grey), "crate_%d" % v, 2048)
 
 
 def crate_stack():
@@ -253,7 +254,7 @@ def crate_stack():
 def goal():
     st = mat("plate_iron", (0.3, 0.29, 0.28), 0.5, 0.8)
     brass = mat("ring_brass", (0.75, 0.55, 0.28), 0.35, 1.0)
-    glow = mat("goal_glow", (1.0, 0.6, 0.2), 0.3, emit=0.9, emit_color=(1.0, 0.5, 0.12))
+    glow = mat("goal_glow", (1.0, 0.6, 0.2), 0.3, emit=0.5, emit_color=(1.0, 0.42, 0.08))
     ps = [turned((0, 0, 0), Z, [(-0.02, 0.33), (0.004, 0.33), (0.007, 0.326), (0.007, 0.262), (0.004, 0.259), (0.001, 0.259), (0.001, 0.0)], st, segs=96)]
     ps.append(turned((0, 0, 0), Z, [(0.0, 0.257), (0.009, 0.257), (0.011, 0.254), (0.011, 0.244), (0.008, 0.241), (0.0, 0.241)], brass, segs=96))
     ps.append(turned((0, 0, 0), Z, [(0.0, 0.2), (0.009, 0.2), (0.011, 0.197), (0.011, 0.188), (0.009, 0.185), (0.007, 0.0)], brass, segs=96))
@@ -358,7 +359,7 @@ def rope_coil():
 def sack(rnd, L=0.54, W=0.34, T=0.2):
     """A full, tied burlap sack lying on its side: slumped, creased towards the neck."""
     bm = bmesh.new()
-    bmesh.ops.create_uvsphere(bm, u_segments=56, v_segments=36, radius=1)
+    bmesh.ops.create_uvsphere(bm, u_segments=84, v_segments=52, radius=1)
     e = rnd.uniform(0, 50)
     pw = lambda v, p: math.copysign(abs(v) ** p, v)
     for v in bm.verts:
@@ -373,7 +374,10 @@ def sack(rnd, L=0.54, W=0.34, T=0.2):
         ang = math.atan2(d.z, d.y)
         p += d * (0.012 * noise.noise(d * 2.2 + Vector((e, 0, 0))) + 0.005 * noise.noise(d * 6 + Vector((0, e, 0))))
         crease = math.sin(ang * 9 + 2 * noise.noise(d * 2 + Vector((e, e, 0)))) * max(0, ax - 0.1) ** 1.2 * (1 - neck * 0.5)
-        p += Vector((0, d.y, d.z)) * 0.014 * crease
+        p += Vector((0, d.y, d.z)) * 0.016 * crease
+        fold = 1 - abs(noise.noise(Vector((p.x * 9 + e, p.y * 5 + p.z * 7, e)))) * 2    # slack cloth: sharp ridges
+        p += d * 0.011 * max(0, fold - 0.55) / 0.45 * (1 - neck)
+        p.z -= 0.02 * max(0, 1 - (p.x / (L * 0.3)) ** 2) * max(0, d.z)                      # the top sags
         if ax < -0.82:                              # the sewn bottom: pinched corners
             p.z *= 0.75
         p.z = max(p.z, -T * 0.42) + T * 0.42        # sits flat
@@ -385,7 +389,7 @@ def sack(rnd, L=0.54, W=0.34, T=0.2):
     bpy.context.scene.collection.objects.link(o)
     finish(o, mat("burlap", (0.55, 0.47, 0.35), 0.9), smooth=180)
     sx, sy = rnd.random(), rnd.random()
-    decal(o, lambda p, n: (p.x * 1.5 + sx, (p.y + math.copysign(p.z, p.y)) * 1.5 + sy))
+    decal(o, lambda p, n: (p.x * 2.6 + sx, (p.y + math.copysign(p.z, p.y)) * 2.6 + sy))
     shade(o, rnd.uniform(0.85, 1.08))
     ps = [o]
     nx, nz = L / 2 + 0.012, T * 0.42
@@ -434,12 +438,12 @@ def net_pile():
 
     def hgt(x, y, e):
         d = math.hypot(x / 0.5, y / 0.38)
-        return max(0.0, 1 - d * d) * (0.17 + 0.1 * noise.noise(Vector((x * 4, y * 4, e)))) + 0.05 * abs(noise.noise(Vector((x * 7, y * 7, e + 9)))) + 0.008
+        return max(0.0, 1 - d * d) * (0.1 + 0.07 * noise.noise(Vector((x * 4, y * 4, e)))) + 0.06 * abs(noise.noise(Vector((x * 7, y * 7, e + 9)))) + 0.008
 
-    for layer in range(3):
-        e, rot = layer * 13.7, layer * 0.7 + 0.2
+    for layer in range(2):
+        e, rot = layer * 13.7, layer * 0.42 + 0.2
         col = mat("net_twine", (0.16, 0.24, 0.2), 0.9)
-        n = 17
+        n = 23
         for ax in (0, 1):
             for i in range(n):
                 pts = []
@@ -449,19 +453,19 @@ def net_pile():
                         continue
                     p = (a, b) if ax else (b, a)
                     w = Vector((p[0] * 0.52, p[1] * 0.4, 0))
-                    w += Vector((noise.noise(Vector((p[0] * 2.2, p[1] * 2.2, e))), noise.noise(Vector((p[0] * 2.2, p[1] * 2.2, e + 5))), 0)) * 0.2
+                    w += Vector((noise.noise(Vector((p[0] * 2.2, p[1] * 2.2, e))), noise.noise(Vector((p[0] * 2.2, p[1] * 2.2, e + 5))), 0)) * 0.085
                     w = rz(rot) @ w
                     w.z = hgt(w.x, w.y, e * 0.1) + layer * 0.012 + r.uniform(-0.004, 0.004)
                     pts.append(w)
                 if len(pts) > 2:
-                    o = K.tube(pts, [0.0042] * len(pts), col, verts=4, caps=False)
+                    o = K.tube(pts, [0.0034] * len(pts), col, verts=4, caps=False)
                     ps.append(shade(o, r.uniform(0.7, 1.15)))
-    ps.append(turned((0, 0, 0), Z, [(0, 0.36), (0.05, 0.3), (0.12, 0.16), (0.14, 0)], dark(), segs=24))
+    ps.append(turned((0, 0, 0), Z, [(0, 0.3), (0.02, 0.24), (0.05, 0.1), (0.06, 0)], mat("net_twine", (0.16, 0.24, 0.2), 0.9), segs=24))
     line = [Vector((0.5 * math.cos(a) * (1 + 0.12 * math.sin(a * 3)), 0.38 * math.sin(a) * (1 + 0.1 * math.sin(a * 2 + 1)), 0)) for a in [k * 0.12 - 0.6 for k in range(42)]]
     for p in line:
         p *= 0.86
         p.z = hgt(p.x, p.y, 0.2) + 0.03
-    ps.append(rope(line, 0.0085))
+    ps.append(rope(line, 0.009))
     cork = mat("cork_float", (0.6, 0.4, 0.25), 0.8)
     for k in range(3, 40, 5):
         d = (line[k + 1] - line[k - 1]).normalized()
@@ -557,7 +561,7 @@ def lamp_post():
     out(ps, "lamp_post", 1024)
 
 
-JOBS = dict(crate=crate, crate_stack=crate_stack, goal=goal, barrel=barrel, rope_coil=rope_coil, sack_pile=sack_pile, pallet=pallet,
+JOBS = dict(crate_0=lambda: crate(0), crate_1=lambda: crate(1), crate_2=lambda: crate(2), crate_stack=crate_stack, goal=goal, barrel=barrel, rope_coil=rope_coil, sack_pile=sack_pile, pallet=pallet,
             net_pile=net_pile, anchor=anchor, bollard=bollard, lamp_post=lamp_post)
 
 if __name__ == "__main__":

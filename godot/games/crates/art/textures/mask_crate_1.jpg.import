@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bpowtcrj2qujb"
-path="res://.godot/imported/mask_crate.jpg-694d667b92fdaf8fa075d18e65080b5a.ctex"
+uid="uid://dijjqkk2qh05l"
+path="res://.godot/imported/mask_crate_1.jpg-f9850180e7ca30e3af15d1e636183956.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://games/crates/art/textures/mask_crate.jpg"
-dest_files=["res://.godot/imported/mask_crate.jpg-694d667b92fdaf8fa075d18e65080b5a.ctex"]
+source_file="res://games/crates/art/textures/mask_crate_1.jpg"
+dest_files=["res://.godot/imported/mask_crate_1.jpg-f9850180e7ca30e3af15d1e636183956.ctex"]
 
 [params]
 

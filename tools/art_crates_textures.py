@@ -20,8 +20,8 @@ def save(im, name, q=90, size=None):
     im.save(os.path.join(OUT, name), quality=q, subsampling=0)
 
 
-for name, asset, size in (("plank", "raw_plank_wall", 2048), ("floor", "old_wooden_floor_02", 2048), ("brick", "large_red_bricks", 1024),
-                          ("cobble", "cobblestone_floor_08", 2048), ("concrete", "concrete_floor_worn_001", 1024),
+for name, asset, size in (("plank", "raw_plank_wall", 2048), ("floor", "weathered_brown_planks", 2048), ("brick", "large_red_bricks", 1024),
+                          ("cobble", "cobblestone_floor_08", 2048), ("stone", "rough_concrete", 1024),
                           ("burlap", "hessian_230", 1024), ("rust", "rust_coarse_01", 1024)):
     for kind, ext in (("diff", "col"), ("nor_gl", "nrm"), ("rough", "rgh")):
         save(Image.open(os.path.join(PH, f"{asset}_{kind}.jpg")), f"{name}_{ext}.jpg", 88, size if ext != "rgh" else 1024)

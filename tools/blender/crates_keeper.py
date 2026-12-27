@@ -242,12 +242,38 @@ def rotated(o, rot):
     return o
 
 
+def creases(o):
+    """Slack cloth: the garments are cut finer and folded by ridged noise, deepest at the waist, elbows and knees."""
+    import bmesh
+    from mathutils import Vector, noise
+    cloth = {i for i, m in enumerate(o.data.materials) if any(k in m.name for k in ("shirt", "trousers", "apron", "scarf", "cap"))
+             and "band" not in m.name}
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    sel = [f for f in bm.faces if f.material_index in cloth]
+    bmesh.ops.subdivide_edges(bm, edges=list({e for f in sel for e in f.edges if e.calc_length() > 0.022}), cuts=1, use_grid_fill=True)
+    bm.normal_update()
+    hit = {v for f in bm.faces if f.material_index in cloth for v in f.verts}
+    moved = {}
+    for v in hit:
+        p = v.co
+        q = Vector((p.x * 9, p.y * 9, p.z * 17 + p.x * 5))
+        r = 1 - 2.2 * abs(noise.noise(q)) + 0.4 * noise.noise(q * 2.3)
+        k = 0.55 + 0.45 * max(math.exp(-((p.z - z) / 0.09) ** 2) for z in (1.02, 0.52, 0.32, 1.2))
+        moved[v] = p + v.normal * (0.013 * k * r)
+    for v, p in moved.items():
+        v.co = p
+    bm.to_mesh(o.data)
+    bm.free()
+
+
 def photographic(o):
     """Cloth lies by each part's main direction at rest (UV2), and one baked mask holds the folds' shade and wear."""
     def uv(p, n):
         a = max(range(3), key=lambda i: abs(n[i]))
         u = (p.y, p.z) if a == 0 else (p.x, p.z) if a == 1 else (p.x, p.y)
         return u[0] * 1.6, u[1] * 1.6
+    creases(o)
     photoreal.decal(o, uv)
     d = os.path.join(out_dir, "..", "textures")
     os.makedirs(d, exist_ok=True)
@@ -274,12 +300,6 @@ def keeper():
     scarf = mat("keeper_scarf", (0.8, 0.16, 0.1), 0.75)
     human_body(SK, skin, shirt, trousers, white, iris, shoes=boots, sole=sole, glove=skin, sleeves="short",
                hands="relaxed", shape=sh, head=False, shoe_height=0.26)
-    slim(boots, 0.55)
-    slim(trousers, 0.6, bone="~body")
-    slim(shirt, 0.55, bone="~body")
-    for X in "LR":
-        slim(trousers, 0.7, bone="~leg." + X)
-        slim(skin, 0.6, bone="hand." + X)
     # rolled sleeves: the shirt to above the elbow, a thick rolled cuff
     for X, s in (("L", 1), ("R", -1)):
         tube(arm_path(SK, X, 0.008, 0.0, 0.45, shape=sh["arms"]), "~arm." + X, shirt, 18, 0.016, lateral=(s, 0, 0),

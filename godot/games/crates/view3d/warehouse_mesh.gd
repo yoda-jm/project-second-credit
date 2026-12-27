@@ -90,7 +90,7 @@ static func _quad(st: SurfaceTool, p: Array, n: Vector3, c: Array) -> void:
 func bricks() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rows := [[-0.14, 0.34], [0.03, 0.42], [0.16, 0.92], [0.4, 1.0], [H - 0.06, 0.8], [H, 0.42]]
+	var rows := [[-0.14, 0.2], [0.03, 0.42], [0.16, 0.92], [0.4, 1.0], [H - 0.06, 0.8], [H, 0.42]]
 	for b: Vector2i in _solid:
 		var x0 := _x(b.x)
 		var x1 := _x(b.x + 1)
@@ -124,17 +124,17 @@ func coping() -> ArrayMesh:
 		hi.x += LIP if _open_side(r, Vector2i(1, 0)) else -J
 		lo.y -= LIP if _open_side(r, Vector2i(0, -1)) else -J
 		hi.y += LIP if _open_side(r, Vector2i(0, 1)) else -J
-		_stone(st, rng, lo, hi)
+		_stone(st, rng, lo, hi, H + CAP, CAP)
 	return st.commit()
 
 
-func _stone(st: SurfaceTool, rng: RandomNumberGenerator, lo: Vector2, hi: Vector2) -> void:
+func _stone(st: SurfaceTool, rng: RandomNumberGenerator, lo: Vector2, hi: Vector2, top_y: float, thick: float) -> void:
 	var t := rng.randf_range(0.8, 1.12)
 	var tone := Color(t * rng.randf_range(0.97, 1.03), t, t * rng.randf_range(0.93, 1.02))
-	var top := H + CAP + rng.randf_range(-0.005, 0.005)
+	var top := top_y + rng.randf_range(-0.005, 0.005)
 	var tilt := Vector2(rng.randf_range(-0.006, 0.006), rng.randf_range(-0.006, 0.006))
 	# rings from the foot up over the rim to the middle: inset, height, brightness
-	var rings := [[0.0, H - 0.002, 0.5], [0.0, top - 0.02, 0.95], [0.004, top - 0.008, 1.12], [0.012, top - 0.002, 1.18], [0.03, top, 1.0]]
+	var rings := [[0.0, top_y - thick - 0.002, 0.5], [0.0, top - 0.02, 0.95], [0.004, top - 0.008, 1.12], [0.012, top - 0.002, 1.18], [0.03, top, 1.0]]
 	var pts: Array[Array] = []
 	const N := 7
 	for q in rings:
@@ -203,6 +203,56 @@ func studs() -> PackedVector2Array:
 			if _lv.inside(Vector2i(x, y)) and _lv.inside(Vector2i(x + 1, y)) and _lv.inside(Vector2i(x, y + 1)) and _lv.inside(Vector2i(x + 1, y + 1)):
 				out.append(Vector2(x + 0.5, y + 0.5))
 	return out
+
+
+## The stained ground round the walls: R damp and soot at their foot and under whatever stands there (x, z, radius), G pale
+## grit, B dust; `area` in cells, RES_G pixels per cell.
+const RES_G := 16
+
+func ground_marks(area: Rect2, props: Array[Vector3]) -> ImageTexture:
+	var w := int(area.size.x * RES_G)
+	var h := int(area.size.y * RES_G)
+	var im := Image.create(w, h, false, Image.FORMAT_RGB8)
+	var nz := FastNoiseLite.new()
+	nz.seed = 5 + _lv.w
+	nz.frequency = 0.06
+	nz.fractal_octaves = 4
+	var walls: Array[Rect2] = []
+	for r in _stones():
+		walls.append(Rect2(_x(r.position.x), _x(r.position.y), _x(r.end.x) - _x(r.position.x), _x(r.end.y) - _x(r.position.y)))
+	for y in h:
+		for x in w:
+			var p := area.position + Vector2(x + 0.5, y + 0.5) / RES_G
+			var d := 9.0
+			for r in walls:
+				d = minf(d, p.distance_squared_to(p.clamp(r.position, r.end)))
+			d = sqrt(d)
+			var n := nz.get_noise_2d(x, y)
+			var g := 0.8 * exp(-maxf(0.0, d - 0.03) * (6.0 + 5.0 * n))
+			for q in props:
+				var e := p.distance_to(Vector2(q.x, q.y)) - q.z
+				if e < 0.5:
+					g = maxf(g, 0.8 if e < 0.0 else 0.8 * exp(-e * 9.0))
+			g = maxf(g, clampf(nz.get_noise_2d(x * 0.4 - 90.0, y * 0.4) * 1.8 - 0.42, 0.0, 0.5))
+			im.set_pixel(x, y, Color(g, 0.0, clampf(nz.get_noise_2d(x * 0.5 + 200.0, y * 0.5) * 2.0 - 0.1, 0.0, 1.0)))
+	return ImageTexture.create_from_image(im)
+
+
+## The quay's edge: long granite kerbs from x0 to x1 along z, over a stone face that drops to the water.
+func kerb(x0: float, x1: float, z: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	var x := x0
+	while x < x1:
+		var n := x + rng.randf_range(1.1, 1.7)
+		_stone(st, rng, Vector2(x + 0.006, z - 0.32), Vector2(n - 0.006, z + 0.26), -0.045, 0.3)
+		for k in 3:
+			var o := rng.randf_range(-0.3, 0.3)
+			_stone(st, rng, Vector2(x + o + 0.008, z - 0.29), Vector2(n + o - 0.008, z + 0.2), -0.37 - k * 0.31, 0.3)
+		x = n
+	return st.commit()
 
 
 ## Wear of the floor (R grime along the walls, G scuffs down the aisles, B dust in the corners), RES pixels per cell.

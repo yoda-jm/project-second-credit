@@ -2,22 +2,20 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cd1l85tfvrhsm"
-path.s3tc="res://.godot/imported/concrete_col.jpg-0c5aea50526d3d3f36861b494a4c9cf0.s3tc.ctex"
-path.etc2="res://.godot/imported/concrete_col.jpg-0c5aea50526d3d3f36861b494a4c9cf0.etc2.ctex"
+uid="uid://m5h6pmaju7ye"
+path="res://.godot/imported/mask_crate_2.jpg-3bf1510cb2dc6705a1cdf0cc59ce93c8.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
-source_file="res://games/crates/art/textures/concrete_col.jpg"
-dest_files=["res://.godot/imported/concrete_col.jpg-0c5aea50526d3d3f36861b494a4c9cf0.s3tc.ctex", "res://.godot/imported/concrete_col.jpg-0c5aea50526d3d3f36861b494a4c9cf0.etc2.ctex"]
+source_file="res://games/crates/art/textures/mask_crate_2.jpg"
+dest_files=["res://.godot/imported/mask_crate_2.jpg-3bf1510cb2dc6705a1cdf0cc59ce93c8.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.85
 compress/uastc_level=0
@@ -38,5 +36,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=1024
+process/size_limit=0
 detect_3d/compress_to=0

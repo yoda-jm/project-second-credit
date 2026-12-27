@@ -9,7 +9,7 @@ func _init() -> void:
 
 
 func scuff(pos: Vector3) -> void:
-	burst(pos, Color(0.75, 0.62, 0.45, 0.7), 6, 0.8, 0.5, 0.18, 0.0, -2.0, 0.3, "soft")
+	burst(pos, Color(0.5, 0.42, 0.32, 0.22), 5, 0.6, 0.45, 0.1, 0.0, -2.0, 0.3, "soft")
 
 
 func glow(pos: Vector3) -> void:

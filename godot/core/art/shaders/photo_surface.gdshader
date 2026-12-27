@@ -119,9 +119,12 @@ void fragment() {
 	float r = mix(rough_lo, rough_hi, clamp(rgh, 0.0, 1.0));
 	float met = metallic;
 	if (damp > 0.0) {
-		float wet = smoothstep(0.42, 0.62, texture(t_rgh, opos.xz * 0.043).r * 0.5 + texture(t_rgh, opos.zx * 0.019 + 0.3).r * 0.5 + (0.5 - rgh) * 0.35) * damp;
-		col *= mix(1.0, 0.5, wet);
-		r = mix(r, 0.14, wet);
+		float wet = smoothstep(0.5, 0.64, texture(t_rgh, opos.xz * 0.043).r * 0.5 + texture(t_rgh, opos.zx * 0.019 + 0.3).r * 0.5 + (0.5 - rgh) * 0.35) * damp;
+		col *= mix(1.0, 0.55, wet);
+		r = mix(r, 0.3, wet);
+		float pool = smoothstep(0.9, 1.0, wet) * smoothstep(0.75, 0.35, rgh) * step(0.9, on.y) * damp;  // standing water
+		n_view = normalize(mix(n_view, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, pool * 0.9));
+		r = mix(r, 0.13, pool);
 	}
 	// oxide, thickest where it is sheltered
 	float ox = clamp((1.0 - occ) * 1.5 + m.b * 0.8 + (rgh - 0.2) * 0.7, 0.0, 1.0) * tarnish;

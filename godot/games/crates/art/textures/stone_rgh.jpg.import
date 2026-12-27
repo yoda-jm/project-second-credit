@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bc2qslxxrcsi4"
-path.s3tc="res://.godot/imported/concrete_rgh.jpg-bae862c3676085fadd3d20dd9deac697.s3tc.ctex"
-path.etc2="res://.godot/imported/concrete_rgh.jpg-bae862c3676085fadd3d20dd9deac697.etc2.ctex"
+uid="uid://ceiqtlfjubno4"
+path.s3tc="res://.godot/imported/stone_rgh.jpg-f134267325b30bcf548c165b0fa820b1.s3tc.ctex"
+path.etc2="res://.godot/imported/stone_rgh.jpg-f134267325b30bcf548c165b0fa820b1.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://games/crates/art/textures/concrete_rgh.jpg"
-dest_files=["res://.godot/imported/concrete_rgh.jpg-bae862c3676085fadd3d20dd9deac697.s3tc.ctex", "res://.godot/imported/concrete_rgh.jpg-bae862c3676085fadd3d20dd9deac697.etc2.ctex"]
+source_file="res://games/crates/art/textures/stone_rgh.jpg"
+dest_files=["res://.godot/imported/stone_rgh.jpg-f134267325b30bcf548c165b0fa820b1.s3tc.ctex", "res://.godot/imported/stone_rgh.jpg-f134267325b30bcf548c165b0fa820b1.etc2.ctex"]
 
 [params]
 
