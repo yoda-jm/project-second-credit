@@ -10,16 +10,16 @@ const IRON := Color(0.362, 0.362, 0.37)
 const CLOTH := Color(0.55, 0.47, 0.349)
 
 const KINDS := {
-	"block": {"scan": "stone", "mean": STONE, "scale": 0.42, "stain": 0.75, "run_lo": 0.908, "run_soft": 0.03, "tint": Color(0.56, 0.555, 0.54), "contrast": 1.4, "saturation": 0.6, "rough_lo": 0.6,
+	"block": {"scan": "stone", "mean": STONE, "scale": 0.42, "stain": 0.42, "run_lo": 0.919, "run_soft": 0.012, "tint": Color(0.56, 0.555, 0.54), "contrast": 1.4, "saturation": 0.6, "rough_lo": 0.6,
 		"rough_hi": 1.0, "bump": 1.5, "edge": 0.4, "edge_col": Color(0.62, 0.5, 0.36), "edge_metal": 0.0, "edge_rough": 0.95, "dirt": 0.9,
 		"dirt_col": Color(0.055, 0.048, 0.03), "contact": 0.8, "specular": 0.3},
 	"ball": {"scan": "rock", "mean": Color(0.66, 0.559, 0.413), "scale": 0.8, "tint": Color(0.52, 0.5, 0.48), "contrast": 1.5, "saturation": 0.6, "rough_lo": 0.6,
 		"rough_hi": 1.0, "bump": 1.6, "edge": 0.6, "edge_col": Color(0.55, 0.47, 0.36), "edge_metal": 0.0, "edge_rough": 0.9, "dirt": 1.1,
 		"dirt_col": Color(0.05, 0.042, 0.028), "contact": 0.8, "specular": 0.3},
-	"wall": {"scan": "wall", "by_uv2": true, "mean": Color(0.632, 0.512, 0.381), "stain": 0.85, "run_lo": 0.862, "run_soft": 0.05, "tint": Color(0.5, 0.48, 0.45), "contrast": 1.2, "saturation": 0.7, "rough_lo": 0.6,
+	"wall": {"scan": "wall", "by_uv2": true, "relief": true, "relief_deep": 0.24, "scale": 0.235, "mean": Color(0.632, 0.512, 0.381), "stain": 0.55, "run_lo": 0.873, "run_soft": 0.02, "tint": Color(0.5, 0.48, 0.45), "contrast": 1.2, "saturation": 0.7, "rough_lo": 0.6,
 		"rough_hi": 1.0, "bump": 1.3, "edge": 0.0, "dirt": 0.0, "specular": 0.3},
-	"ground": {"scan": "ground", "world": true, "mean": Color(0.395, 0.329, 0.201), "scale": 0.42, "tint": Color(0.74, 0.7, 0.62), "contrast": 1.15,
-		"saturation": 0.85, "rough_lo": 0.55, "rough_hi": 1.0, "bump": 1.8, "edge": 0.0, "dirt": 0.0, "damp": 0.6, "specular": 0.35},
+	"ground": {"scan": "ground", "world": true, "mean": Color(0.395, 0.329, 0.201), "scale": 0.3, "tint": Color(0.66, 0.62, 0.54), "contrast": 0.9,
+		"saturation": 0.75, "rough_lo": 0.7, "rough_hi": 1.0, "bump": 1.1, "edge": 0.0, "dirt": 0.0, "damp": 0.35, "specular": 0.12},
 	"iron": {"scan": "rust", "mean": Color(0.386, 0.225, 0.124), "metallic": 0.75, "scale": 1.7, "tint": Color(0.62, 0.55, 0.52), "contrast": 1.3, "saturation": 0.6,
 		"rough_lo": 0.35, "rough_hi": 0.95, "bump": 1.3, "edge": 0.9, "edge_col": Color(0.6, 0.57, 0.53), "edge_rough": 0.28, "dirt": 0.8, "dirt_col": Color(0.05, 0.025, 0.014)},
 	"steel": {"scan": "iron", "by_uv2": true, "mean": IRON, "metallic": 1.0, "tint": Color(0.4, 0.4, 0.43), "contrast": 1.2, "rough_lo": 0.25, "rough_hi": 0.7,
@@ -44,7 +44,7 @@ const KINDS := {
 	"mortar": {"scan": "rock", "world": true, "mean": Color(0.66, 0.559, 0.413), "scale": 0.9, "tint": Color(0.13, 0.115, 0.1), "contrast": 1.4, "rough_lo": 0.9,
 		"rough_hi": 1.0, "bump": 1.5, "edge": 0.0, "dirt": 0.0, "specular": 0.1},
 	"dark": {"scan": "", "tint": Color(0.012, 0.01, 0.008), "rough_lo": 1.0, "rough_hi": 1.0, "edge": 0.0, "dirt": 0.0, "specular": 0.05},
-	"khaki": {"scan": "burlap", "by_uv2": true, "mean": CLOTH, "tint": Color(1.0, 0.86, 0.62), "saturation": 0.4, "contrast": 0.8, "rough_lo": 0.8, "rough_hi": 1.0,
+	"khaki": {"scan": "burlap", "by_uv2": true, "mean": CLOTH, "tint": Color(1.3, 1.17, 0.92), "saturation": 0.4, "contrast": 0.8, "rough_lo": 0.8, "rough_hi": 1.0,
 		"bump": 0.8, "edge": 0.3, "edge_col": Color(0.56, 0.48, 0.35), "edge_metal": 0.0, "edge_rough": 0.95, "dirt": 0.9, "contact": 0.7, "specular": 0.2},
 	"olive": {"scan": "burlap", "by_uv2": true, "mean": CLOTH, "tint": Color(0.56, 0.53, 0.36), "saturation": 0.2, "contrast": 0.9, "rough_lo": 0.8, "rough_hi": 1.0,
 		"bump": 0.8, "edge": 0.4, "edge_col": Color(0.38, 0.36, 0.25), "edge_metal": 0.0, "edge_rough": 0.95, "dirt": 0.9, "contact": 0.7, "specular": 0.2},
@@ -59,7 +59,7 @@ const KINDS := {
 	"hair": {"scan": "burlap", "by_uv2": true, "mean": CLOTH, "tint": Color(0.2, 0.13, 0.08), "contrast": 1.4, "rough_lo": 0.5, "rough_hi": 0.8, "bump": 1.4, "edge": 0.0, "dirt": 0.5},
 	"bone": {"scan": "rock", "by_uv2": true, "mean": Color(0.66, 0.559, 0.413), "tint": Color(0.86, 0.84, 0.8), "contrast": 0.9, "saturation": 0.65, "rough_lo": 0.4,
 		"rough_hi": 0.85, "bump": 0.7, "edge": 0.4, "edge_col": Color(0.72, 0.65, 0.5), "edge_metal": 0.0, "edge_rough": 0.45, "dirt": 1.2, "dirt_col": Color(0.13, 0.075, 0.035), "contact": 0.8},
-	"golem": {"scan": "rock", "by_uv2": true, "mean": Color(0.66, 0.559, 0.413), "tint": Color(0.8, 0.78, 0.74), "contrast": 1.5, "saturation": 0.5, "rough_lo": 0.6,
+	"golem": {"scan": "rock", "by_uv2": true, "mean": Color(0.66, 0.559, 0.413), "tint": Color(0.62, 0.58, 0.52), "contrast": 1.1, "saturation": 0.7, "rough_lo": 0.6,
 		"rough_hi": 1.0, "bump": 1.4, "edge": 0.6, "edge_col": Color(0.55, 0.48, 0.38), "edge_metal": 0.0, "edge_rough": 0.9, "dirt": 1.1, "dirt_col": Color(0.05, 0.045, 0.028), "contact": 0.8, "specular": 0.3},
 	"pelt": {"scan": "burlap", "by_uv2": true, "mean": CLOTH, "tint": Color(0.13, 0.095, 0.08), "saturation": 0.3, "contrast": 1.6, "rough_lo": 0.7, "rough_hi": 1.0,
 		"bump": 1.6, "edge": 0.0, "dirt": 0.5, "contact": 0.6, "specular": 0.25},
@@ -105,7 +105,8 @@ static func scan_material(name: String) -> StandardMaterial3D:
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 		m.alpha_scissor_threshold = 0.4
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
-		m.roughness = 0.55
+		m.roughness = 0.75
+		m.metallic_specular = 0.2
 		m.albedo_color = Color(0.85, 0.85, 0.8)
 		m.backlight_enabled = true
 		m.backlight = Color(0.12, 0.16, 0.04)

@@ -1,6 +1,6 @@
-"""Relic Run's temple, photographic: hand-cut blocks with worn and chipped edges, a wall in real relief, the carved
+"""Relic Run's temple, photographic: hand-cut blocks with worn and chipped edges, the carved
 boulder, cracked blocks that break along their cracks, the doorway, the traps, and the scanned plants and props.
-Our own shapes (CC BY-SA 4.0); the wall's relief, the plants, mossy rocks, tin, crate and vase are CC0 scans (Poly Haven).
+Our own shapes (CC BY-SA 4.0); the plants, mossy rocks, tin, crate and vase are CC0 scans (Poly Haven).
 Run: blender -b --factory-startup -P tools/blender/relic_stone.py -- <out dir> <folder of Poly Haven downloads> [name ...]
 Models go to <out dir>, wear masks to <out dir>/../textures. Same axes and origins as relic_models.py.
 """
@@ -115,7 +115,8 @@ def sun_carving(x, z, R=0.72):
         dep += groove(k, 0.035 * (1.25 - r) * 3, 0.045) * smooth(0.69, 0.73, r) * (1 - smooth(0.94, 1.0, r))
     m = max(abs(x), abs(z)) / R
     dep += groove(abs(m - 1.16) * R, 0.03, 0.05)
-    return dep
+    worn = smooth(-0.1, 0.5, noise.noise(Vector((x * 1.9, z * 1.9, 3.3))))     # half rubbed away in places
+    return dep * (1.1 - 0.75 * worn)
 
 
 def bake_out(parts, name, size=512, children=(), extra=(), **kw):
@@ -142,33 +143,6 @@ def block_sun():
     bake_out([o], "block_sun", 1024, wide=0.14, edge=0.02, tight=0.045)
 
 
-def wall():
-    """The inner wall, 3 x 3 tiles, seamless: the scan's own height map as true relief. The front at Godot z = 0."""
-    import numpy as np
-    im = bpy.data.images.load(os.path.join(SRC, "medieval_blocks_05_disp.png"))
-    im.colorspace_settings.name = "Non-Color"
-    W, H = im.size
-    a = np.empty(W * H * im.channels, dtype=np.float32)
-    im.pixels.foreach_get(a)
-    a = a.reshape(H, W, im.channels)[:, :, 0]
-    n, k = 88, W // 88
-    at = (np.arange(n) * W // n)
-    g = sum(a[np.ix_((at + i) % H, (at + j) % W)] for i in range(0, k, 3) for j in range(0, k, 3))      # wraps: no seam
-    lo, hi = np.percentile(g, 2), np.percentile(g, 98)
-    g = np.clip((g - lo) / (hi - lo), 0, 1)
-    bm = bmesh.new()
-    uv = bm.loops.layers.uv.new("UVMap")
-    dec = bm.loops.layers.uv.new("Decal")
-    vs = [[bm.verts.new((3 * i / n - 1.5, 0.2 * (1 - g[j % n, i % n]), 3 * j / n - 1.5)) for i in range(n + 1)] for j in range(n + 1)]
-    for j in range(n):
-        for i in range(n):
-            f = bm.faces.new((vs[j][i], vs[j][i + 1], vs[j + 1][i + 1], vs[j + 1][i]))
-            for l, (u, v) in zip(f.loops, ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))):
-                l[uv].uv = l[dec].uv = (u / n, v / n)
-    o = obj(bm, "wall", mat("wall_stone", (0.6, 0.5, 0.4), 0.9), smooth=180)
-    PH.export_glb(o, "wall")
-
-
 def shatter(seed, n=9, gap=0.012, w=1.0, h=1.0, d=1.0):
     """A block broken into n chunks (Voronoi cells): a list of objects in place."""
     rnd = random.Random(seed)
@@ -184,7 +158,7 @@ def shatter(seed, n=9, gap=0.012, w=1.0, h=1.0, d=1.0):
             if i == j:
                 continue
             nn = (q - p).normalized()
-            r = bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(p + q) / 2 - nn * gap,
+            r = bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(p + q) / 2 - nn * gap * (0.15 + 1.5 * ((i * j * 7 + i + j) % 5) / 4),
                                        plane_no=nn, clear_outer=True)
             ed = [e for e in r["geom_cut"] if isinstance(e, bmesh.types.BMEdge)]
             if ed:
@@ -194,11 +168,11 @@ def shatter(seed, n=9, gap=0.012, w=1.0, h=1.0, d=1.0):
             continue
         o = obj(bm, "chunk", m, smooth=40)
         apply(o, "BEVEL", width=0.012, segments=1)
-        apply(o, "REMESH", mode="VOXEL", voxel_size=0.028)
+        apply(o, "REMESH", mode="VOXEL", voxel_size=0.017)
         off = Vector((seed + i * 3.3, i * 1.7, 0))
         for v in o.data.vertices:
-            v.co += v.normal * (0.012 * fbm(v.co + off, 5.0, 3))
-        apply(o, "DECIMATE", ratio=0.22)
+            v.co += v.normal * (0.014 * fbm(v.co + off, 5.0, 3) - 0.05 * max(0.0, noise.noise((v.co + off) * 4.0) - 0.35))
+        apply(o, "DECIMATE", ratio=0.09)
         o.data.materials.clear()
         o.data.materials.append(m)
         K.finish(o, m, smooth=45)
@@ -730,7 +704,7 @@ def scans():
 
 
 JOBS = {"block_" + k: (lambda k=k: block(k)) for k in SIZES}
-JOBS.update(block_sun=block_sun, wall=wall, breakable=breakable, boulder=boulder, exit_door=exit_door, crusher=crusher, spikes=spikes, dart_hole=dart_hole,
+JOBS.update(block_sun=block_sun, breakable=breakable, boulder=boulder, exit_door=exit_door, crusher=crusher, spikes=spikes, dart_hole=dart_hole,
             ladder=ladder, platform=platform, torch=torch, pillar=pillar, idol=idol, coin=coin, gem=gem, dynamite=dynamite, dart=dart, scans=scans)
 
 if __name__ == "__main__":

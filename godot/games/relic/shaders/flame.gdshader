@@ -2,7 +2,7 @@ shader_type spatial;
 // A torch's fire: tongues of noise rising through a soft teardrop, always facing the camera. Ours (CC BY-SA 4.0).
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 
-uniform float power = 5.0;
+uniform float power = 3.2;
 instance uniform float seed = 0.0;
 
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -27,7 +27,7 @@ void fragment() {
 	float t = TIME * 1.0 + seed * 17.0;
 	float sway = (noise(vec2(t * 1.7, u.y * 1.5 - t * 1.2)) - 0.5) * 0.9 * u.y;
 	float n = fbm(vec2(u.x * 2.4 + seed * 5.0, u.y * 2.6 - t * 3.1));
-	float w = 0.36 * pow(max(u.y + 0.06, 0.0), 0.35) * (1.0 - u.y) * 1.9 + 0.03;
+	float w = 0.5 * pow(max(u.y + 0.05, 0.0), 0.42) * pow(max(1.0 - u.y, 0.0), 0.8) * 2.0 + 0.03;
 	float body = 1.0 - abs(u.x - sway) / max(w, 0.001);
 	float d = body + (n - 0.56) * (0.7 + 1.9 * u.y) - u.y * 0.25;
 	float a = smoothstep(0.0, 0.42, d) * smoothstep(0.0, 0.07, u.y) * smoothstep(1.0, 0.72, u.y);

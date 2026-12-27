@@ -10,6 +10,7 @@ const E = preload("res://games/relic/engine/relic_engine.gd")
 const M := "res://games/relic/art/models/"
 const FLAME := preload("res://games/relic/shaders/flame.gdshader")
 const DAYLIGHT := preload("res://games/relic/shaders/daylight.gdshader")
+const PIT_WATER := preload("res://games/relic/shaders/pit_water.gdshader")
 const ANIM := {"ground": "idle", "crawl": "crawl", "climb": "climb", "air": "jump"}
 
 @export var game: RelicGame
@@ -39,6 +40,7 @@ var _shafts: Array[Node3D] = []
 var _chunks: Array[Dictionary] = []    ## flying stone: {node, vel, spin, floor, still}
 var _doorway := Vector3.ZERO
 var _lamp: OmniLight3D
+var _contact_mat: StandardMaterial3D
 var _water_mat: StandardMaterial3D
 var _near := 0.0          ## 0 the whole screen .. 1 close to the explorer
 var _drift := 0.0
@@ -101,6 +103,11 @@ func _exit_tree() -> void:
 func _scene(name: String) -> Node3D:
 	var n := (load(M + name + ".glb") as PackedScene).instantiate() as Node3D
 	RelicPhoto.dress(n, name)
+	for g: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):      # embers and eyes: lit, not lamps
+		for i in g.mesh.get_surface_count():
+			var m := g.mesh.surface_get_material(i) as StandardMaterial3D
+			if m and m.emission_enabled:
+				m.emission_energy_multiplier = minf(m.emission_energy_multiplier, 1.6)
 	return n
 
 
@@ -180,7 +187,7 @@ func _on_level(e: RelicEngine) -> void:
 		(g as MeshInstance3D).material_override = gm
 	var dl := SpotLight3D.new()                  # daylight falling down the stairs and out onto the floor
 	dl.light_color = Color(0.86, 0.94, 1.0)
-	dl.light_energy = 9.0
+	dl.light_energy = 18.0
 	dl.spot_range = 7.0
 	dl.spot_angle = 42.0
 	dl.spot_attenuation = 1.1
@@ -204,6 +211,7 @@ func _on_level(e: RelicEngine) -> void:
 		var n := _scene({"$": ["treasure_idol", "treasure_gem", "treasure_coin"][pk["cell"].x % 3], "a": "ammo_box", "x": "dynamite_box"}[pk["kind"]])
 		n.position = world(Vector2(pk["cell"]) + Vector2(0.5, 1.0), 0.05)
 		n.rotation.y = 0.45 if pk["kind"] != "$" else 0.12
+		_contact(n, {"$": 0.6, "a": 0.8, "x": 1.0}[pk["kind"]], 0.62)
 		_stage.add_child(n)
 		_pickups.append(n)
 	if not e.boulder.is_empty():
@@ -213,11 +221,38 @@ func _on_level(e: RelicEngine) -> void:
 		_boulder = null
 	_hero = _scene("explorer")
 	_hero.scale = Vector3.ONE * 0.88
+	_contact(_hero, 0.95, 0.6)
 	_stage.add_child(_hero)
 	_hero_anim = _hero.find_child("AnimationPlayer", true, false)
 	_hero_last = ""
 	_cam_pos = _screen_centre(e)
 	_place_camera(1.0)
+
+
+## The soft dark where something stands on the ground: under everything that has weight.
+func _contact(n: Node3D, wide: float, deep := 0.5, up := 0.035) -> void:
+	var m := MeshInstance3D.new()
+	var q := PlaneMesh.new()
+	q.size = Vector2(wide, deep)
+	m.mesh = q
+	if _contact_mat == null:
+		var g := Gradient.new()
+		g.colors = PackedColorArray([Color(0, 0, 0, 0.82), Color(0, 0, 0, 0.5), Color(0, 0, 0, 0)])
+		g.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+		var t := GradientTexture2D.new()
+		t.gradient = g
+		t.fill = GradientTexture2D.FILL_RADIAL
+		t.fill_from = Vector2(0.5, 0.5)
+		t.fill_to = Vector2(1.0, 0.5)
+		_contact_mat = StandardMaterial3D.new()
+		_contact_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_contact_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_contact_mat.albedo_texture = t
+	m.material_override = _contact_mat
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.position.y = up
+	m.name = "contact"
+	n.add_child(m)
 
 
 ## A torch: the forged bracket, a fire that faces the camera, and the light it throws.
@@ -227,7 +262,7 @@ func _torch(at: Vector3) -> void:
 	_stage.add_child(t)
 	var f := MeshInstance3D.new()
 	var q := QuadMesh.new()
-	q.size = Vector2(0.62, 0.95)
+	q.size = Vector2(0.74, 0.98)
 	q.center_offset = Vector3(0, 0.4, 0)
 	f.mesh = q
 	var fm := ShaderMaterial.new()
@@ -238,16 +273,16 @@ func _torch(at: Vector3) -> void:
 	f.set_instance_shader_parameter("seed", fposmod(at.x * 0.37, 1.0))
 	t.add_child(f)
 	var l := OmniLight3D.new()
-	l.light_color = Color(1.0, 0.56, 0.22)
-	l.light_energy = 7.0
+	l.light_color = Color(1.0, 0.66, 0.34)
+	l.light_energy = 9.0
 	l.omni_range = 9.0
-	l.omni_attenuation = 1.25
+	l.omni_attenuation = 1.75
 	l.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID
 	l.shadow_enabled = true
 	l.shadow_bias = 0.04
 	l.position = Vector3(0, 0.75, 0.62)
 	t.add_child(l)
-	_torches.append({"light": l, "energy": 7.0, "seed": at.x * 3.7 + at.y})
+	_torches.append({"light": l, "energy": 9.0, "seed": at.x * 3.7 + at.y})
 
 
 ## Black standing water at the bottom of a pit: a still surface over a murky depth.
@@ -257,10 +292,12 @@ func _water(c: Vector3, top: bool) -> void:
 	b.size = Vector3(1.0, 0.72 if top else 1.0, 1.24)
 	body.mesh = b
 	body.position = c + Vector3(0, -0.14 if top else 0.0, -0.22)
-	var bm := StandardMaterial3D.new()
-	bm.albedo_color = Color(0.03, 0.036, 0.018)
-	bm.roughness = 0.6
-	bm.metallic_specular = 0.2
+	var bm := ShaderMaterial.new()
+	bm.shader = PIT_WATER
+	var up := 0
+	while game.engine.level.at(int(c.x), int(-c.y) - up - 1) == "~":
+		up += 1
+	bm.set_shader_parameter("surface_y", c.y + up + 0.22)
 	body.material_override = bm
 	_stage.add_child(body)
 	if not top:
@@ -273,8 +310,9 @@ func _water(c: Vector3, top: bool) -> void:
 	if _water_mat == null:
 		_water_mat = StandardMaterial3D.new()
 		_water_mat.albedo_color = Color(0.012, 0.018, 0.01)
-		_water_mat.roughness = 0.16
-		_water_mat.metallic_specular = 0.6
+		_water_mat.roughness = 0.3
+		_water_mat.metallic_specular = 0.25
+		_water_mat.disable_ambient_light = true
 		_water_mat.normal_enabled = true
 		var nt := NoiseTexture2D.new()
 		nt.seamless = true
@@ -381,7 +419,7 @@ func _on_event(kind: String, d: Dictionary) -> void:
 			_play(_hero_anim, "cheer", true)
 			_one_shot = 9.0
 		"pickup":
-			_fx.burst(world(d["pos"], 0.3), Color(1.0, 0.85, 0.4), 16, 2.0, 0.5, 0.07, 1.0, 1.0, 1.0, "glow")
+			_fx.burst(world(d["pos"], 0.3), Color(1.0, 0.75, 0.35), 12, 2.4, 0.5, 0.012, 1.0, 1.0, 1.0, "glow")
 
 
 func _process(delta: float) -> void:
@@ -394,6 +432,7 @@ func _process(delta: float) -> void:
 	_hero.position = world(h["pos"], 0.23 if h["state"] == "climb" else 0.0)  # on a ladder, just in front of it
 	_hero.scale = Vector3(0.88 * h["facing"], 0.88, 0.88)
 	_hero.visible = not (e.phase == E.Phase.DYING and e.phase_t < 0.8)
+	(_hero.get_node("contact") as Node3D).visible = h["state"] in ["ground", "crawl"]
 	_one_shot = maxf(0.0, _one_shot - delta)
 	if _one_shot <= 0.0:
 		var st: String = h["state"]
@@ -458,6 +497,7 @@ func _process(delta: float) -> void:
 			_shots[i].position = world(e.shots[i]["pos"], 0.2)
 	while _bombs.size() < e.bombs.size():
 		var n := _scene("dynamite")
+		_contact(n, 0.55, 0.5)
 		_stage.add_child(n)
 		_bombs.append(n)
 	for i in _bombs.size():
@@ -475,6 +515,8 @@ func _process(delta: float) -> void:
 		var id: int = en["id"]
 		if not _enemies.has(id):
 			var n := _scene(en["kind"])
+			if en["kind"] != "bat":
+				_contact(n, 0.95, 0.6)
 			_stage.add_child(n)
 			var ap: AnimationPlayer = n.find_child("AnimationPlayer", true, false)
 			_play(ap, "fly" if en["kind"] == "bat" else "walk", true)

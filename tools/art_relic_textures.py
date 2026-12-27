@@ -44,6 +44,9 @@ def acg(name, kind):
 for name, asset in (("iron", "Metal046A"), ("leather", "Leather030")):
     for kind, ext in (("Color", "col"), ("NormalGL", "nrm"), ("Roughness", "rgh")):
         save(acg(asset, kind), f"{name}_{ext}.jpg", 90, 512)
+h = np.asarray(Image.open(os.path.join(PH, "medieval_blocks_05_disp.png")).convert("I"), np.float32)          # the wall's relief
+lo, hi = np.percentile(h, 2), np.percentile(h, 98)
+save(Image.fromarray(((h - lo) / (hi - lo) * 255).clip(0, 255).astype("uint8")).filter(ImageFilter.GaussianBlur(3)), "wall_height.jpg", 95, 512)
 s = ImageChops.lighter(acg("Scratches003", "Opacity").convert("L"), acg("Scratches005", "Opacity").convert("L"))
 f = [im.convert("L").resize((1024, 1024)) for im in (s, acg("Fingerprints002", "Roughness"), acg("Smear002", "Roughness"))]
 save(Image.merge("RGB", f), "detail.jpg", 92)

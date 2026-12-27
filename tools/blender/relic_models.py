@@ -294,8 +294,9 @@ def weather(o, words, amount, freq):
 def photographic(o, name):
     """UV2 by each part's main direction at rest (so nothing slides on a moving limb) and one baked wear mask."""
     creases(o, ("shirt", "trousers", "scarf", "_cloth"))
-    weather(o, ("automaton_stone",), 0.012, 16)
+    weather(o, ("automaton_stone",), 0.02, 11)
     weather(o, ("bone",), 0.004, 40)
+    weather(o, ("boots", "explorer_leather"), 0.004, 24)
 
     def uv(p, n):
         a = max(range(3), key=lambda i: abs(n[i]))
@@ -304,10 +305,10 @@ def photographic(o, name):
     photoreal.decal(o, uv)
     d = os.path.join(K.OUT, "..", "textures")
     os.makedirs(d, exist_ok=True)
-    photoreal.bake([o], os.path.join(d, "mask_%s.jpg" % name), 1024, wide=0.16, edge=0.012, tight=0.03, samples=24)
+    photoreal.bake([o], os.path.join(d, "mask_%s.jpg" % name), 1024, wide=0.16, edge=0.012, tight=0.03, samples=24, limbs=True)
 
 
-UV_SCALE = {"automaton": 1.6, "skeleton": 2.2}
+UV_SCALE = {"automaton": 0.75, "skeleton": 2.2}
 
 
 def fuse(bone, material, voxel, times):
@@ -362,7 +363,7 @@ EXP_SCALE = 0.885
 EXP_YAW = 62            # facing +X, turned 28 degrees towards the camera
 ESK = HU.Skeleton(HU.proportions(sh_w=0.19, hip_w=0.1))
 ESHAPE = {"chest": 1.12, "waist": 1.08, "hips": 1.08, "arms": 1.22, "legs": 1.18, "neck": 1.2, "hand": 1.2}
-EHEAD = 1.16
+EHEAD = 1.12
 EH = (0, -0.018, 1.715)          # head centre
 
 
@@ -740,9 +741,15 @@ def explorer():
         HU.body_loft([(0.31, 0.058, 0.068, 0.006), (0.36, 0.062, 0.072, 0.006)], "~foot." + X, leather, 18, 0, x0=x)
         for z in (0.16, 0.21, 0.26):
             HU.box((0.05, 0.012, 0.01), (x, -0.058, z), "~foot." + X, sole, bevel=0.003)
-    fuse("head", skin, 0.0065, 3)
+    for o in bpy.context.scene.objects:                  # the eyes stay clear of the melted skin
+        if o.type == "MESH" and o.data.materials and o.data.materials[0] in (white, iris):
+            o.data.transform(Matrix.Translation((0, -0.0045, 0)))
+    fuse("head", skin, 0.0055, 2)
+    fuse("~body", shirt, 0.009, 2)
     for X in "LR":
-        fuse("hand." + X, skin, 0.0058, 2)
+        fuse("hand." + X, skin, 0.0036, 1)
+        fuse("~arm." + X, shirt, 0.008, 2)
+        fuse("~leg." + X, trousers, 0.009, 2)
     # the pistol, in the right hand's rest frame: grip along the hand's local +Z, barrel along its length (+Y)
     M = HU.bone_frame(sk, "hand.R")
     m = -1

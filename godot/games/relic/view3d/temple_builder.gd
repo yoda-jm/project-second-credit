@@ -6,7 +6,6 @@ extends RefCounted
 
 const M := "res://games/relic/art/models/"
 const SIZES := {"a1": Vector2i(1, 1), "b1": Vector2i(1, 1), "a2": Vector2i(2, 1), "b2": Vector2i(2, 1), "a3": Vector2i(3, 1), "v2": Vector2i(1, 2), "q2": Vector2i(2, 2), "sun": Vector2i(2, 2)}
-const WALL_W := 4.4          ## a length of the inner wall before it repeats
 const MARGIN := 5
 const WALL_Z := -0.86        ## where the inner wall's stones stand out to
 
@@ -15,6 +14,7 @@ var root: Node3D
 var _rng := RandomNumberGenerator.new()
 var _nz := FastNoiseLite.new()
 var _meshes := {}
+var _cols: Array[Vector2i] = []
 var _holes := {}             ## stone cells with a carving of their own (the dart holes)
 var _busy := {}              ## floor cells with something on them: no plants in front
 
@@ -32,8 +32,8 @@ func _init(level: RelicLevel, parent: Node3D, busy: Dictionary, holes: Dictionar
 func build() -> void:
 	_blocks()
 	_core()
-	_wall()
 	_columns()
+	_wall()
 	_earth()
 	_growth()
 
@@ -77,7 +77,7 @@ func _blocks() -> void:
 				continue
 			var r := _rng.randf()
 			var want := ["a3", "a2", "b2", "b1"] if r < 0.24 else ["q2", "b2", "v2", "a1"] if r < 0.4 else ["b2", "a2", "a1"] if r < 0.62 else ["a2", "b2", "b1"] if r < 0.84 else ["v2", "a1"] if r < 0.9 else ["a1", "b1"]
-			if y >= 0 and y < lv.h - 1 and x >= 0 and x < lv.w - 1 and _rng.randf() < 0.09 and suns < lv.cols * lv.rows * 4:
+			if y >= 0 and y < lv.h - 1 and x >= 0 and x < lv.w - 1 and _rng.randf() < 0.035 and suns < lv.cols * lv.rows * 2:
 				want.push_front("sun")
 			for k: String in want:
 				var s: Vector2i = SIZES[k]
@@ -124,22 +124,31 @@ func _core() -> void:
 	root.add_child(mi)
 
 
+## The inner wall, in stretches from column to column: each shows another part of the scan, so the joins hide behind the
+## columns and no stone comes back at a glance.
 func _wall() -> void:
-	var at: Array[Transform3D] = []
-	for j in range(ceili(lv.h / WALL_W) + 1):
-		for i in range(ceili(lv.w / WALL_W) + 1):
-			at.append(Transform3D(Basis().scaled(Vector3(WALL_W / 3.0, WALL_W / 3.0, 1.15)), Vector3(i * WALL_W + 1.1, -(j * WALL_W + 1.1), WALL_Z)))
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = mesh_of("wall")
-	mm.instance_count = at.size()
-	for i in at.size():
-		mm.set_instance_transform(i, at[i])
-	var mmi := MultiMeshInstance3D.new()
-	mmi.multimesh = mm
-	mmi.material_override = RelicPhoto.photo().material("wall")
-	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(mmi)
+	_cols.sort_custom(func(a, b): return a.x < b.x)
+	for sy in lv.rows:
+		var cuts := [-1.0]
+		for c: Vector2i in _cols:
+			if c.y > sy * RelicLevel.SH and c.y <= (sy + 1) * RelicLevel.SH and c.x + 0.5 - float(cuts[-1]) > 1.0:
+				cuts.append(c.x + 0.5)
+		cuts.append(lv.w + 1.0)
+		for i in cuts.size() - 1:
+			var wide: float = cuts[i + 1] - cuts[i]
+			var q := PlaneMesh.new()
+			q.orientation = PlaneMesh.FACE_Z
+			q.size = Vector2(wide, RelicLevel.SH + (1.0 if sy == lv.rows - 1 else 0.0))
+			q.subdivide_width = int(wide * 17.0)
+			q.subdivide_depth = int(q.size.y * 17.0)
+			var mi := MeshInstance3D.new()
+			mi.mesh = q
+			mi.material_override = RelicPhoto.photo().material("wall")
+			mi.position = Vector3(cuts[i] + wide * 0.5, -(sy * RelicLevel.SH + q.size.y * 0.5), WALL_Z)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.set_instance_shader_parameter("shift", Vector2(_rng.randf(), _rng.randf()))
+			mi.set_instance_shader_parameter("tone", _rng.randf_range(0.86, 1.06))
+			root.add_child(mi)
 
 
 ## Columns stand where a room is high enough, well away from its edges.
@@ -155,6 +164,7 @@ func _columns() -> void:
 			if high < 4 or not _floor(x + 1, y) or not _floor(x - 1, y):
 				continue
 			last = x
+			_cols.append(Vector2i(x, y))
 			var k := clampf(high / 4.0, 1.0, 1.0)
 			_place("pillar", Transform3D(Basis().scaled(Vector3(1, k, 1)), Vector3(x + 0.5, -y - 0.02, WALL_Z - 0.02)), RelicPhoto.photo().material("block", "pillar"), _rng.randf_range(0, 9))
 			var up := 4
@@ -242,14 +252,11 @@ func _growth() -> void:
 				_plant(Vector3(x + _rng.randf(), -y - 0.02, 0.43), _rng.randf_range(0.26, 0.42))
 			elif free and _rng.randf() < 0.18:
 				_rock(Vector3(x + _rng.randf(), -y - 0.0, 0.4), _rng.randf_range(0.14, 0.26))
-	# ferns rooted in the joints of the wall, and hanging from ceilings
+	# ferns rooted in the joints of the wall, 
 	for y in range(1, lv.h - 1):
 		for x in range(1, lv.w - 1):
 			if _open(x, y) and _open(x, y + 1) and not _busy.has(Vector2i(x, y)):
-				if lv.at(x, y - 1) == "#" and _rng.randf() < 0.16:
-					var mi := _plant(Vector3(x + 0.5, -y + 0.04, _rng.randf_range(-0.7, 0.1)), _rng.randf_range(0.6, 0.95))
-					mi.rotate_object_local(Vector3.RIGHT, PI * 0.96)
-				elif _rng.randf() < 0.03:
+				if _rng.randf() < 0.03:
 					var mi := _plant(Vector3(x + 0.5, -y - 0.5, WALL_Z + 0.03), _rng.randf_range(0.45, 0.7))
 					mi.rotation.x = 1.15
 

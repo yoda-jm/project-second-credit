@@ -182,8 +182,9 @@ def _device():
         print("bake on the CPU:", e)
 
 
-def bake(objs, path, size=1024, wide=0.22, edge=0.018, tight=0.035, samples=40, margin=0.003, dry=False):
-    """Unwraps the objects together into one square and bakes their mask to `path` (.jpg)."""
+def bake(objs, path, size=1024, wide=0.22, edge=0.018, tight=0.035, samples=40, margin=0.003, dry=False, limbs=False):
+    """Unwraps the objects together into one square and bakes their mask to `path` (.jpg). limbs: a figure at rest; where
+    an arm lies on the chest it is not really dark, so the shade is kept light."""
     objs = [o for o in objs if o.type == "MESH"]
     for o in objs:
         _prepare(o)
@@ -255,6 +256,13 @@ def bake(objs, path, size=1024, wide=0.22, edge=0.018, tight=0.035, samples=40, 
     bpy.context.view_layer.objects.active = objs[0]
     sc.view_settings.view_transform = "Raw"
     bpy.ops.object.bake(type="EMIT", margin=48, margin_type="EXTEND", use_clear=True)
+    if limbs:
+        import numpy as np
+        a = np.empty(size * size * 4, dtype=np.float32)
+        img.pixels.foreach_get(a)
+        a[0::4] = 0.62 + 0.38 * a[0::4]
+        a[2::4] *= 0.35
+        img.pixels.foreach_set(a)
     img.filepath_raw = path
     img.file_format = "JPEG"
     img.save(quality=92)

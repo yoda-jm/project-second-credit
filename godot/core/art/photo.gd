@@ -51,6 +51,8 @@ func material(kind: String, mask := "") -> ShaderMaterial:
 	else:
 		m.set_shader_parameter("has_scan", false)
 		m.set_shader_parameter("bump", 0.0)
+	if d.get("relief", false):
+		m.set_shader_parameter("t_height", load(_dir + scan + "_height.jpg"))
 	if d.get("chip", false):
 		m.set_shader_parameter("has_chip", true)
 		m.set_shader_parameter("t_chip", load(_dir + "paint_chip.jpg"))

@@ -50,6 +50,10 @@ uniform float stain = 0.0;           // water streaks and damp running down wall
 uniform float run_lo = 0.5;         // where the streaks begin: about the middle of the scan's roughness
 uniform float run_soft = 0.13;
 uniform vec3 stain_col : source_color = vec3(0.32, 0.36, 0.26);
+uniform bool relief = false;         // a flat grid facing +Z becomes the scan's own relief: mapped by the world, pushed in the depth
+uniform sampler2D t_height : hint_default_white, filter_linear_mipmap, repeat_enable;
+uniform float relief_deep = 0.2;
+instance uniform vec2 shift = vec2(0.0);  // which part of the scan this stretch of wall shows
 instance uniform float tone = 1.0;  // this piece lighter or darker than its neighbours
 instance uniform float seed = 0.0;  // moves the scan, so twin pieces differ
 
@@ -58,6 +62,16 @@ varying vec3 onrm;
 varying vec3 wpos;
 
 void vertex() {
+	if (relief) {
+		vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		UV2 = vec2(w.x, -w.y) * scale + shift;
+		float e = 0.012;
+		float h = textureLod(t_height, UV2, 0.0).r;
+		float hx = textureLod(t_height, UV2 + vec2(e, 0.0), 0.0).r - textureLod(t_height, UV2 - vec2(e, 0.0), 0.0).r;
+		float hy = textureLod(t_height, UV2 + vec2(0.0, e), 0.0).r - textureLod(t_height, UV2 - vec2(0.0, e), 0.0).r;
+		VERTEX.z -= (1.0 - h) * relief_deep;
+		NORMAL = normalize(vec3(-hx, hy, 2.0 * e / scale / relief_deep * 1.6));
+	}
 	opos = world ? (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz : VERTEX;
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	onrm = world ? MODEL_NORMAL_MATRIX * NORMAL : NORMAL;
@@ -134,7 +148,7 @@ void fragment() {
 		r = mix(r, 0.2, pool);
 	}
 	if (stain > 0.0) {
-		float run = textureLod(t_rgh, wpos.xy * vec2(0.09, 0.013), 3.5).r * 0.6 + textureLod(t_rgh, wpos.xy * 0.04 + 0.4, 4.0).r * 0.4;
+		float run = textureLod(t_rgh, wpos.xy * vec2(0.15, 0.017), 2.5).r * 0.6 + textureLod(t_rgh, wpos.xy * 0.04 + 0.4, 4.0).r * 0.4;
 		float s = smoothstep(run_lo, run_lo + run_soft, run) * stain;
 		col *= mix(vec3(1.0), stain_col * 1.6, s);
 		r = mix(r, r * 0.75, s);
