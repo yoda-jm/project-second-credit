@@ -16,9 +16,9 @@ const CAR_R := 0.21              ## wheel radius, for their spin
 ## per theme: the ground's scan, its tint, its second colour, tile size; sun colour, pitch/yaw, energy; ambient colour and
 ## energy; exposure; night; barrier colour; dust on the road
 const THEMES := [
-	{"scan": "grass", "tint": Color(0.62, 0.66, 0.42), "other": Color(0.36, 0.43, 0.2), "mix": 0.6, "tile": 0.085, "sun": Color(1.0, 0.9, 0.74), "at": Vector2(-42, -35), "power": 3.4,
+	{"scan": "grass", "tint": Color(0.62, 0.62, 0.48), "other": Color(0.33, 0.37, 0.2), "mix": 0.6, "tile": 0.085, "sun": Color(1.0, 0.9, 0.74), "at": Vector2(-42, -35), "power": 3.4,
 		"sky": Color(0.86, 0.9, 1.0), "fill": 0.75, "expo": 1.0, "night": false, "bar": Color(0.5, 0.05, 0.035), "dust": Color(0.4, 0.34, 0.24)},
-	{"scan": "sand", "tint": Color(1.12, 1.1, 1.02), "other": Color(0.75, 0.55, 0.36), "mix": 0.5, "tile": 0.07, "sun": Color(1.0, 0.8, 0.56), "at": Vector2(-28, 42), "power": 4.2,
+	{"scan": "sand", "tint": Color(0.98, 1.08, 1.14), "other": Color(0.6, 0.5, 0.38), "mix": 0.5, "tile": 0.07, "sun": Color(1.0, 0.8, 0.56), "at": Vector2(-28, 42), "power": 3.6,
 		"sky": Color(0.9, 0.86, 0.9), "fill": 0.7, "expo": 0.95, "night": false, "bar": Color(0.06, 0.16, 0.42), "dust": Color(0.62, 0.42, 0.29)},
 	{"scan": "snow", "tint": Color(1.12, 1.14, 1.18), "other": Color(0.85, 0.88, 0.95), "mix": 0.0, "tile": 0.09, "sun": Color(1.0, 0.92, 0.8), "at": Vector2(-30, -52), "power": 2.4,
 		"sky": Color(0.72, 0.82, 1.0), "fill": 0.75, "expo": 0.85, "night": false, "bar": Color(0.05, 0.22, 0.12), "dust": Color(0.8, 0.82, 0.86)},
@@ -26,7 +26,7 @@ const THEMES := [
 		"sky": Color(0.5, 0.6, 0.95), "fill": 0.45, "expo": 1.3, "night": true, "bar": Color(0.62, 0.4, 0.05), "dust": Color(0.25, 0.22, 0.18)},
 	{"scan": "cobble", "tint": Color(0.55, 0.55, 0.6), "other": Color(0.3, 0.3, 0.3), "mix": 0.0, "tile": 0.085, "sun": Color(0.7, 0.6, 1.0), "at": Vector2(-50, -30), "power": 0.6,
 		"sky": Color(0.55, 0.5, 0.85), "fill": 0.42, "expo": 1.3, "night": true, "bar": Color(0.03, 0.42, 0.5), "dust": Color(0.2, 0.2, 0.2)},
-	{"scan": "leaves", "tint": Color(0.95, 0.85, 0.72), "other": Color(0.5, 0.3, 0.1), "mix": 0.35, "tile": 0.1, "sun": Color(1.0, 0.74, 0.46), "at": Vector2(-22, 58), "power": 4.4,
+	{"scan": "leaves", "tint": Color(0.78, 0.78, 0.74), "other": Color(0.5, 0.3, 0.1), "mix": 0.35, "tile": 0.1, "sun": Color(1.0, 0.74, 0.46), "at": Vector2(-22, 58), "power": 4.4,
 		"sky": Color(0.86, 0.84, 0.95), "fill": 0.65, "expo": 1.0, "night": false, "bar": Color(0.55, 0.2, 0.03), "dust": Color(0.4, 0.26, 0.12)},
 ]
 
@@ -71,7 +71,7 @@ func _ready() -> void:
 	add_child(_we)
 	_sun = DirectionalLight3D.new()
 	_sun.shadow_enabled = true
-	_sun.light_angular_distance = 0.6
+	_sun.light_angular_distance = 0.55
 	_sun.directional_shadow_max_distance = 90.0
 	add_child(_sun)
 	camera = Camera3D.new()
@@ -85,6 +85,13 @@ func _ready() -> void:
 	camera.attributes = ca
 	add_child(camera)
 	_was = Photo.smooth_view(get_viewport())
+	if not Look.compat():
+		# small quick cars: smoothing over time would smear them
+		get_viewport().use_taa = false
+		get_viewport().msaa_3d = Viewport.MSAA_4X
+		get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+	RenderingServer.camera_attributes_set_dof_blur_bokeh_shape(RenderingServer.DOF_BOKEH_CIRCLE)
+	RenderingServer.camera_attributes_set_dof_blur_quality(RenderingServer.DOF_BLUR_QUALITY_HIGH, false)
 	_fx = Bursts.new()
 	_fx.size_unit = 22.0
 	add_child(_fx)
@@ -95,6 +102,8 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	Photo.restore_view(get_viewport(), _was)
+	RenderingServer.camera_attributes_set_dof_blur_bokeh_shape(ProjectSettings.get_setting("rendering/camera/depth_of_field/depth_of_field_bokeh_shape"))
+	RenderingServer.camera_attributes_set_dof_blur_quality(ProjectSettings.get_setting("rendering/camera/depth_of_field/depth_of_field_bokeh_quality"), ProjectSettings.get_setting("rendering/camera/depth_of_field/depth_of_field_use_jitter"))
 
 
 func _scene(name: String) -> Node3D:
@@ -211,6 +220,7 @@ func _build_ground(e: TinEngine) -> void:
 	gm.set_shader_parameter("other", th["other"])
 	gm.set_shader_parameter("other_amount", th["mix"])
 	gm.set_shader_parameter("tile", th["tile"])
+	gm.set_shader_parameter("snow", 1.0 if th["scan"] == "snow" else 0.0)
 	gm.set_shader_parameter("twice", 0.0 if th["scan"] in ["pier", "cobble"] else 1.0)
 	gm.set_shader_parameter("wet", 0.55 if th["night"] else 0.0)
 	gm.set_shader_parameter("bump", 1.4 if th["scan"] != "snow" else 0.7)
@@ -520,20 +530,6 @@ func _build_trackside(t: TinTrack) -> void:
 		for leg in [-1.4, 1.4]:
 			_stage.add_child(_box(Vector3(0.06, 0.4, 0.06), Color(0.3, 0.3, 0.32), Vector3(p.x, 0.2, p.y) + Vector3(t.dir[s].x, 0, t.dir[s].y) * leg))
 		placed += 1
-	if not night:
-		_window(th["at"])
-
-
-## The workshop's window, out of the picture: only the shadow of its bars falls across the board.
-func _window(at: Vector2) -> void:
-	var frame := Node3D.new()
-	var b := Basis.from_euler(Vector3(deg_to_rad(at.x), deg_to_rad(at.y), 0))
-	frame.transform = Transform3D(b, Vector3(24, 0, 14) + b.z * 45.0)
-	_stage.add_child(frame)
-	for bar in [[Vector3(-9, 0, 0), Vector3(1.1, 70, 0.3)], [Vector3(17, 0, 0), Vector3(1.1, 70, 0.3)], [Vector3(-35, 0, 0), Vector3(1.1, 70, 0.3)], [Vector3(0, 7, 0), Vector3(90, 1.1, 0.3)]]:
-		var m := _box(bar[1], Color.WHITE, bar[0])
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-		frame.add_child(m)
 
 
 ## What stands on the board's skin: flocked grass, fallen leaves or pebbles, thick away from the road.
@@ -549,14 +545,14 @@ func _nap(t: TinTrack) -> void:
 		"grass":
 			for k in 7:
 				var at := Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)) * 0.11
-				var side := Vector3.RIGHT.rotated(Vector3.UP, rng.randf() * TAU) * 0.011
-				var tip := at + Vector3(rng.randf_range(-0.07, 0.07), rng.randf_range(0.1, 0.2), rng.randf_range(-0.07, 0.07))
+				var side := Vector3.RIGHT.rotated(Vector3.UP, rng.randf() * TAU) * 0.016
+				var tip := at + Vector3(rng.randf_range(-0.13, 0.13), rng.randf_range(0.09, 0.19), rng.randf_range(-0.13, 0.13))
 				for v in [[at - side, 0.45], [at + side, 0.45], [tip, 1.15]]:
 					st.set_normal(Vector3.UP)
 					st.set_color(Color(v[1], v[1], v[1]))
 					st.add_vertex(v[0])
 		"leaf":
-			for v in [Vector3(-0.09, 0.015, 0), Vector3(0, 0.05, 0.045), Vector3(0.1, 0.02, 0), Vector3(-0.09, 0.015, 0), Vector3(0.1, 0.02, 0), Vector3(0, 0.045, -0.045)]:
+			for v in [Vector3(-0.055, 0.03, 0), Vector3(-0.01, 0.055, 0.032), Vector3(0.06, 0.045, 0), Vector3(-0.055, 0.03, 0), Vector3(0.06, 0.045, 0), Vector3(0.0, 0.06, -0.03)]:
 				st.set_normal(Vector3.UP)
 				st.set_color(Color.WHITE)
 				st.add_vertex(v)
@@ -572,10 +568,14 @@ func _nap(t: TinTrack) -> void:
 	mat.shader = load("res://games/tinplate/shaders/tin_nap.gdshader")
 	# in pieces, so that a close-up draws only its own
 	var parts := {}
-	for i in {"grass": 95000, "leaf": 11000, "pebble": 2600}[kind]:
+	var patch := FastNoiseLite.new()
+	patch.frequency = 0.16
+	for i in {"grass": 130000, "leaf": 17000, "pebble": 1900}[kind]:
 		var p := Vector2(rng.randf_range(-8.7, 56.7), rng.randf_range(-6.2, 34.2))
 		var bare := _cells.get(Vector2i((p / 1.0).floor()), 99.0) as float
-		if bare < t.width * 0.5 + (0.95 if kind != "leaf" else 0.3) + rng.randf() * 0.5:
+		if bare < t.width * 0.5 + (0.75 if kind != "leaf" else 0.3) + rng.randf() * 0.4:
+			continue
+		if kind == "grass" and patch.get_noise_2dv(p) < -0.12 + rng.randf() * 0.25 and rng.randf() < 0.8:
 			continue
 		var key := Vector2i((p / 11.0).floor())
 		if not parts.has(key):
@@ -591,11 +591,13 @@ func _nap(t: TinTrack) -> void:
 		for i in ps.size():
 			var q: Vector2 = ps[i]
 			var k := rng.randf_range(0.6, 1.3)
+			if kind == "grass":
+				k *= 0.75 + 0.9 * smoothstep(0.0, 0.45, patch.get_noise_2dv(q))
 			var col: Color
 			match kind:
-				"grass": col = Color(0.12, 0.16, 0.035).lerp(Color(0.27, 0.23, 0.09), pow(rng.randf(), 2.5)) * rng.randf_range(0.6, 1.2)
-				"leaf": col = [Color(0.4, 0.13, 0.025), Color(0.45, 0.24, 0.04), Color(0.2, 0.08, 0.03), Color(0.3, 0.05, 0.02)][rng.randi() % 4] * rng.randf_range(0.5, 1.2)
-				_: col = Color(0.32, 0.2, 0.12).lerp(Color(0.42, 0.35, 0.27), rng.randf()) * rng.randf_range(0.6, 1.1)
+				"grass": col = Color(0.1, 0.125, 0.04).lerp(Color(0.3, 0.25, 0.12), pow(rng.randf(), 2.0)) * rng.randf_range(0.5, 1.45)
+				"leaf": col = [Color(0.27, 0.12, 0.045), Color(0.34, 0.21, 0.07), Color(0.14, 0.075, 0.04), Color(0.21, 0.06, 0.035)][rng.randi() % 4] * rng.randf_range(0.5, 1.2)
+				_: col = Color(0.2, 0.125, 0.08).lerp(Color(0.3, 0.22, 0.15), rng.randf()) * rng.randf_range(0.6, 1.1)
 			var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(k, k * rng.randf_range(0.6, 1.2), k))
 			if kind == "pebble":
 				b = b.scaled(Vector3.ONE * (0.35 + 1.3 * pow(rng.randf(), 4.0)))
@@ -634,7 +636,13 @@ func _spill(t: TinTrack, at: Vector2, oily: bool) -> void:
 	m.set_shader_parameter("place", at.x * 0.37 + at.y * 0.11)
 	n.material_override = m
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	n.position = Vector3(at.x, t.height[t.nearest_global(at)] + 0.018, at.y)
+	# lying on the road's slope
+	var s := t.nearest_global(at)
+	var c := t.count()
+	var along := Vector3(t.pos[(s + 1) % c].x - t.pos[(s - 1 + c) % c].x, t.height[(s + 1) % c] - t.height[(s - 1 + c) % c], t.pos[(s + 1) % c].y - t.pos[(s - 1 + c) % c].y).normalized()
+	var up := Vector3.UP.slide(along).normalized()
+	n.basis = Basis(along, up, along.cross(up))
+	n.position = Vector3(at.x, t.height[s], at.y) + up * 0.035
 	_stage.add_child(n)
 
 
@@ -799,7 +807,7 @@ func _rock(rng: RandomNumberGenerator) -> Node3D:
 	var n := Node3D.new()
 	var r := _scene(["boulder_a", "boulder_b"][rng.randi() % 2])
 	r.scale = Vector3(rng.randf_range(0.5, 1.5), rng.randf_range(0.5, 1.2), rng.randf_range(0.5, 1.4))
-	r.position.y = -0.2 * r.scale.y
+	r.position.y = -0.3 * r.scale.y
 	n.add_child(r)
 	return n
 
@@ -816,20 +824,33 @@ func _lamp(p: Vector2) -> void:
 	_stage.add_child(post)
 	var bulb := MeshInstance3D.new()
 	var sm := SphereMesh.new()
-	sm.radius = 0.22
-	sm.height = 0.44
+	sm.radius = 0.15
+	sm.height = 0.3
 	bulb.mesh = sm
 	var col: Color = Color(1.0, 0.8, 0.5) if _theme != 4 else [Color(1.0, 0.2, 0.8), Color(0.1, 0.9, 1.0), Color(0.6, 0.3, 1.0)][int(p.x) % 3]
 	bulb.material_override = _mat(col, 0.3, 0.0, 4.0)
-	bulb.position = Vector3(p.x, 3.05, p.y)
+	bulb.position = Vector3(p.x, 3.0, p.y)
 	_stage.add_child(bulb)
+	# an enamelled shade over it, a foot under the post
+	for part in [[0.05, 0.36, 0.17, 3.16], [0.12, 0.2, 0.08, 0.03]]:
+		var hood := MeshInstance3D.new()
+		var hm := CylinderMesh.new()
+		hm.top_radius = part[0]
+		hm.bottom_radius = part[1]
+		hm.height = part[2]
+		hm.cap_bottom = false
+		hood.mesh = hm
+		hood.material_override = TinPhoto.photo().material("steel")
+		hood.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		hood.position = Vector3(p.x, part[3], p.y)
+		_stage.add_child(hood)
 	var l := OmniLight3D.new()
 	l.light_color = col
 	l.light_energy = 13.0
 	l.omni_range = 11.0
 	l.light_specular = 0.35
 	_lamps_lit += 1
-	l.shadow_enabled = _lamps_lit % 3 == 1 and not Look.compat()
+	l.shadow_enabled = _lamps_lit % 2 == 1 and not Look.compat()
 	l.omni_attenuation = 1.3
 	l.position = Vector3(p.x, 3.0, p.y)
 	_stage.add_child(l)
@@ -870,7 +891,7 @@ func _build_cars(e: TinEngine) -> void:
 						var pm := TinPhoto.photo().material("tin_car_%d" % c["i"], "car")
 						m.set_surface_override_material(k, pm)
 					elif sm and sm.resource_name == "car_glow":
-						var lens := _mat(Color(0.75, 0.73, 0.66), 0.14)
+						var lens := _mat(Color(0.86, 0.85, 0.8), 0.13, 0.85)
 						if night:
 							lens.emission_enabled = true
 							lens.emission = Color(1.0, 0.9, 0.7)
@@ -882,6 +903,18 @@ func _build_cars(e: TinEngine) -> void:
 						var gl := _mat(Color(0.75, 0.8, 0.78, 0.12), 0.13)
 						gl.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 						m.set_surface_override_material(k, gl)
+		# its number, stencilled on the bonnet and both flanks
+		if not Look.compat():
+			for q in [[Vector3(0.56, 0.5, 0), Basis(Vector3(0, 0, -1), Vector3.UP, Vector3(1, 0, 0)), 0.22],
+					[Vector3(-0.06, 0.27, 0.442), Basis(Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(0, -1, 0)), 0.16],
+					[Vector3(-0.06, 0.27, -0.442), Basis(Vector3(-1, 0, 0), Vector3(0, 0, -1), Vector3(0, -1, 0)), 0.16]]:
+				var dc := Decal.new()
+				dc.texture_albedo = load(TinPhoto.T + "number_%d.png" % (c["i"] + 1))
+				dc.size = Vector3(q[2], 0.5 if q[0].z == 0.0 else 0.2, q[2])
+				dc.transform = Transform3D(q[1], q[0])
+				dc.upper_fade = 0.01
+				dc.lower_fade = 0.01
+				body.add_child(dc)
 		body.name = "body"
 		root.add_child(body)
 		var wl := []
@@ -987,7 +1020,7 @@ func _place_car(e: TinEngine, i: int, delta: float) -> void:
 	var foot := _feet[i]
 	foot.position = Vector3(n.position.x, n.position.y + 0.016, n.position.z)
 	foot.rotation.y = n.rotation.y
-	foot.visible = not c["air"]
+	foot.visible = not c["air"] and not Look.compat()
 	var v: Vector2 = c["vel"]
 	var speed := v.length()
 	var fwd := Vector2.from_angle(c["heading"])
@@ -1133,6 +1166,12 @@ func _place_camera(delta: float, snap := false) -> void:
 		_side += delta * 0.12
 		nlook = _cars[who].position + Vector3(0, 0.35, 0)
 		npos = nlook + Vector3(cos(_side) * 4.6, 1.35, -sin(_side) * 4.6)
+		# the results come up in the middle: the car makes room, to their left
+		var room := smoothstep(0.0, 1.2, game.mode_t if game.mode == TinGame.Mode.RESULTS else 0.0)
+		var aside := (nlook - npos).normalized().cross(Vector3.UP).normalized() * 1.85 * room
+		npos += (npos - nlook) * 0.28 * room
+		nlook += aside
+		npos += aside
 	elif low > 0.0 and _cars.size() == 4:
 		w = low
 		var mid := Vector3.ZERO
@@ -1152,7 +1191,7 @@ func _place_camera(delta: float, snap := false) -> void:
 	_sun.directional_shadow_max_distance = lerpf(90.0, 40.0, w)
 	var ca := camera.attributes as CameraAttributesPractical
 	var focus := _cam_pos.distance_to(_cam_look)
-	ca.dof_blur_far_distance = focus + lerpf(9.0, 1.4, w)
+	ca.dof_blur_far_distance = focus + lerpf(6.0, 1.4, w)
 	ca.dof_blur_far_transition = lerpf(14.0, 5.0, w)
-	ca.dof_blur_near_distance = focus - lerpf(9.0, 1.3, w)
+	ca.dof_blur_near_distance = focus - lerpf(6.0, 1.3, w)
 	ca.dof_blur_near_transition = lerpf(10.0, 1.5, w)

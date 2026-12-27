@@ -13,8 +13,8 @@ Helpers come from blastyard_models.py (mat, box, cyl, sphere, rod, tube, prism, 
 
 Axes: Blender is built Z up and exported Y up: Blender +X = Godot +X, Blender +Z = Godot +Y (up), Blender +Y =
 Godot -Z. Game units (1 = 1 m on the diorama, node scale 1). Every origin sits at the base centre on the ground
-(Godot y = 0) unless noted. The lit materials (lamps, the wrench rim) have "glow" in their names; house_glass and
-oil_sheen* only carry a faint emission.
+(Godot y = 0) unless noted. The lit materials (lamps, the wrench rim) have "glow" in their names; house_glass only
+carries a faint emission. (Trees and boulders are scans: tinplate_scans.py.)
 
 car.glb          root mesh "car" facing Godot +X (the body from x -0.95 to +0.98, the bumpers reaching -1.0 / +1.05,
                  the key -1.12), 1.0 wide over the tyres (1.06 over the side exhausts), 0.71 tall to the top of the
@@ -52,9 +52,6 @@ start_gantry.glb an arch over the track, 0.8 deep (z -0.4 .. 0.4): banded towers
                  bar 2.7 .. 3.2 up, the lowest point over the track). Five lamp children "light_0" .. "light_4"
                  (left to right at x = -1.6, -0.8, 0, 0.8, 1.6, y 2.95; lenses on both faces), material gantry_glow
                  (red): give each its own material_override (dark, red, then green) for the countdown.
-tree.glb         a toy fir (three stacked tiers, a gold bead on top), 3.1 tall, 1.9 across: tree_trunk, tree_green,
-                 tree_green_dark, tree_star.
-tree_round.glb   a lollipop tree, 2.85 tall, crown 1.95 across, a few red apples: tree_trunk, tree_leaf, tree_apple.
 house.glb        a toy house 3.0 (X) x 2.6 (Z) (3.4 x 3.3 over the eaves and the step), 3.3 tall to the chimney, the
                  door facing Godot +Z: house_wall, house_roof, house_trim, house_door, house_knob, house_glass (a
                  faint warm glow), house_shutter, house_flower, house_chimney.
@@ -65,10 +62,6 @@ windmill_toy.glb a toy windmill facing +X: an octagonal tower 2 across, a dome c
 wrench.glb       the pickup: a chrome combination spanner 0.67 long along X lying flat (open jaw at +X, ring at -X),
                  0.2 across the heads, 0.04 thick (y -0.02 .. 0.02), origin at its centre (the view floats and spins
                  it): wrench_metal, wrench_glow (a glowing rim all round, just under the steel).
-oil.glb          a glossy oil slick about 2.4 x 1.8 with its droplets (the pool 2.0 x 1.6), 0.02 high, a purple and a
-                 green sheen: oil, oil_sheen, oil_sheen_green.
-puddle.glb       a rain puddle about 2.9 x 1.6 with two small ones (the main pool 2.3 x 1.6), 0.015 high: puddle_water
-                 (blended), puddle_wet (the dark wet rim), puddle_ripple (rings).
 ramp.glb         a tin jump ramp 3.0 long (x -1.5 .. 1.5), the deck rising along +X as 0.6 * u^1.35 (u = (x + 1.5) / 3,
                  a gentle kicker) to 0.6 at x = +1.5, the deck 2.2 wide (2.36 over the side panels): ramp_deck,
                  ramp_side, ramp_stripe (yellow chevrons and edges), ramp_black, ramp_bolt.
@@ -629,8 +622,8 @@ def car():
                    [(x1 - (x1 - x0) * k / n, y + 0.022) for k in range(n + 1)]
             parts.append(decal_top(poly, trim, 0.005, "stripe", sub=1))
     bon = Vector((0.56, 0.0))
-    parts.append(ring_decal(bon, 0.112, 0.132, dark, 0, 0.012))
-    parts.append(decal_top(circle(bon, 0.115, 28), number, 0.011, "disc", sub=2))
+    parts.append(ring_decal(bon, 0.112, 0.132, dark, 0, 0.026))
+    parts.append(decal_top(circle(bon, 0.115, 28), number, 0.025, "disc", sub=2))
     # the flank number discs
     for s in (1, -1):
         c = SIDE_DISC
@@ -1146,52 +1139,6 @@ def start_gantry():
 
 # ------------------------------------------------------------------ scenery
 
-def tree():
-    trunk = mat("tree_trunk", (0.5, 0.3, 0.15), 0.7)
-    greens = [mat("tree_green", (0.18, 0.55, 0.22), 0.55, coat=0.3),
-              mat("tree_green_dark", (0.1, 0.42, 0.2), 0.55, coat=0.3)]
-    parts = [cyl(0.15, 0.7, (0, 0, 0.35), trunk, verts=12, r2=0.12, bevel=0.0)]
-    for k in range(3):
-        r = 0.95 - 0.24 * k
-        zb = 0.5 + 0.78 * k
-        h = 1.05 - 0.08 * k
-        prof = [(0.0, zb + h), (r * 0.12, zb + h - 0.04), (r * 0.55, zb + h * 0.5), (r, zb + 0.12),
-                (r * 0.98, zb + 0.04), (r * 0.85, zb), (r * 0.4, zb - 0.02), (0.0, zb - 0.02)]
-        parts.append(lathe_r(prof, greens[k % 2], segs=18, name="tier", smooth=50))
-    parts.append(sphere(0.07, (0, 0, 0.5 + 1.56 + 0.97), mat("tree_star", (1.0, 0.85, 0.2), 0.3, metal=0.5),
-                        segs=8, rings=5))
-    export(join(parts, "tree"), "tree")
-
-
-def tree_round():
-    trunk = mat("tree_trunk", (0.5, 0.3, 0.15), 0.7)
-    leaf = mat("tree_leaf", (0.32, 0.66, 0.2), 0.55, coat=0.3)
-    apple = mat("tree_apple", (0.9, 0.12, 0.08), 0.3, coat=0.8)
-    parts = [cyl(0.14, 1.3, (0, 0, 0.65), trunk, verts=12, r2=0.09)]
-    for s in (-1, 1):   # two little branches into the crown
-        parts.append(rod((0, 0, 0.95), (s * 0.3, 0.05, 1.35), 0.05, trunk, r2=0.03, verts=6))
-    bm = bmesh.new()
-    bmesh.ops.create_icosphere(bm, subdivisions=3, radius=0.95)
-    for v in bm.verts:
-        d = v.co.normalized()
-        bump = 0.06 * math.sin(5 * d.x + 1) * math.sin(4 * d.y + 2) * math.sin(5 * d.z) + \
-            0.04 * math.sin(9 * d.x + 3 * d.z)
-        v.co = d * 0.95 * (1 + bump)
-        v.co.z *= 0.92
-        v.co.z += 1.97
-    crown = new_obj("crown", bm, leaf, smooth=80)
-    parts.append(crown)
-    rnd = random.Random(5)
-    for k in range(9):
-        a = rnd.uniform(0, 2 * math.pi)
-        e = rnd.uniform(-0.2, 0.7)
-        d = Vector((math.cos(a) * math.cos(e), math.sin(a) * math.cos(e), math.sin(e)))
-        p = Vector((0, 0, 1.97)) + Vector((d.x * 0.93, d.y * 0.93, d.z * 0.87))
-        parts.append(sphere(0.075, p, apple, segs=8, rings=6))
-        parts.append(rod(p + Vector((0, 0, 0.06)), p + Vector((0.02, 0, 0.11)), 0.008, trunk, verts=4))
-    export(join(parts, "tree_round"), "tree_round")
-
-
 def house():
     wall = mat("house_wall", (0.98, 0.9, 0.72), 0.55, coat=0.3)
     roof = mat("house_roof", (0.82, 0.2, 0.12), 0.45, coat=0.5)
@@ -1387,41 +1334,6 @@ def wrench():
     export(join(parts, "wrench"), "wrench")
 
 
-def oil():
-    oil_m = mat("oil", (0.015, 0.015, 0.025), 0.04, coat=1.0)
-    sheen = mat("oil_sheen", (0.12, 0.05, 0.22), 0.05, coat=1.0, emit=0.12, emit_color=(0.3, 0.1, 0.6))
-    sheen2 = mat("oil_sheen_green", (0.03, 0.16, 0.14), 0.05, coat=1.0, emit=0.1, emit_color=(0.1, 0.5, 0.4))
-    parts = [dome_blob(blob_outline(0.85, 11, 48, sx=1.2, sy=0.95), 0.02, 0.0, oil_m, "slick")]
-    parts.append(dome_blob(blob_outline(0.32, 4, 28, sx=1.5, sy=0.7), 0.0025, 0.0195, sheen, "sheen"))
-    parts[-1].data.transform(Matrix.Translation((-0.15, 0.08, 0)) @ Matrix.Rotation(0.4, 4, "Z"))
-    parts.append(dome_blob(blob_outline(0.2, 9, 24, sx=1.4, sy=0.6), 0.0025, 0.0195, sheen2, "sheen"))
-    parts[-1].data.transform(Matrix.Translation((0.25, -0.12, 0)) @ Matrix.Rotation(-0.3, 4, "Z"))
-    for (x, y, r, sd) in ((1.08, 0.35, 0.1, 1), (-1.05, -0.4, 0.13, 2), (0.6, -0.8, 0.07, 3), (-0.5, 0.82, 0.08, 6)):
-        b = dome_blob(blob_outline(r, sd, 16), 0.016, 0.0, oil_m, "drop")
-        b.data.transform(Matrix.Translation((x, y, 0)))
-        parts.append(b)
-    export(join(parts, "oil"), "oil")
-
-
-def puddle():
-    water = mat("puddle_water", (0.3, 0.42, 0.52), 0.02, coat=1.0, alpha=0.72)
-    wet = mat("puddle_wet", (0.08, 0.08, 0.09), 0.25, coat=0.5)
-    ripple = mat("puddle_ripple", (0.85, 0.92, 1.0), 0.05, coat=1.0, alpha=0.6)
-    out = blob_outline(0.9, 21, 48, sx=1.2, sy=0.85)
-    parts = [dome_blob(offset_poly(out, 0.07), 0.004, 0.0, wet, "wet"),
-             dome_blob(out, 0.012, 0.002, water, "water")]
-    for (x, y, r, sd) in ((1.15, -0.45, 0.18, 2), (-1.1, 0.5, 0.14, 5)):
-        o2 = blob_outline(r, sd, 20)
-        a = dome_blob(offset_poly(o2, 0.04), 0.004, 0.0, wet, "wet")
-        b = dome_blob(o2, 0.01, 0.002, water, "water")
-        for o in (a, b):
-            o.data.transform(Matrix.Translation((x, y, 0)))
-        parts += [a, b]
-    for (x, y, r) in ((0.2, 0.1, 0.22), (0.2, 0.1, 0.4), (-0.45, -0.2, 0.15)):
-        parts.append(torus(r, 0.008, (x, y, 0.014), ripple, verts=28, minor=4, scale=(1, 1, 0.35)))
-    export(join(parts, "puddle"), "puddle")
-
-
 def ramp():
     deck = mat("ramp_deck", (0.55, 0.58, 0.62), 0.35, metal=0.6)
     side = mat("ramp_side", (0.15, 0.4, 0.85), 0.35, metal=0.2, coat=0.6)
@@ -1578,8 +1490,8 @@ def flag_chequered():
 
 
 JOBS = {"car": car, "cone": cone, "tyre_stack": tyre_stack, "hay_bale": hay_bale, "barrier": barrier,
-        "grandstand": grandstand, "start_gantry": start_gantry, "tree": tree, "tree_round": tree_round,
-        "house": house, "windmill_toy": windmill_toy, "wrench": wrench, "oil": oil, "puddle": puddle, "ramp": ramp,
+        "grandstand": grandstand, "start_gantry": start_gantry,
+        "house": house, "windmill_toy": windmill_toy, "wrench": wrench, "ramp": ramp,
         "bridge": bridge, "trophy": trophy, "flag_chequered": flag_chequered}
 
 if __name__ == "__main__":

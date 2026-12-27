@@ -41,7 +41,7 @@ const KINDS := {
 
 ## Printed tin: the colour of each lithographed surface; a chip lets the bare metal through.
 const TIN := {"car_trim": Color(0.72, 0.62, 0.42), "car_number": Color(0.76, 0.73, 0.64), "car_hub": Color(0.6, 0.6, 0.6), "cone_orange": Color(0.75, 0.2, 0.025), "cone_white": Color(0.72, 0.7, 0.63),
-	"tyre_paint": Color(0.66, 0.64, 0.58), "tyre_paint_red": Color(0.5, 0.05, 0.035), "barrier_red": Color(0.5, 0.04, 0.03), "barrier_white": Color(0.7, 0.68, 0.61),
+	"tyre_paint": Color(0.66, 0.64, 0.58), "tyre_paint_red": Color(0.3, 0.06, 0.045), "barrier_red": Color(0.5, 0.04, 0.03), "barrier_white": Color(0.7, 0.68, 0.61),
 	"stand_wall": Color(0.68, 0.62, 0.5), "stand_trim": Color(0.05, 0.13, 0.34), "stand_seat": Color(0.1, 0.25, 0.42), "stand_roof_red": Color(0.5, 0.05, 0.035),
 	"stand_roof_white": Color(0.7, 0.67, 0.6), "stand_board_yellow": Color(0.72, 0.48, 0.06), "stand_board_green": Color(0.06, 0.25, 0.12), "stand_flag_yellow": Color(0.7, 0.48, 0.06),
 	"stand_flag_blue": Color(0.07, 0.17, 0.42), "stand_flag_green": Color(0.06, 0.27, 0.12), "gantry_red": Color(0.5, 0.045, 0.03), "gantry_white": Color(0.7, 0.68, 0.62),
@@ -79,7 +79,9 @@ static func photo() -> Photo:
 			names[n] = "tin_" + n
 		for i in TinEngine.COLOURS.size():
 			var c: Color = TinEngine.COLOURS[i].srgb_to_linear()
-			kinds["tin_car_%d" % i] = tin(Color(c.r * 0.72 + 0.012, c.g * 0.72 + 0.012, c.b * 0.72 + 0.012).linear_to_srgb())
+			var k := tin(Color(c.r * 0.72 + 0.012, c.g * 0.72 + 0.012, c.b * 0.72 + 0.012).linear_to_srgb())
+			k.merge({"chip_flat": 0.4, "edge_col": Color(0.62, 0.6, 0.57), "edge_rough": 0.24, "coat": 0.8}, true)
+			kinds["tin_car_%d" % i] = k
 		_photo = Photo.new(T, kinds, names)
 		_photo.many = true
 	return _photo
@@ -91,7 +93,7 @@ static func leaf(id: String, autumn := false) -> ShaderMaterial:
 		var m := ShaderMaterial.new()
 		m.shader = load(SH + "tin_leaf.gdshader")
 		m.set_shader_parameter("leaf", load(T + id + ".png"))
-		m.set_shader_parameter("tint", Color(1.2, 1.25, 0.85))
+		m.set_shader_parameter("tint", Color(1.0, 0.98, 0.8))
 		m.set_shader_parameter("autumn", 1.0 if autumn else 0.0)
 		_cache[key] = m
 	return _cache[key]
@@ -99,7 +101,7 @@ static func leaf(id: String, autumn := false) -> ShaderMaterial:
 
 static func scan(id: String) -> StandardMaterial3D:
 	if not _cache.has(id):
-		var f: String = T + ("bark" if id == "bark" else "scan_" + {"scan_rock_09": "boulder_a", "scan_namaqualand_boulder_02": "boulder_b", "scan_old_tyre": "tyre"}[id])
+		var f: String = T + ("bark" if id == "bark" else "scan_" + {"scan_rock_09": "boulder_a", "scan_namaqualand_boulder_02": "boulder_b"}[id])
 		var m := StandardMaterial3D.new()
 		m.albedo_texture = load(f + "_col.jpg")
 		m.normal_enabled = true
@@ -108,9 +110,7 @@ static func scan(id: String) -> StandardMaterial3D:
 		m.roughness = 0.9
 		m.metallic_specular = 0.25
 		if id in ["scan_rock_09", "scan_namaqualand_boulder_02"]:      # dusted with the sand they lie in
-			m.albedo_color = Color(1.0, 0.8, 0.62)
-			m.emission_enabled = true
-			m.emission = Color(0.045, 0.026, 0.014)
+			m.albedo_color = Color(1.0, 0.82, 0.7)
 		_cache[id] = m
 	return _cache[id]
 

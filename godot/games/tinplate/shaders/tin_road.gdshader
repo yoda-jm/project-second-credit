@@ -26,7 +26,7 @@ void fragment() {
 	float y = UV.y;
 	float px = fwidth(x) * 0.8;
 	float py = fwidth(y) * 0.8;
-	vec2 q = w.xz * 0.115;
+	vec2 q = w.xz * 0.15;
 	// the scan twice at odds, so no crack comes back at every length of it
 	vec2 q2 = vec2(-q.y, q.x) * 0.87 + 0.31;
 	float odd = smoothstep(0.46, 0.54, texture(cloud, w.xz * 0.031 + 0.6).r * 0.7 + texture(cloud, w.xz * 0.17).r * 0.3);

@@ -9,6 +9,7 @@ uniform vec3 half_size = vec3(0.0);
 varying float shade;
 varying float high;
 varying vec3 turned;
+varying vec3 own;                      // no two trees quite the same green
 uniform float autumn = 0.0;            // each tree turns its own gold, rust or red
 uniform float snow = 0.0;              // lies on what faces up
 
@@ -17,9 +18,10 @@ void vertex() {
 	high = NORMAL.y;
 	float r = fract(sin(dot(MODEL_MATRIX[3].xz, vec2(12.9898, 78.233))) * 43758.5);
 	turned = mix(vec3(0.62, 0.3, 0.035), mix(vec3(0.5, 0.11, 0.03), vec3(0.42, 0.36, 0.06), step(0.6, r)), step(0.35, r));
+	own = mix(vec3(1.22, 1.02, 0.7), vec3(0.72, 0.92, 0.88), fract(r * 7.3)) * mix(0.7, 1.12, fract(r * 13.7));
 	if (half_size.x > 0.0) {
 		vec3 q = (VERTEX - mid) / half_size;
-		shade = mix(0.28, 1.1, smoothstep(0.45, 1.0, length(q))) * mix(0.55, 1.0, smoothstep(-0.9, 0.3, q.y));
+		shade = mix(0.22, 1.3, smoothstep(0.5, 1.02, length(q))) * mix(0.55, 1.0, smoothstep(-0.9, 0.3, q.y));
 	}
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float t = TIME * 1.3 + w.x * 0.8 + w.z * 0.6;
@@ -35,6 +37,7 @@ void fragment() {
 	c.a = clamp((c.a - 0.5) * mix(1.0, 1.6, far) + mix(0.5, 0.36, far), 0.0, 1.0);
 	float l = dot(c.rgb, vec3(0.3, 0.55, 0.15));
 	vec3 col = c.rgb * tint * COLOR.rgb * shade * (half_size.x > 0.0 ? clamp(0.45 + l * 5.5, 0.5, 1.6) : 0.72);
+	col *= half_size.x > 0.0 ? own : vec3(1.0);
 	col = mix(col, turned * (0.35 + l * 5.0) * shade, autumn * 0.85);
 	col = mix(col, vec3(0.75, 0.78, 0.82), snow * smoothstep(0.1, 0.7, high) * smoothstep(0.05, 0.12, l + 0.04));
 	ALBEDO = col;

@@ -21,6 +21,7 @@ uniform bool level = false;         // a level ground: mapped from above only (a
 uniform float damp = 0.0;           // broad wet patches: darker and shinier (ground)
 uniform bool has_mask = false;
 uniform bool has_chip = false;
+uniform float chip_flat = 0.6;          // how readily paint flakes off away from the edges
 uniform bool has_scan = true;
 uniform float scale = 1.0;          // tiles per metre (triplanar)
 uniform vec3 tint : source_color = vec3(1.0);
@@ -176,7 +177,7 @@ void fragment() {
 	col = mix(col, col * tarnish_col * 2.2, ox);
 	r += ox * 0.2;
 	// bare metal at the edges, and where the paint has chipped
-	float bare = max(wear, has_chip ? smoothstep(0.35, 0.65, chip * 0.6 + m.g * 0.9) * edge : 0.0);
+	float bare = max(wear, has_chip ? smoothstep(0.35, 0.65, chip * chip_flat + m.g * 0.9) * edge : 0.0);
 	col = mix(col, edge_col, bare);
 	met = mix(met, edge_metal, bare);
 	r = mix(r, edge_rough, bare);

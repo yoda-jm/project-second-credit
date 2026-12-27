@@ -264,6 +264,9 @@ Second Credit stands on the work of many people. Everything below is free and op
   repo: the six tracks (`tools/tinplate_tracks.py`), the tin cars, the dioramas and the music are our own.
 - Models by `tools/blender/tinplate_models.py`; the road and barriers written as shaders
   (`godot/games/tinplate/shaders/`); sound effects and music by `tools/audio/tinplate_sfx.py` and `tinplate_music.py`.
+- Photographed surfaces, the workshop's light, trees and boulders come from Poly Haven and ambientCG (all CC0 1.0),
+  prepared by `tools/blender/tinplate_scans.py` and `tools/art_tinplate_textures.py`; the full list is in
+  `godot/games/tinplate/art/textures/README.md`.
 
 ## Game 32 (Tunnel Pop, working title)
 

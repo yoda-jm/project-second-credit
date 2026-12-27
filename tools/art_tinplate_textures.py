@@ -46,10 +46,21 @@ for f in ("plank", "iron", "leather", "burlap", "paint", "rust"):
 for p in ("crates/art/textures/detail.jpg", "crates/art/textures/paint_chip.jpg", "lanternlinks/art/textures/cloud.jpg"):
     shutil.copy(os.path.join(ROOT, p), OUT)
 shutil.copy(os.path.join(PH, "artist_workshop.hdr"), os.path.join(OUT, "workshop.hdr"))
-for asset, name in (("rock_09", "boulder_a"), ("namaqualand_boulder_02", "boulder_b"), ("old_tyre", "tyre")):
+for asset, name in (("rock_09", "boulder_a"), ("namaqualand_boulder_02", "boulder_b")):
     t = os.path.join(PH, "models", asset, "textures", asset)
     save(Image.open(t + "_diff_1k.jpg"), "scan_%s_col.jpg" % name, 512)
     save(Image.open(t + "_nor_gl_1k.jpg"), "scan_%s_nrm.jpg" % name, 512)
 for asset, name in (("island_tree_02", "bark"),):
     t = os.path.join(ROOT, "lanternlinks/art/textures/bark")
     shutil.copy(t + "_col.jpg", OUT); shutil.copy(t + "_nrm.jpg", OUT)
+
+# racing numbers, stencilled in black and worn (Kenney Future Narrow, CC0, from core/fonts)
+from PIL import ImageDraw, ImageFont
+font = ImageFont.truetype(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "godot/core/fonts/kenney_future_narrow.ttf"), 210)
+chip = np.asarray(Image.open(os.path.join(OUT, "paint_chip.jpg")).convert("L").resize((512, 512)), np.float32)[:256, :256]
+for k in "1234":
+    a = Image.new("L", (256, 256), 0)
+    ImageDraw.Draw(a).text((128, 128), k, font=font, fill=255, anchor="mm")
+    a = np.asarray(a, np.float32) * (chip < np.percentile(chip, 97))
+    im = np.zeros((256, 256, 4), "uint8"); im[..., :3] = 14; im[..., 3] = (a * 0.93).astype("uint8")
+    Image.fromarray(im).save(os.path.join(OUT, "number_%s.png" % k))

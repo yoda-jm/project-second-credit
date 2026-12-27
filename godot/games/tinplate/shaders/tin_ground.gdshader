@@ -13,6 +13,7 @@ uniform float twice = 1.0;          // 0 for planks and setts, which must stay i
 uniform float bump = 1.0;
 uniform float wet = 0.0;
 uniform float sheen = 0.2;
+uniform float snow = 0.0;
 uniform vec2 board_min = vec2(-9.0, -6.5);
 uniform vec2 board_max = vec2(57.0, 34.5);
 varying vec3 w;
@@ -33,6 +34,7 @@ void fragment() {
 	vec3 n1 = texture(t_nrm, p).rgb;
 	vec3 n2 = texture(t_nrm, q).rgb;
 	n2.xy = vec2(n2.y, 1.0 - n2.x);
+	col = min(col, vec3(0.62, 0.5, 0.4) + snow);      // no shell or straw brighter than the light allows
 	float l = dot(col, vec3(0.3, 0.55, 0.15));
 	col = mix(col, other * l * 2.6, other_amount * smoothstep(0.35, 0.65, mid * 0.5 + texture(cloud, w.zx * 0.047).r * 0.5));
 	col *= tint * (0.62 + 0.76 * big) * (0.8 + 0.4 * mid);
