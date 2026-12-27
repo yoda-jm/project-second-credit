@@ -210,3 +210,6 @@ decisions below are settled unless the owner reopens them.
    (`release.yml`) runs `tools/test-library.sh` (an exported launcher downloads and runs every game) before publishing.
    The web build (`tools/build-web.sh`, `play/` on the site) downloads the games of `tools/web-games.txt` the same way;
    check new ones with `tools/test-web.sh <id>` before adding them. `--library-preview` fakes a channel for captures.
+42. **Photographic look** ([docs/photoreal.md](docs/photoreal.md)): Brassflow, Crate Keeper, Relic Run, Lantern Links and
+   Tinplate Turbo are rebuilt with CC0 scans, baked wear masks and a shared material (`core/art/photo.gd`), with a close-up
+   camera at the end of a level. Read that page before giving another game the look. Weakest so far: people and plants.
