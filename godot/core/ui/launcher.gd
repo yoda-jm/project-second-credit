@@ -374,7 +374,7 @@ func _multimesh(path: String, count: int, mat: Material) -> Array:
 func _process(delta: float) -> void:
 	_time += delta
 	_dress_next()
-	_lit = move_toward(_lit, 1.0 if GameRegistry.GAMES[_selected].has("dress") and _has_props(_selected) else 0.0, delta * 2.0)
+	_lit = move_toward(_lit, float(GameRegistry.GAMES[_selected].get("lit", 1.0)) if GameRegistry.GAMES[_selected].has("dress") and _has_props(_selected) else 0.0, delta * 2.0)
 	_light.light_energy = lerpf(0.7, 2.5, _lit)
 	_rim.light_energy = lerpf(3.0, 5.0, _lit)
 	_env.ambient_light_energy = lerpf(0.6, 1.0, _lit)

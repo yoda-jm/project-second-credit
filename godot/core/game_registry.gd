@@ -13,7 +13,8 @@ const GAMES: Array[Dictionary] = [
 		"card": "res://core/ui/cards/glimmerdeep.png",
 		"accent": Color(0.35, 0.9, 1.0),
 		## objects floating behind the launcher when this game is selected: [mesh, material, share];
-		## "dress" (optional) names the game's script whose dress(root, model name) gives its models their scanned surfaces
+		## "dress" (optional) names the game's script whose dress(root, model name) gives its models their scanned surfaces,
+		## and "lit" (0 to 1, optional) how much of the extra light for scanned surfaces they get
 		"props": [["res://games/glimmerdeep/art/models/diamond.obj", "gem", 0.6],
 			["res://games/glimmerdeep/art/models/boulder.obj", "rock", 0.4]],
 	},
@@ -55,6 +56,7 @@ const GAMES: Array[Dictionary] = [
 		"card": "res://core/ui/cards/whisker.png",
 		"accent": Color(0.75, 0.55, 1.0),
 		"dress": "res://games/whisker/view3d/whisker_photo.gd",
+		"lit": 0.25,
 		"props": [["res://games/whisker/art/models/trash_can.glb", "model", 0.3],
 			["res://games/whisker/art/models/goldfish.glb", "model", 0.25],
 			["res://games/whisker/art/models/boot.glb", "model", 0.25],
