@@ -36,8 +36,12 @@ Second Credit stands on the work of many people. Everything below is free and op
 - Inspired by *Alley Cat* (Bill Williams, Synapse Software, 1984). None of its code, graphics, sounds or layouts are
   in this repo; the rules are rewritten from how the game plays. rhuizer/alleycat (GPL-3.0) was looked at as a
   behaviour reference; none of its code or data is used.
-- The cat, the lady cat, the bulldog and every prop are built by scripts in `tools/blender/`; sound effects and the
-  late-night swing are synthesised by `tools/audio/`.
+- The cat, the lady cat, the bulldog, the mice, the canary, the fish, the washing and the cheese are built by scripts in
+  `tools/blender/` (`whisker_animals.py`, `whisker_soft.py`, `whisker_models.py`); fur, scales, fins, eyes and water are our
+  own shaders (`godot/games/whisker/shaders/`). Sound effects and the late-night swing are synthesised by `tools/audio/`.
+- Furniture, street lamps, bins, frames, books, vases and plants are Poly Haven models, and brick, cobbles, planks, parquet,
+  wallpaper and cloth are Poly Haven scans (CC0), trimmed by `tools/blender/whisker_scans.py` and
+  `tools/art_whisker_textures.py`; the full list is in `godot/games/whisker/art/textures/README.md`.
 
 ## Game 5 (Frostpeak Games, working title)
 

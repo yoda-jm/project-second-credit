@@ -3,21 +3,19 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://h1j7gif75502"
-path.s3tc="res://.godot/imported/scan_rubber_boots_col.jpg-33678c6b8ceb26ec5c124cbbdfd8c191.s3tc.ctex"
-path.etc2="res://.godot/imported/scan_rubber_boots_col.jpg-33678c6b8ceb26ec5c124cbbdfd8c191.etc2.ctex"
+path="res://.godot/imported/scan_rubber_boots_col.jpg-33678c6b8ceb26ec5c124cbbdfd8c191.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://games/whisker/art/textures/scan_rubber_boots_col.jpg"
-dest_files=["res://.godot/imported/scan_rubber_boots_col.jpg-33678c6b8ceb26ec5c124cbbdfd8c191.s3tc.ctex", "res://.godot/imported/scan_rubber_boots_col.jpg-33678c6b8ceb26ec5c124cbbdfd8c191.etc2.ctex"]
+dest_files=["res://.godot/imported/scan_rubber_boots_col.jpg-33678c6b8ceb26ec5c124cbbdfd8c191.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.85
 compress/uastc_level=0

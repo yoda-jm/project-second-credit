@@ -30,7 +30,7 @@ void fragment() {
 	vec4 far = INV_PROJECTION_MATRIX * vec4(uv * 2.0 - 1.0, raw, 1.0);
 #endif
 	float thick = clamp(VERTEX.z - far.z / far.w, 0.0, 1.7);
-	vec3 seen = textureLod(t_screen, uv, 0.0).rgb;
+	vec3 seen = textureLod(t_screen, uv, clamp(thick - 0.7, 0.0, 1.0) * 2.0).rgb;
 	vec3 hit = (INV_VIEW_MATRIX * vec4(far.xyz / far.w, 1.0)).xyz;
 	float below = clamp((top - wp.y) / 4.2, 0.0, 1.0);
 	vec3 pass = exp(-thick * vec3(0.62, 0.16, 0.2));

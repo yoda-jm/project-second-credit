@@ -3,21 +3,19 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dd4obhse7w3ya"
-path.s3tc="res://.godot/imported/scan_woodentable_01_col.jpg-2812c60b9fb8b1336eb9f19fea3ee825.s3tc.ctex"
-path.etc2="res://.godot/imported/scan_woodentable_01_col.jpg-2812c60b9fb8b1336eb9f19fea3ee825.etc2.ctex"
+path="res://.godot/imported/scan_woodentable_01_col.jpg-2812c60b9fb8b1336eb9f19fea3ee825.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://games/whisker/art/textures/scan_woodentable_01_col.jpg"
-dest_files=["res://.godot/imported/scan_woodentable_01_col.jpg-2812c60b9fb8b1336eb9f19fea3ee825.s3tc.ctex", "res://.godot/imported/scan_woodentable_01_col.jpg-2812c60b9fb8b1336eb9f19fea3ee825.etc2.ctex"]
+dest_files=["res://.godot/imported/scan_woodentable_01_col.jpg-2812c60b9fb8b1336eb9f19fea3ee825.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.85
 compress/uastc_level=0

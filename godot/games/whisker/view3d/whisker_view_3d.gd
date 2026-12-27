@@ -90,7 +90,7 @@ func _build_world() -> void:
 	_env.sky = _sky_night
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	_env.ambient_light_color = Color(0.36, 0.42, 0.6)
-	_env.ambient_light_energy = 0.8
+	_env.ambient_light_energy = 1.7 if Look.compat() else 0.8
 	_env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	_env.tonemap_exposure = 1.05
 	_env.glow_enabled = true
@@ -326,6 +326,7 @@ func _build_alley() -> void:
 		_alley.add_child(cone)
 		var moths := CPUParticles3D.new()
 		moths.amount = 7
+		moths.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # so near the lamp, one moth would darken the street
 		moths.lifetime = 1.4
 		moths.preprocess = 2.0
 		moths.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
@@ -416,26 +417,13 @@ func _build_facade() -> void:
 	grime.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	grime.position = Vector3(E.W * 0.5, (ROOF_Y - 1.05) * 0.5, z + 0.004)
 	_alley.add_child(grime)
-	var wet := StandardMaterial3D.new()  # puddles catch the lamps
-	wet.albedo_color = Color(0.04, 0.045, 0.06)
-	wet.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR  # stays opaque, so screen-space reflections apply
-	wet.alpha_scissor_threshold = 0.5
-	wet.roughness = 0.0
-	wet.metallic_specular = 1.0
-	var disc := GradientTexture2D.new()
-	disc.fill = GradientTexture2D.FILL_RADIAL
-	disc.fill_from = Vector2(0.5, 0.5)
-	disc.fill_to = Vector2(1.0, 0.5)
-	var dg := Gradient.new()
-	dg.set_color(0, Color(1, 1, 1, 1))
-	dg.set_color(1, Color(1, 1, 1, 0))
-	dg.add_point(0.7, Color(1, 1, 1, 0.9))
-	disc.gradient = dg
-	wet.albedo_texture = disc
+	var wet := WhiskerPhoto.own("puddle")  # puddles catch the lamps
+	wet.set_shader_parameter("t_cloud", load("res://games/whisker/art/textures/cloud.jpg"))
+	wet.set_shader_parameter("t_stone", load("res://games/whisker/art/textures/cobble_rgh.jpg"))
 	for pd in [Vector3(5.6, 0, 1.6), Vector3(10.2, 0, 1.9), Vector3(18.3, 0, 1.5)]:
 		var pud := MeshInstance3D.new()
 		var pm := PlaneMesh.new()
-		pm.size = Vector2(2.2, 0.9)
+		pm.size = Vector2(2.9, 1.3)
 		pud.mesh = pm
 		pud.material_override = wet
 		pud.position = pd + Vector3(0, 0.006, 0)
@@ -1148,7 +1136,7 @@ func _leave_room_set() -> void:
 	_room_things = {}
 	_alley.visible = true
 	_env.ambient_light_color = Color(0.36, 0.42, 0.6)
-	_env.ambient_light_energy = 0.8
+	_env.ambient_light_energy = 1.7 if Look.compat() else 0.8
 	_env.sky = _sky_night
 	_env.ssr_enabled = true
 	_moon.visible = true
@@ -1266,8 +1254,10 @@ func _savour_cam(e: WhiskerEngine, base: Transform3D, delta: float) -> Transform
 			far = 3.5
 		E.RoomKind.FISHBOWL:
 			far = 3.6
-	var turn: float = lerpf(0.62, 0.28, smoothstep(0.0, 4.5, _savour_t)) * (1.0 if e.room.kind == E.RoomKind.DOGBOWLS else e.facing)
+	var turn: float = lerpf(0.62, 0.28, smoothstep(0.0, 4.5, _savour_t)) * (-1.0 if e.room.kind == E.RoomKind.DOGBOWLS else e.facing)
 	var eye := c + Vector3(sin(turn) * far, 0.12 + (0.0 if hearts else 0.1), cos(turn) * far)
+	if e.room.kind == E.RoomKind.DOGBOWLS:
+		eye.y += 1.15   # over the bowl
 	eye.y = maxf(eye.y, 0.35)
 	var close := Transform3D(Basis(), eye).looking_at(c, Vector3.UP)
 	if lens:
@@ -1406,7 +1396,9 @@ func _update_room(e: WhiskerEngine, delta: float) -> void:
 					var f: Dictionary = fr.fish[i]
 					# a tail's length inside the glass, whatever the rules allow; the body sways as it swims
 					var room := FishbowlRoom.BOWL.grow(-0.75)
-					n.position = Vector3(clampf(f["pos"].x, room.position.x, room.end.x), f["pos"].y, 0.1)
+					n.position = Vector3(clampf(f["pos"].x, room.position.x, room.end.x), f["pos"].y, 0.1 - 0.5 * _savour)   # behind the cat in its close-up
+					if e.phase == E.Phase.SAVOUR and f["pos"].distance_to(e.cat.pos) < 1.1:
+						n.visible = false
 					n.rotation.y = (0.0 if f["vel"].x < 0.0 else PI) + sin(_time * 7.0 + i * 2.0) * 0.16
 					n.rotation.z = sin(_time * 1.7 + i) * 0.06
 			var eels: Array = _room_things.get("eels", [])

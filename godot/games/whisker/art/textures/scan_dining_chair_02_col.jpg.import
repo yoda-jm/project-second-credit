@@ -3,21 +3,19 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://epeaf0wm74pc"
-path.s3tc="res://.godot/imported/scan_dining_chair_02_col.jpg-76c0c64920f82c9f06efa69b1681340c.s3tc.ctex"
-path.etc2="res://.godot/imported/scan_dining_chair_02_col.jpg-76c0c64920f82c9f06efa69b1681340c.etc2.ctex"
+path="res://.godot/imported/scan_dining_chair_02_col.jpg-76c0c64920f82c9f06efa69b1681340c.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://games/whisker/art/textures/scan_dining_chair_02_col.jpg"
-dest_files=["res://.godot/imported/scan_dining_chair_02_col.jpg-76c0c64920f82c9f06efa69b1681340c.s3tc.ctex", "res://.godot/imported/scan_dining_chair_02_col.jpg-76c0c64920f82c9f06efa69b1681340c.etc2.ctex"]
+dest_files=["res://.godot/imported/scan_dining_chair_02_col.jpg-76c0c64920f82c9f06efa69b1681340c.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.85
 compress/uastc_level=0

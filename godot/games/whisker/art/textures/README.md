@@ -27,4 +27,4 @@ brass_vase, plant, chandelier, frame_wide, frame_tall, trash_can, lamp, broom, b
 thinned out: `dining_chair_02`, `GothicCabinet_01`, `GothicCommode_01`, `ClassicNightstand_01`, `wooden_bookshelf_worn`,
 `ClassicConsole_01`, `WoodenTable_01`, `Ottoman_01`, `book_encyclopedia_set_01`, `antique_ceramic_vase_01`, `brass_vase_01`,
 `potted_plant_02`, `Chandelier_01`, `fancy_picture_frame_01`, `fancy_picture_frame_02`, `metal_trash_can`, `street_lamp_01`,
-`wooden_broom`, `rubber_boots`, `trashbag`. The others are ours (`tools/blender/whisker_models.py`, `whisker_animals.py`).
+`wooden_broom`, `rubber_boots`, `trashbag`. The others are ours (`tools/blender/whisker_models.py`, `whisker_soft.py`, `whisker_animals.py`).

@@ -17,8 +17,8 @@ and Tetris Effect.
 > Status: thirty-five games are playable, in 3D with sound
 > and music, from **Glimmerdeep** (game 1) to **Four Torches** (game 35), all working titles. Download a build above, or run `tools/fetch-tools.sh`, then `.tools/bin/godot --path godot`.
 >
-> Six of them have a newer, photographic look made from scanned materials: **Bastion Coast**, **Brassflow**, **Crate Keeper**, **Relic Run**,
-> **Lantern Links** and **Tinplate Turbo**.
+> Seven of them have a newer, photographic look made from scanned materials: **Bastion Coast**, **Brassflow**, **Crate Keeper**, **Relic Run**,
+> **Lantern Links**, **Tinplate Turbo** and **Whisker Alley**.
 >
 > The macOS build is not notarised: right-click the app and choose Open the first time.
 

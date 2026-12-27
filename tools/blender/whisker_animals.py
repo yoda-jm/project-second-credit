@@ -58,6 +58,17 @@ def groove(d, w):
     return -math.exp(-k * k) + 0.55 * math.exp(-((abs(k) - 1.9) / 0.9) ** 2)
 
 
+def shave(o, centre, R, rad, half):
+    """No fur under a collar: the hair (the colour's alpha) is cut in a band of the ring's plane."""
+    inv = R.inverted()
+    ca = o.data.color_attributes["Col"]
+    for v in o.data.vertices:
+        p = inv @ (o.matrix_world @ v.co - Vector(centre))
+        if abs(p.z) < half * 1.6 and math.hypot(p.x, p.y) < rad * 1.35:
+            c = ca.data[v.index].color
+            ca.data[v.index].color = (c[0], c[1], c[2], c[3] * ss(abs(p.z), half * 0.8, half * 1.6))
+
+
 # ====================================================================== eyes, lids and ears
 def mesh_of(name, verts, faces, bone, material):
     me = bpy.data.meshes.new(name)
@@ -376,7 +387,12 @@ def build_cat(name, fur_c, stripe_c, eye_c, tabby=True, torn=True, bow=False, la
         long = 0.62 + 0.38 * max(is_tail(c), ss(-n.y, 0.1, 0.6) * ss(c.z, 0.2, 0.25) * ss(-c.y, 0.1, 0.16), ss(-n.z, 0.2, 0.6) * ss(c.z, 0.2, 0.24))
         fur_len = long * mix((1.0,), (0.32,), ss(-c.y, 0.235, 0.3) * ss(c.z, 0.3, 0.34))[0]     # the face
         fur_len = min(fur_len, 0.02 + 0.98 * ss(e, 0.036, 0.062), mix((1.0,), (0.12,), ss(-c.y, 0.33, 0.36) * ss(c.z, 0.3, 0.34))[0])
-        fur_len *= mix((1.0,), (0.3,), ss(c.z, 0.11, 0.03) * (1 - is_tail(c)))[0]          # the paws
+        fur_len *= mix((1.0,), (0.1,), ss(c.z, 0.1, 0.035) * (1 - is_tail(c)))[0]          # the paws
+        if c.y < -0.33 and 0.37 < c.z < 0.41:      # the split lip and the line of the mouth
+            x = abs(c.x)
+            line = max(math.exp(-(x / 0.0035) ** 2) * ss(c.z, 0.384, 0.388), math.exp(-((c.z - (0.386 - 0.35 * x + 9.0 * x * x)) / 0.0032) ** 2) * ss(x, 0.034, 0.026))
+            shade *= 1 - 0.75 * line
+            fur_len *= 1 - 0.8 * line
         return (*(x * shade for x in col), fur_len)
 
     skin = fuse([body, head, neck, tail] + limbs, name, voxel=0.003, smooth=2, faces=17000)
@@ -420,8 +436,8 @@ def build_cat(name, fur_c, stripe_c, eye_c, tabby=True, torn=True, bow=False, la
         rim = (0.03, 0.02, 0.018)
         skin_m = K.vc_mat("skin", 0.45)
         lidc = (*(x * 0.8 for x in fur_c), 0.03)
-        parts.append(lid(ec, 0.0312, look, "head", skin_m, 38 if not lady else 44, tilt=14 * s, colour=rim))
-        parts.append(lid(ec, 0.0312, look, "head", skin_m, 44, tilt=14 * s, lower=True, colour=rim))
+        parts.append(lid(ec, 0.0312, look, "head", skin_m, 31 if not lady else 38, tilt=14 * s, colour=rim))
+        parts.append(lid(ec, 0.0312, look, "head", skin_m, 37, tilt=14 * s, lower=True, colour=rim))
         parts.append(lid(ec, 0.0332, look, "head", vcfur, 48 if not lady else 54, tilt=14 * s, colour=lidc))
         parts.append(lid(ec, 0.0332, look, "head", vcfur, 54, tilt=14 * s, lower=True, colour=(*mix(fur_c, cream_c, 0.6), 0.03)))
         top = K.surface(skin, (P["ear0"].x * s, P["ear0"].y, 1.0), (0, 0, -1))[0]
@@ -439,7 +455,7 @@ def build_cat(name, fur_c, stripe_c, eye_c, tabby=True, torn=True, bow=False, la
             parts.append(rod(0.0011, pad + Vector((0, 0.006, 0.007 * k)), pad + Vector((0.13 * s, 0.02 - 0.012 * k, 0.012 + 0.028 * k)),
                              "head", whisk, 0.0003, 5, caps=False))
     nose = K.surface(skin, (0, -1, 0.414), (0, 1, 0))[0]
-    parts.append(sphere(0.0095, nose + Vector((0, 0.002, 0.003)), "head", pink, (1.25, 0.8, 0.8)))
+    parts.append(sphere(0.0125, nose + Vector((0, 0.002, 0.002)), "head", pink, (1.3, 0.8, 0.75)))
     lip = K.surface(skin, (0, -1, 0.385), (0, 1, 0))[0]
     parts.append(sphere(0.02, lip + Vector((0, 0.03, -0.004)), "head", mouth, (1.1, 1.0, 0.8)))  # inside the mouth
     chin = sphere(0.02, lip + Vector((0, 0.018, -0.012)), "jaw", cream, (0.95, 1.1, 0.55))
@@ -455,7 +471,8 @@ def build_cat(name, fur_c, stripe_c, eye_c, tabby=True, torn=True, bow=False, la
         parts.append(sphere(0.015, bt + Vector((0, -0.004, 0.012)), "head", ribbon))
         collar = mat("lady_collar", (0.95, 0.3, 0.55), 0.35, coat=0.6)
         gold = mat("lady_bell", (1.0, 0.78, 0.3), 0.2, coat=0.8)
-        ring, rad, R = K.collar(skin, (0, -0.19, 0.345), 42, 0.009, "neck", collar, snug=0.1)
+        ring, rad, R = K.collar(skin, (0, -0.19, 0.345), 42, 0.009, "neck", collar, snug=0.8)
+        shave(skin, (0, -0.19, 0.345), R, rad, 0.012)
         parts.append(ring)
         parts.append(sphere(0.014, Vector((0, -0.19, 0.345)) + R @ Vector((0, -rad - 0.01, 0)), "neck", gold))
 
@@ -989,7 +1006,7 @@ def build_bulldog():
         P["ear1"] = Vector((P["ear1"].x, P["ear1"].y + 0.02, top.z + 0.02))
         e0 = Vector((P["ear0"].x * s, P["ear0"].y, top.z - 0.02))
         parts += pinna(e0, e0 + Vector((0.075 * s, 0.03, 0.085)), 0.05, (0.5 * s, -1, -0.1), "ear_" + side, vcfur, skin_m,
-                       (*mask_c, 0.6), (0.3, 0.13, 0.11), fold=125, cup=0.35, thick=0.004)
+                       (*mix(fawn, mask_c, 0.5), 0.8), (0.4, 0.2, 0.14), fold=140, cup=0.25, thick=0.014)
     nose = front(0, 0.61)
     parts.append(sphere(0.05, nose + Vector((0, 0.012, 0)), "head", black, (1.35, 0.7, 0.75)))
     for s in (-1, 1):  # nostrils
@@ -1009,7 +1026,8 @@ def build_bulldog():
     for s in (-1, 1):
         parts.append(cone(0.013, 0.003, 0.045, lip + Vector((0.065 * s, 0.01, 0.005)), "jaw", tooth, rot=(-10, 0, 0)))
     # the studded collar, fitted to the neck
-    ring, rad, R = K.collar(skin, (0, -0.31, 0.49), 56, 0.024, "neck", collar_m, snug=-0.35)
+    ring, rad, R = K.collar(skin, (0, -0.31, 0.49), 56, 0.024, "neck", collar_m, snug=0.75)
+    shave(skin, (0, -0.31, 0.49), R, rad, 0.03)
     parts.append(ring)
     for k in range(12):
         a = TAU * k / 12

@@ -3,21 +3,19 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bnqcixgk5ffqi"
-path.s3tc="res://.godot/imported/scan_fancy_picture_frame_02_col.jpg-98ba576f4f4006bfa92b6a8d90162a40.s3tc.ctex"
-path.etc2="res://.godot/imported/scan_fancy_picture_frame_02_col.jpg-98ba576f4f4006bfa92b6a8d90162a40.etc2.ctex"
+path="res://.godot/imported/scan_fancy_picture_frame_02_col.jpg-98ba576f4f4006bfa92b6a8d90162a40.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://games/whisker/art/textures/scan_fancy_picture_frame_02_col.jpg"
-dest_files=["res://.godot/imported/scan_fancy_picture_frame_02_col.jpg-98ba576f4f4006bfa92b6a8d90162a40.s3tc.ctex", "res://.godot/imported/scan_fancy_picture_frame_02_col.jpg-98ba576f4f4006bfa92b6a8d90162a40.etc2.ctex"]
+dest_files=["res://.godot/imported/scan_fancy_picture_frame_02_col.jpg-98ba576f4f4006bfa92b6a8d90162a40.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.85
 compress/uastc_level=0

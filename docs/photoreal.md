@@ -1,6 +1,6 @@
 # The photographic look
 
-Six games are rebuilt this way: Bastion Coast, Brassflow, Crate Keeper, Relic Run, Lantern Links and Tinplate Turbo. The rules, levels
+Seven games are rebuilt this way: Bastion Coast, Brassflow, Crate Keeper, Relic Run, Lantern Links, Tinplate Turbo and Whisker Alley. The rules, levels
 and controls did not change; only what you see did.
 
 ## How it is made
@@ -56,6 +56,13 @@ the script that gives them their scanned surfaces; the launcher loads them on a 
 - Water seen from above looks matt: give it something to mirror (Bastion Coast draws a soft window in its ripples).
 - Masonry has to be modelled course by course, corners included; check that no plain block inside hides it.
 - A miniature is easier to believe than a full-size landscape.
+- Fur is the same body drawn 14 times, each time a little further out (`whisker/shaders/fur.gdshader`). What makes it hair: a
+  strand map drawn out along the lay, a length for each part of the body (the vertex colour's alpha), and an even coat
+  where the hairs are smaller than a pixel. Judge it under plain studio light, alone, before looking at it in the game.
+- Folds and muscles are pushed into the finished mesh by a function of position (`carve_skin` in `whisker_animals.py`): far more
+  control than more blobs. An eye needs a dark lid, a shadow from it, and a highlight that is always there.
+- The Compatibility renderer draws pieces black past 256 instances with per-piece parameters (`Photo.many` avoids it), and lights
+  each object with eight lamps at most, lamps at zero energy included: hide those.
 
 ## Clips and cards
 
