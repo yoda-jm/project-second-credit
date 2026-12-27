@@ -69,7 +69,8 @@ decisions below are settled unless the owner reopens them.
    downloads, the level editor, an optional "responsive timing".
 3. Game 2, **Bastion Coast** (working title, `godot/games/bastion/`): playable (tag `m2-bastion`), with The
    Coastline campaign (5 islands, `packs/the-coastline/`, `rounds=N` per map; `--endless` for the old survival).
-   Open items: grunts landing from ships, 2-3 player versus, checking timings against the arcade in MAME.
+   Photographic look: `view3d/siege_photo.gd`, `tools/blender/bastion_siege.py`; a held island ends on a close-up show
+   (`view3d/siege_finale.gd`). Open items: grunts landing from ships, checking timings against the arcade in MAME.
 4. Game 3, **Fruitburrow** (working title, `godot/games/fruitburrow/`): playable, with the first rigged character
    (`tools/blender/fruitburrow_gardener.py`). Rules are from memory: check speeds, scoring and the ball against the
    original in an emulator. Open items: more gardens, the day-to-dusk cycle across a longer pack.
@@ -210,6 +211,6 @@ decisions below are settled unless the owner reopens them.
    (`release.yml`) runs `tools/test-library.sh` (an exported launcher downloads and runs every game) before publishing.
    The web build (`tools/build-web.sh`, `play/` on the site) downloads the games of `tools/web-games.txt` the same way;
    check new ones with `tools/test-web.sh <id>` before adding them. `--library-preview` fakes a channel for captures.
-42. **Photographic look** ([docs/photoreal.md](docs/photoreal.md)): Brassflow, Crate Keeper, Relic Run, Lantern Links and
+42. **Photographic look** ([docs/photoreal.md](docs/photoreal.md)): Bastion Coast, Brassflow, Crate Keeper, Relic Run, Lantern Links and
    Tinplate Turbo are rebuilt with CC0 scans, baked wear masks and a shared material (`core/art/photo.gd`), with a close-up
    camera at the end of a level. Read that page before giving another game the look. Weakest so far: people and plants.

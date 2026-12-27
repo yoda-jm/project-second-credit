@@ -1,6 +1,6 @@
 # The photographic look
 
-Five games are rebuilt this way: Brassflow, Crate Keeper, Relic Run, Lantern Links and Tinplate Turbo. The rules, levels
+Six games are rebuilt this way: Bastion Coast, Brassflow, Crate Keeper, Relic Run, Lantern Links and Tinplate Turbo. The rules, levels
 and controls did not change; only what you see did.
 
 ## How it is made
@@ -33,6 +33,7 @@ Scores of the fourth critic, out of 10 (10 passes for a photograph):
 | Relic Run | 6 | 4.5 | The explorer |
 | Lantern Links | 4.5 | 6.5 | Trees and shrubs |
 | Tinplate Turbo | 5.5 | 6.5 | Trees, canyon sand |
+| Bastion Coast | 5 | 6 | Level turf seen from above, trees, sails |
 
 ## In the menu
 
@@ -51,6 +52,9 @@ the script that gives them their scanned surfaces; the launcher loads them on a 
 - Value noise shows as rectangles on large surfaces: use a seamless cloud texture.
 - Leaf cards need no specular, or tree crowns get a grey rim.
 - A scan repeated over a wide floor is noticed at once: mix two scales or two scans, and vary each piece.
+- A texture read several times a pixel must have mipmaps and be compressed: one without cost 7 ms a frame in Bastion Coast's sea.
+- Water seen from above looks matt: give it something to mirror (Bastion Coast draws a soft window in its ripples).
+- Masonry has to be modelled course by course, corners included; check that no plain block inside hides it.
 - A miniature is easier to believe than a full-size landscape.
 
 ## Clips and cards
