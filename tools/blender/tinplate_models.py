@@ -90,10 +90,87 @@ from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import blastyard_models as K
-from blastyard_models import mat, box, cyl, sphere, ico, torus, rod, tube, prism, join, export, reset, R90
+import photoreal
+from blastyard_models import mat, box, cyl, sphere, ico, torus, rod, tube, prism, join, reset, R90
 from hopline_models import ell, hemi
 from mossfolk_models import lathe_r
 from prism_models import loft_x, new_obj
+
+
+MASK = {"car": 2048, "cone": 256, "tyre_stack": 512, "hay_bale": 512, "grandstand": 1024, "start_gantry": 1024, "house": 1024,
+        "windmill_toy": 1024, "ramp": 512, "trophy": 512}
+
+
+def grain(o):
+    """UV2 for wood: every separate piece is mapped along its own length, from its own place in the scan."""
+    me = o.data
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    lay = bm.loops.layers.uv.get("Decal") or bm.loops.layers.uv.new("Decal")
+    seen = set()
+    rnd = random.Random(4)
+    for f0 in bm.faces:
+        if f0 in seen:
+            continue
+        st, isl = [f0], []
+        seen.add(f0)
+        while st:
+            f = st.pop()
+            isl.append(f)
+            for e in f.edges:
+                for g in e.link_faces:
+                    if g not in seen:
+                        seen.add(g)
+                        st.append(g)
+        vs = list({v for f in isl for v in f.verts})
+        c = sum((v.co for v in vs), Vector()) / len(vs)
+        far = max(vs, key=lambda v: (v.co - c).length)
+        ax = (far.co - c).normalized() if (far.co - c).length > 1e-6 else Vector((1, 0, 0))
+        # the long edges tell the direction better than a corner does
+        es = [e for f in isl for e in f.edges]
+        L = max(e.calc_length() for e in es)
+        d = Vector()
+        for e in es:
+            if e.calc_length() > L * 0.7:
+                v = (e.verts[1].co - e.verts[0].co).normalized()
+                d += v if v.dot(ax) > 0 else -v
+        ax = d.normalized() if d.length > 0.1 else ax
+        off = Vector((rnd.random(), rnd.randrange(18) / 18.0))
+        for f in isl:
+            side = ax.cross(f.normal)
+            if side.length < 0.3:
+                side = ax.orthogonal()
+            side.normalize()
+            for l in f.loops:
+                q = l.vert.co - c
+                l[lay].uv = (off.x + q.dot(ax) * 0.5, off.y + q.dot(side) * 0.5 + 0.028)
+    bm.to_mesh(me)
+    bm.free()
+
+
+def export(roots, name, children=()):
+    """K.export with the photographic extras: wood grain in UV2 and one baked wear mask (textures/mask_<name>.jpg)."""
+    if name not in MASK:
+        return K.export(roots, name, children)
+    roots = K.flatten([roots])
+    objs = roots + [c for c, _ in children]
+    for o in objs:
+        grain(o)
+    # what moves must not leave its shade on what stands
+    away = [(c, Vector((0, -6.0 * (i + 1), 0))) for i, (c, _) in enumerate(children)]
+    for c, d in away:
+        c.location += d
+    bpy.context.view_layer.update()
+    tex = os.path.join(K.OUT, "..", "textures")
+    os.makedirs(tex, exist_ok=True)
+    photoreal.bake(objs, os.path.join(tex, "mask_%s.jpg" % name), MASK[name], wide=0.16, edge=0.008, tight=0.025, samples=32)
+    for c, d in away:
+        c.location -= d
+    bpy.context.view_layer.update()
+    return K.export(roots, name, children)
+
+
+# ------------------------------------------------------------------ helpers
 
 
 def smoothstep(e0, e1, x):
@@ -810,7 +887,7 @@ def cone():
     body = lathe_r(prof, orange, segs=20, name="cone", smooth=50)
     paint_by(body, [orange, white], lambda c: 1 if (0.34 < c.z < 0.4 or 0.18 < c.z < 0.24) else 0)
     parts.append(body)
-    K.simple(parts, "cone")
+    export(join(parts, "cone"), "cone")
 
 
 def tyre_stack():
@@ -830,7 +907,7 @@ def tyre_stack():
         # a painted white sidewall ring on the middle tyre
         if k == 1:
             parts.append(torus(0.245, 0.035, (c.x, c.y, zc + 0.075), paint, verts=24, minor=4, scale=(1, 1, 0.3)))
-    K.simple(parts, "tyre_stack")
+    export(join(parts, "tyre_stack"), "tyre_stack")
 
 
 def hay_bale():
@@ -887,7 +964,7 @@ def hay_bale():
         d.normalize()
         parts.append(rod(p - d * 0.02, p + d * rnd.uniform(0.06, 0.11), 0.012, rnd.choice((straw, straw2)), r2=0.0,
                          verts=4))
-    K.simple(parts, "hay_bale")
+    export(join(parts, "hay_bale"), "hay_bale")
 
 
 def barrier():
@@ -911,7 +988,7 @@ def barrier():
         parts.append(box((0.16, 0.16, 0.02), (x, 0.06, 0.01), post, bevel=0.005))   # foot plate
         for dz in (-0.06, 0.06):
             parts.append(sphere(0.014, (x, -0.1, zc + dz), bolt, scale=(1, 0.6, 1), segs=8, rings=4))
-    K.simple(parts, "barrier")
+    export(join(parts, "barrier"), "barrier")
 
 
 # ------------------------------------------------------------------ grandstand
@@ -1011,7 +1088,7 @@ def grandstand():
             v.co.z = zc + (v.co.z - zc) * (1 - 0.92 * u)
             v.co.y += 1.3
         parts.append(pen)
-    K.simple(parts, "grandstand")
+    export(join(parts, "grandstand"), "grandstand")
 
 
 # ------------------------------------------------------------------ start gantry
@@ -1083,7 +1160,7 @@ def tree():
         parts.append(lathe_r(prof, greens[k % 2], segs=18, name="tier", smooth=50))
     parts.append(sphere(0.07, (0, 0, 0.5 + 1.56 + 0.97), mat("tree_star", (1.0, 0.85, 0.2), 0.3, metal=0.5),
                         segs=8, rings=5))
-    K.simple(parts, "tree")
+    export(join(parts, "tree"), "tree")
 
 
 def tree_round():
@@ -1112,7 +1189,7 @@ def tree_round():
         p = Vector((0, 0, 1.97)) + Vector((d.x * 0.93, d.y * 0.93, d.z * 0.87))
         parts.append(sphere(0.075, p, apple, segs=8, rings=6))
         parts.append(rod(p + Vector((0, 0, 0.06)), p + Vector((0.02, 0, 0.11)), 0.008, trunk, verts=4))
-    K.simple(parts, "tree_round")
+    export(join(parts, "tree_round"), "tree_round")
 
 
 def house():
@@ -1193,7 +1270,7 @@ def house():
     porch.data.transform(Matrix.Translation((0, -D / 2 - 0.18, 1.3)) @ Matrix.Rotation(math.radians(-18), 4, "X")
                          @ Matrix.Translation((0, D / 2 + 0.18, -1.3)))
     parts.append(porch)
-    K.simple(parts, "house")
+    export(join(parts, "house"), "house")
 
 
 def windmill_toy():
@@ -1307,7 +1384,7 @@ def wrench():
     parts.append(slab(offset_poly(handle, G), -T * 0.5, T * 0.5, glow, "handle_glow", smooth=0))
     parts.append(box((0.24, 0.016, 0.012), (0.0, 0, T * 0.8 + 0.003), metal, bevel=0.004))
     parts.append(box((0.24, 0.016, 0.012), (0.0, 0, -T * 0.8 - 0.003), metal, bevel=0.004))
-    K.simple(parts, "wrench")
+    export(join(parts, "wrench"), "wrench")
 
 
 def oil():
@@ -1323,7 +1400,7 @@ def oil():
         b = dome_blob(blob_outline(r, sd, 16), 0.016, 0.0, oil_m, "drop")
         b.data.transform(Matrix.Translation((x, y, 0)))
         parts.append(b)
-    K.simple(parts, "oil")
+    export(join(parts, "oil"), "oil")
 
 
 def puddle():
@@ -1342,7 +1419,7 @@ def puddle():
         parts += [a, b]
     for (x, y, r) in ((0.2, 0.1, 0.22), (0.2, 0.1, 0.4), (-0.45, -0.2, 0.15)):
         parts.append(torus(r, 0.008, (x, y, 0.014), ripple, verts=28, minor=4, scale=(1, 1, 0.35)))
-    K.simple(parts, "puddle")
+    export(join(parts, "puddle"), "puddle")
 
 
 def ramp():
@@ -1400,7 +1477,7 @@ def ramp():
         y1 = y0 + 2 * Wd / 11
         m = stripe if k % 2 == 0 else blk
         parts.append(drape([(L - 0.2, y0), (L - 0.04, y0), (L - 0.04, y1), (L - 0.2, y1)], m, 0.005))
-    K.simple(parts, "ramp")
+    export(join(parts, "ramp"), "ramp")
 
 
 def bridge():
@@ -1449,7 +1526,7 @@ def bridge():
             for z in (0.55, 1.0, 1.45):   # block courses
                 parts.append(box((0.64, 0.64, 0.035), (x, y, z), cap_m, bevel=0.0))
             parts.append(box((0.78, 0.78, 0.12), (x, y, top - 0.6 + 0.06 - 0.06), cap_m, bevel=0.02))
-    K.simple(parts, "bridge")
+    export(join(parts, "bridge"), "bridge")
 
 
 def trophy():
@@ -1482,7 +1559,7 @@ def trophy():
     st = K.prism(star, 0.02, (0, 0, 0), plaque, bevel=0.004)
     st.data.transform(Matrix.Translation((0, -0.2, 0.79)) @ Matrix.Rotation(math.radians(-8), 4, "X"))
     parts.append(st)
-    K.simple(parts, "trophy")
+    export(join(parts, "trophy"), "trophy")
 
 
 def flag_chequered():

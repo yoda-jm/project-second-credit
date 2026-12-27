@@ -72,7 +72,7 @@ func _process(delta: float) -> void:
 	mode_t += delta
 	match mode:
 		Mode.RACE:
-			_acc = minf(_acc + delta, 0.25)
+			_acc = minf(_acc + delta * pace(), 0.25)
 			while _acc >= T.TICK:
 				_acc -= T.TICK
 				for i in 4:
@@ -99,6 +99,26 @@ func _process(delta: float) -> void:
 		Mode.FINAL:
 			if demo and mode_t > 8.0:
 				start(0)
+
+
+## Everyone at the wheel is home (or only CPUs drive): the view may leave the overview for the winner.
+func over_for_players() -> bool:
+	if engine.phase != T.Phase.DONE:
+		return false
+	for i in 4:
+		if not cars[i]["cpu"] and not engine.cars[i]["done"]:
+			return false
+	return true
+
+
+## Slow motion as the winner crosses the line, once nobody is left to steer.
+func pace() -> float:
+	return lerpf(0.3, 1.0, smoothstep(0.7, 1.6, engine.phase_t)) if over_for_players() else 1.0
+
+
+## Time not yet ticked: the view runs the cars ahead by it, which keeps slow motion smooth.
+func lead() -> float:
+	return _acc
 
 
 func _next_bench(after: int) -> int:
