@@ -107,6 +107,7 @@ from mossfolk_models import lumpy, lathe_r, solid
 from nightbite_characters import blob
 from slipfloe_models import star
 import humanoid as HU
+import photoreal
 
 FPS = 30
 GAME = 1.5 / 1.7          # the game scales the explorer to about 1.5 tiles: tiles per model unit
@@ -200,6 +201,7 @@ def export_humanoid(name, actions, sk, scale, yaw, attach=(), out=None):
     mesh = HU.active()
     mesh.name = name
     mesh.data.name = name
+    photographic(mesh, name)
     mod = mesh.modifiers.new("rig", "ARMATURE")
     mod.object = arm
     mesh.parent = arm
@@ -246,6 +248,91 @@ def export_humanoid(name, actions, sk, scale, yaw, attach=(), out=None):
     clear_all()
 
 
+def creases(o, words, deep=0.011):
+    """Slack cloth: the garments cut finer and folded by ridged noise, deepest at the waist, elbows and knees."""
+    from mathutils import noise
+    cloth = {i for i, m in enumerate(o.data.materials) if any(k in m.name for k in words) and "band" not in m.name}
+    if not cloth:
+        return
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    sel = [f for f in bm.faces if f.material_index in cloth]
+    bmesh.ops.subdivide_edges(bm, edges=list({e for f in sel for e in f.edges if e.calc_length() > 0.024}), cuts=1, use_grid_fill=True)
+    bm.normal_update()
+    hit = {v for f in bm.faces if f.material_index in cloth for v in f.verts}
+    moved = {}
+    for v in hit:
+        p = v.co
+        q = Vector((p.x * 9, p.y * 9, p.z * 17 + p.x * 5))
+        f = 1 - 2.2 * abs(noise.noise(q)) + 0.4 * noise.noise(q * 2.3)
+        k = 0.55 + 0.45 * max(math.exp(-((p.z - z) / 0.09) ** 2) for z in (1.02, 0.52, 0.32, 1.2))
+        moved[v] = p + v.normal * (deep * k * f)
+    for v, p in moved.items():
+        v.co = p
+    bm.to_mesh(o.data)
+    bm.free()
+
+
+def weather(o, words, amount, freq):
+    """Chips and pits in stone, bone and metal: only parts of these materials."""
+    from mathutils import noise
+    ids = {i for i, m in enumerate(o.data.materials) if any(k in m.name for k in words)}
+    if not ids:
+        return
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bmesh.ops.subdivide_edges(bm, edges=list({e for f in bm.faces if f.material_index in ids for e in f.edges if e.calc_length() > 0.05}), cuts=1, use_grid_fill=True)
+    bm.normal_update()
+    hit = {v for f in bm.faces if f.material_index in ids for v in f.verts}
+    for v in hit:
+        n = noise.noise(v.co * freq) + 0.5 * noise.noise(v.co * freq * 2.3)
+        v.co = v.co + v.normal * amount * (n - 1.6 * max(0.0, n - 0.35))
+    bm.to_mesh(o.data)
+    bm.free()
+
+
+def photographic(o, name):
+    """UV2 by each part's main direction at rest (so nothing slides on a moving limb) and one baked wear mask."""
+    creases(o, ("shirt", "trousers", "scarf", "_cloth"))
+    weather(o, ("automaton_stone",), 0.012, 16)
+    weather(o, ("bone",), 0.004, 40)
+
+    def uv(p, n):
+        a = max(range(3), key=lambda i: abs(n[i]))
+        u = (p.y, p.z) if a == 0 else (p.x, p.z) if a == 1 else (p.x, p.y)
+        return u[0] * UV_SCALE.get(name, 4.5), u[1] * UV_SCALE.get(name, 4.5)
+    photoreal.decal(o, uv)
+    d = os.path.join(K.OUT, "..", "textures")
+    os.makedirs(d, exist_ok=True)
+    photoreal.bake([o], os.path.join(d, "mask_%s.jpg" % name), 1024, wide=0.16, edge=0.012, tight=0.03, samples=24)
+
+
+UV_SCALE = {"automaton": 1.6, "skeleton": 2.2}
+
+
+def fuse(bone, material, voxel, times):
+    """Melts the parts of one material on one bone into a single skin, so no ball shows."""
+    os_ = [o for o in bpy.context.scene.objects if o.type == "MESH" and o.get("bone") == bone and o.data.materials[0] is material]
+    if not os_:
+        return
+    K.deselect()
+    for o in os_:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = os_[0]
+    bpy.ops.object.join()
+    o = bpy.context.view_layer.objects.active
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    for kind, kw in (("REMESH", dict(mode="VOXEL", voxel_size=voxel)), ("SMOOTH", dict(factor=0.6, iterations=times)), ("DECIMATE", dict(ratio=0.35))):
+        m = o.modifiers.new("f", kind)
+        for a, v in kw.items():
+            setattr(m, a, v)
+        bpy.ops.object.modifier_apply(modifier=m.name)
+    if not o.data.materials:
+        o.data.materials.append(material)
+    o["bone"] = bone
+    bpy.ops.object.shade_smooth()
+
+
 def slim(material, ratio, bone=None):
     """Decimates the humanoid builder's dense parts of one material (and binding)."""
     for o in [o for o in bpy.context.scene.objects if o.type == "MESH" and "bone" in o]:
@@ -275,7 +362,7 @@ EXP_SCALE = 0.885
 EXP_YAW = 62            # facing +X, turned 28 degrees towards the camera
 ESK = HU.Skeleton(HU.proportions(sh_w=0.19, hip_w=0.1))
 ESHAPE = {"chest": 1.12, "waist": 1.08, "hips": 1.08, "arms": 1.22, "legs": 1.18, "neck": 1.2, "hand": 1.2}
-EHEAD = 1.34
+EHEAD = 1.16
 EH = (0, -0.018, 1.715)          # head centre
 
 
@@ -566,7 +653,6 @@ def explorer():
     cx, cy, cz = EH
     HU.sphere(0.104 * k, (0, cy + 0.035, cz + 0.0), "head", hair, (0.95, 0.95, 0.9), 20, 10)      # hair at the back
     for s in (-1, 1):
-        HU.sphere(0.02 * k, (0.058 * k * s, cy - 0.07 * k, cz - 0.03 * k), "head", cheek, (1.0, 0.6, 0.8), 10, 6)
         HU.sphere(0.02 * k, (0.09 * k * s, cy - 0.005 * k, cz - 0.0 * k), "head", hair, (0.5, 0.9, 1.4), 10, 6)   # sideburns
     # a stubbly chin line (darker skin), to read as a rugged adventurer
     HU.sphere(0.05 * k, (0, cy - 0.052 * k, cz - 0.07 * k), "head", mat("explorer_stubble", (0.62, 0.42, 0.3), 0.7),
@@ -654,6 +740,9 @@ def explorer():
         HU.body_loft([(0.31, 0.058, 0.068, 0.006), (0.36, 0.062, 0.072, 0.006)], "~foot." + X, leather, 18, 0, x0=x)
         for z in (0.16, 0.21, 0.26):
             HU.box((0.05, 0.012, 0.01), (x, -0.058, z), "~foot." + X, sole, bevel=0.003)
+    fuse("head", skin, 0.0065, 3)
+    for X in "LR":
+        fuse("hand." + X, skin, 0.0058, 2)
     # the pistol, in the right hand's rest frame: grip along the hand's local +Z, barrel along its length (+Y)
     M = HU.bone_frame(sk, "hand.R")
     m = -1
@@ -1083,6 +1172,7 @@ def bat():
         rig.smooth(bones, limb([(0.09 * s, 0.02, 0.03), (0.32 * s, 0.04, 0.075), (0.6 * s, 0.07, 0.01)],
                                [0.02, 0.015, 0.008], finger, verts=6, per=4, caps=True))
     rig.build("bat")
+    photographic(next(o for o in bpy.data.objects if o.type == "MESH"), "bat")
     up = mirror({"wing.L": (0, -50, 0), "tip.L": (0, -22, 0), "ear.L": (0, 6, 0)})
     mid_d = mirror({"wing.L": (0, 5, 0), "tip.L": (0, -14, 0)})
     down = mirror({"wing.L": (0, 46, 0), "tip.L": (0, 26, 0), "ear.L": (0, -8, 0)})

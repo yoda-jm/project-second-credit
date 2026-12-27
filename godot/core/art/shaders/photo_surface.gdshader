@@ -46,13 +46,20 @@ uniform float coat = 0.0;           // lacquer or enamel
 uniform float coat_rough = 0.08;
 uniform float detail_scale = 0.9;
 uniform float contact = 0.0;         // how much the occlusion darkens the colour itself: where things stand on this
+uniform float stain = 0.0;           // water streaks and damp running down walls, laid out in the world
+uniform float run_lo = 0.5;         // where the streaks begin: about the middle of the scan's roughness
+uniform float run_soft = 0.13;
+uniform vec3 stain_col : source_color = vec3(0.32, 0.36, 0.26);
+instance uniform float tone = 1.0;  // this piece lighter or darker than its neighbours
 instance uniform float seed = 0.0;  // moves the scan, so twin pieces differ
 
 varying vec3 opos;
 varying vec3 onrm;
+varying vec3 wpos;
 
 void vertex() {
 	opos = world ? (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz : VERTEX;
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	onrm = world ? MODEL_NORMAL_MATRIX * NORMAL : NORMAL;
 }
 
@@ -105,7 +112,7 @@ void fragment() {
 		}
 		vec3 tx = unpack(texture(t_nrm, ux).rgb), ty = unpack(texture(t_nrm, uy).rgb), tz = unpack(texture(t_nrm, uz).rgb);
 		vec3 n = on * 1.0 + vec3(0.0, -tx.y, tx.x) * w.x + vec3(ty.x, 0.0, -ty.y) * w.y + vec3(tz.x, -tz.y, 0.0) * w.z;
-		n_view = normalize((VIEW_MATRIX * vec4(world ? normalize(n) : MODEL_NORMAL_MATRIX * normalize(n), 0.0)).xyz);
+		n_view = normalize((VIEW_MATRIX * vec4(world ? normalize(n) : normalize(mat3(MODEL_MATRIX) * n), 0.0)).xyz);
 	}
 	vec3 m = has_mask ? texture(t_mask, UV).rgb : vec3(1.0, 0.0, 0.0);
 	float occ = m.r;
@@ -115,7 +122,7 @@ void fragment() {
 	// the scan, re-tinted
 	base = mean + (base - mean) * contrast;
 	float l = dot(base, vec3(0.3, 0.55, 0.15));
-	vec3 col = max(mix(vec3(l), base, saturation), vec3(0.0)) * tint * COLOR.rgb;
+	vec3 col = max(mix(vec3(l), base, saturation), vec3(0.0)) * tint * COLOR.rgb * tone;
 	float r = mix(rough_lo, rough_hi, clamp(rgh, 0.0, 1.0));
 	float met = metallic;
 	if (damp > 0.0) {
@@ -125,6 +132,12 @@ void fragment() {
 		float pool = smoothstep(0.9, 1.0, wet) * smoothstep(0.75, 0.35, rgh) * step(0.9, on.y) * damp;  // standing water
 		n_view = normalize(mix(n_view, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, pool * 0.9));
 		r = mix(r, 0.2, pool);
+	}
+	if (stain > 0.0) {
+		float run = textureLod(t_rgh, wpos.xy * vec2(0.09, 0.013), 3.5).r * 0.6 + textureLod(t_rgh, wpos.xy * 0.04 + 0.4, 4.0).r * 0.4;
+		float s = smoothstep(run_lo, run_lo + run_soft, run) * stain;
+		col *= mix(vec3(1.0), stain_col * 1.6, s);
+		r = mix(r, r * 0.75, s);
 	}
 	// oxide, thickest where it is sheltered
 	float ox = clamp((1.0 - occ) * 1.5 + m.b * 0.8 + (rgh - 0.2) * 0.7, 0.0, 1.0) * tarnish;
