@@ -78,7 +78,7 @@ func _ready() -> void:
 	add_child(key)
 	_lamp = OmniLight3D.new()                      # a little light goes with the explorer
 	_lamp.light_color = Color(1.0, 0.8, 0.58)
-	_lamp.light_energy = 2.4
+	_lamp.light_energy = 3.4
 	_lamp.omni_range = 4.5
 	_lamp.omni_attenuation = 1.0
 	_lamp.light_specular = 0.4
@@ -184,12 +184,15 @@ func _on_level(e: RelicEngine) -> void:
 	for g in door.find_children("daylight*", "MeshInstance3D", true, false):
 		var gm := ShaderMaterial.new()
 		gm.shader = DAYLIGHT
+		gm.set_shader_parameter("view", load("res://games/relic/art/textures/jungle.jpg"))
 		(g as MeshInstance3D).material_override = gm
 	var dl := SpotLight3D.new()                  # daylight falling down the stairs and out onto the floor
 	dl.light_color = Color(0.86, 0.94, 1.0)
-	dl.light_energy = 18.0
+	dl.light_energy = 24.0
 	dl.spot_range = 7.0
-	dl.spot_angle = 42.0
+	dl.spot_angle = 58.0
+	dl.spot_angle_attenuation = 2.2
+	dl.shadow_enabled = true
 	dl.spot_attenuation = 1.1
 	dl.position = Vector3(0, 2.1, 0.0)
 	dl.rotation_degrees = Vector3(-42, 180, 0)
@@ -288,10 +291,10 @@ func _torch(at: Vector3) -> void:
 ## Black standing water at the bottom of a pit: a still surface over a murky depth.
 func _water(c: Vector3, top: bool) -> void:
 	var body := MeshInstance3D.new()
-	var b := BoxMesh.new()
-	b.size = Vector3(1.0, 0.72 if top else 1.0, 1.24)
+	var b := QuadMesh.new()
+	b.size = Vector2(1.0, 0.72 if top else 1.0)
 	body.mesh = b
-	body.position = c + Vector3(0, -0.14 if top else 0.0, -0.22)
+	body.position = c + Vector3(0, -0.14 if top else 0.0, 0.4)
 	var bm := ShaderMaterial.new()
 	bm.shader = PIT_WATER
 	var up := 0
@@ -309,10 +312,9 @@ func _water(c: Vector3, top: bool) -> void:
 	w.position = c + Vector3(0, 0.225, -0.22)
 	if _water_mat == null:
 		_water_mat = StandardMaterial3D.new()
-		_water_mat.albedo_color = Color(0.012, 0.018, 0.01)
-		_water_mat.roughness = 0.3
-		_water_mat.metallic_specular = 0.25
-		_water_mat.disable_ambient_light = true
+		_water_mat.albedo_color = Color(0.03, 0.036, 0.018)
+		_water_mat.roughness = 0.2
+		_water_mat.metallic_specular = 0.5
 		_water_mat.normal_enabled = true
 		var nt := NoiseTexture2D.new()
 		nt.seamless = true
@@ -325,6 +327,40 @@ func _water(c: Vector3, top: bool) -> void:
 		_water_mat.uv1_world_triplanar = true
 	w.material_override = _water_mat
 	_stage.add_child(w)
+
+
+## A burning fuse: a spray of thin streaks thrown from a tiny white point, and a thread of light on the ground.
+func _fizz(tip: Node3D) -> void:
+	if tip == null:
+		return
+	if tip is MeshInstance3D:
+		(tip as MeshInstance3D).transparency = 1.0
+	var p := CPUParticles3D.new()
+	var m := BoxMesh.new()
+	m.size = Vector3(0.006, 0.07, 0.006)
+	var sm := StandardMaterial3D.new()
+	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm.albedo_color = Color(4.0, 2.3, 0.8)
+	m.material = sm
+	p.mesh = m
+	p.amount = 34
+	p.lifetime = 0.28
+	p.direction = Vector3(0.2, 1, 0.3)
+	p.spread = 75.0
+	p.particle_flag_align_y = true
+	p.initial_velocity_min = 0.7
+	p.initial_velocity_max = 2.4
+	p.gravity = Vector3(0, -5, 0)
+	p.scale_amount_min = 0.3
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.position = tip.position
+	tip.get_parent().add_child(p)
+	var l := OmniLight3D.new()
+	l.light_color = Color(1.0, 0.7, 0.36)
+	l.light_energy = 1.6
+	l.omni_range = 2.2
+	l.position = tip.position + Vector3(0, 0.12, 0.15)
+	tip.get_parent().add_child(l)
 
 
 ## The cracked block flies apart along its cracks.
@@ -498,6 +534,7 @@ func _process(delta: float) -> void:
 	while _bombs.size() < e.bombs.size():
 		var n := _scene("dynamite")
 		_contact(n, 0.55, 0.5)
+		_fizz(n.find_child("spark", true, false) as Node3D)
 		_stage.add_child(n)
 		_bombs.append(n)
 	for i in _bombs.size():

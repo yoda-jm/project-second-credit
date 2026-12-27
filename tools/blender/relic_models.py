@@ -248,7 +248,7 @@ def export_humanoid(name, actions, sk, scale, yaw, attach=(), out=None):
     clear_all()
 
 
-def creases(o, words, deep=0.011):
+def creases(o, words, deep=0.014):
     """Slack cloth: the garments cut finer and folded by ridged noise, deepest at the waist, elbows and knees."""
     from mathutils import noise
     cloth = {i for i, m in enumerate(o.data.materials) if any(k in m.name for k in words) and "band" not in m.name}
@@ -266,6 +266,9 @@ def creases(o, words, deep=0.011):
         q = Vector((p.x * 9, p.y * 9, p.z * 17 + p.x * 5))
         f = 1 - 2.2 * abs(noise.noise(q)) + 0.4 * noise.noise(q * 2.3)
         k = 0.55 + 0.45 * max(math.exp(-((p.z - z) / 0.09) ** 2) for z in (1.02, 0.52, 0.32, 1.2))
+        if 0.2 < p.z < 0.42:
+            k *= 0.25                      # close about the boot: the shaft must not come through
+            f += 1.0
         moved[v] = p + v.normal * (deep * k * f)
     for v, p in moved.items():
         v.co = p

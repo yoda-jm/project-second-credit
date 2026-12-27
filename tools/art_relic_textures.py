@@ -75,3 +75,8 @@ for f in sorted(os.listdir(OUT)):
     if f.endswith("_col.jpg") and not f.startswith("scan_"):
         a = np.asarray(Image.open(os.path.join(OUT, f)).convert("RGB"), float).reshape(-1, 3).mean(0) / 255
         print(f, a.round(3))
+
+# what is seen through the way out: a piece of Poly Haven's "mossy_forest" panorama
+Image.MAX_IMAGE_PIXELS = None
+f = Image.open(os.path.join(PH, "forest.jpg")).convert("RGB")
+save(f.crop((4300, 700, 6348, 2748)), "jungle.jpg", 88, 1024)

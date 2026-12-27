@@ -180,12 +180,13 @@ def shatter(seed, n=9, gap=0.012, w=1.0, h=1.0, d=1.0):
     return out
 
 
-def breakable():
-    """breakable.glb: the cracked block, one mesh; rubble.glb: the very chunks it breaks into, each about its own centre."""
-    for tag, seed in (("a", 80), ("b", 91)):
-        K.reset()
-        bake_out(shatter(seed), "breakable_" + tag, 512, wide=0.16, edge=0.02, tight=0.045)
-    K.reset()
+def breakable(tag, seed):
+    """The cracked block, one mesh."""
+    bake_out(shatter(seed), "breakable_" + tag, 512, wide=0.16, edge=0.02, tight=0.045)
+
+
+def rubble():
+    """The very chunks block a breaks into, each about its own centre."""
     parts = shatter(80)
     root = bpy.data.objects.new("rubble", None)
     bpy.context.scene.collection.objects.link(root)
@@ -704,7 +705,7 @@ def scans():
 
 
 JOBS = {"block_" + k: (lambda k=k: block(k)) for k in SIZES}
-JOBS.update(block_sun=block_sun, breakable=breakable, boulder=boulder, exit_door=exit_door, crusher=crusher, spikes=spikes, dart_hole=dart_hole,
+JOBS.update(block_sun=block_sun, breakable_a=lambda: breakable("a", 80), breakable_b=lambda: breakable("b", 91), rubble=rubble, boulder=boulder, exit_door=exit_door, crusher=crusher, spikes=spikes, dart_hole=dart_hole,
             ladder=ladder, platform=platform, torch=torch, pillar=pillar, idol=idol, coin=coin, gem=gem, dynamite=dynamite, dart=dart, scans=scans)
 
 if __name__ == "__main__":

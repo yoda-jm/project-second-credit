@@ -50,6 +50,7 @@ uniform float stain = 0.0;           // water streaks and damp running down wall
 uniform float run_lo = 0.5;         // where the streaks begin: about the middle of the scan's roughness
 uniform float run_soft = 0.13;
 uniform vec3 stain_col : source_color = vec3(0.32, 0.36, 0.26);
+uniform float soot = 0.0;            // undersides: smoke and shade gather there
 uniform bool relief = false;         // a flat grid facing +Z becomes the scan's own relief: mapped by the world, pushed in the depth
 uniform sampler2D t_height : hint_default_white, filter_linear_mipmap, repeat_enable;
 uniform float relief_deep = 0.2;
@@ -137,6 +138,9 @@ void fragment() {
 	base = mean + (base - mean) * contrast;
 	float l = dot(base, vec3(0.3, 0.55, 0.15));
 	vec3 col = max(mix(vec3(l), base, saturation), vec3(0.0)) * tint * COLOR.rgb * tone;
+	if (stain > 0.0) {                    // no two stones from quite the same bed
+		col *= mix(vec3(1.0), vec3(1.1, 0.98, 0.86), fract(seed * 7.31)) * mix(vec3(1.0), vec3(0.93, 1.0, 1.03), fract(seed * 3.77));
+	}
 	float r = mix(rough_lo, rough_hi, clamp(rgh, 0.0, 1.0));
 	float met = metallic;
 	if (damp > 0.0) {
@@ -149,9 +153,14 @@ void fragment() {
 	}
 	if (stain > 0.0) {
 		float run = textureLod(t_rgh, wpos.xy * vec2(0.15, 0.017), 2.5).r * 0.6 + textureLod(t_rgh, wpos.xy * 0.04 + 0.4, 4.0).r * 0.4;
-		float s = smoothstep(run_lo, run_lo + run_soft, run) * stain;
+		float s = smoothstep(run_lo, run_lo + run_soft, run) * stain * (seed > 0.0 ? smoothstep(0.35, 0.8, fract(seed * 5.13)) * 1.4 : 1.0);
 		col *= mix(vec3(1.0), stain_col * 1.6, s);
 		r = mix(r, r * 0.75, s);
+	}
+	if (soot > 0.0) {
+		vec3 wn = world ? on : normalize(mat3(MODEL_MATRIX) * on);
+		col *= mix(vec3(1.0), vec3(0.42, 0.37, 0.34), smoothstep(0.3, 0.9, -wn.y) * soot);
+		col *= mix(vec3(1.0), vec3(0.62, 0.58, 0.55), smoothstep(0.6, 0.95, abs(wn.x)) * soot);
 	}
 	// oxide, thickest where it is sheltered
 	float ox = clamp((1.0 - occ) * 1.5 + m.b * 0.8 + (rgh - 0.2) * 0.7, 0.0, 1.0) * tarnish;
