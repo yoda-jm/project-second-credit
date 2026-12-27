@@ -217,8 +217,12 @@ Second Credit stands on the work of many people. Everything below is free and op
   holes, code, graphics or sounds are in this repo: the nine holes of the Lantern Garden, the garden and its props,
   the sounds and the music are our own.
 - Props by `tools/blender/lanternlinks_models.py`; the course's felt, rails, beds, water, pipes and loop are built in
-  the game from the hole files (`godot/games/lanternlinks/view3d/links_course.gd`), the sky adapted from Jelly Spike's;
-  sound effects and music by `tools/audio/lanternlinks_sfx.py` and `lanternlinks_music.py`.
+  the game from the hole files (`godot/games/lanternlinks/view3d/links_course.gd`), the
+  grading of the sky and the lawn are shaders of ours; sound effects and music by `tools/audio/lanternlinks_sfx.py` and
+  `lanternlinks_music.py`.
+- Photographed surfaces, the park's panorama, trees, shrubs, flowers, rocks and the bench come from Poly Haven and
+  ambientCG (all CC0 1.0), prepared by `tools/blender/lantern_garden.py` and `tools/art_lanternlinks_textures.py`; the
+  full list is in `godot/games/lanternlinks/art/textures/README.md`.
 
 ## Game 27 (Marble Drift, working title)
 

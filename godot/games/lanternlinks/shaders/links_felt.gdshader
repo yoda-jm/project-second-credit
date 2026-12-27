@@ -3,8 +3,8 @@
 shader_type spatial;
 render_mode cull_back;
 
-uniform vec3 felt_a : source_color = vec3(0.055, 0.2, 0.06);
-uniform vec3 felt_b : source_color = vec3(0.065, 0.225, 0.07);
+uniform vec3 felt_a : source_color = vec3(0.06, 0.165, 0.065);
+uniform vec3 felt_b : source_color = vec3(0.07, 0.185, 0.075);
 uniform sampler2D cloud : filter_linear_mipmap, repeat_enable;
 uniform sampler2D turf : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D turf_n : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -43,17 +43,17 @@ void fragment() {
 	float n3 = texture(cloud, p * 0.19).r * 0.65 + texture(cloud, p.yx * 0.61 + 0.3).r * 0.35;
 	c *= (0.12 + 1.75 * pile) * (0.9 + 0.2 * n2);
 	// feet and rain: paler, greyer, dustier where people stand; darker damp patches
-	float wear = smoothstep(0.45, 0.85, n3) * 0.4;
+	float wear = smoothstep(0.5, 0.95, n3) * 0.35;
 	if (holes[0].z > 0.0) {
 		wear += smoothstep(1.0, 0.15, distance(p, holes[0].xy)) * 0.35;
 	}
 	float g = dot(c, vec3(0.3, 0.6, 0.1));
 	c = mix(c, vec3(g) * vec3(0.95, 1.3, 0.8) + vec3(0.006, 0.008, 0.004), wear);
-	c *= mix(1.0, 0.7, smoothstep(0.52, 0.2, n3));
+	c *= mix(1.0, 0.85, smoothstep(0.5, 0.2, n3));
 	c *= mix(0.6, 1.0, smoothstep(0.0, 0.006, seam_x));
 	// grit and bits of leaf blown on
 	vec2 gi = floor(p * 38.0);
-	float bit = step(0.985, hash(gi)) * smoothstep(0.32, 0.2, length((fract(p * 38.0) - 0.5) * vec2(1.0, 1.8 + hash(gi + 2.0))));
+	float bit = step(0.994, hash(gi)) * smoothstep(0.1 + 0.25 * hash(gi + 9.0), 0.08, length((fract(p * 38.0) - 0.5) * vec2(1.0, 1.8 + hash(gi + 2.0))));
 	c = mix(c, vec3(0.13, 0.085, 0.035) * (0.6 + hash(gi + 5.0)), bit);
 	ALBEDO = c;
 	ROUGHNESS = 0.9;
@@ -62,6 +62,6 @@ void fragment() {
 	NORMAL_MAP_DEPTH = 0.5;
 	// sheen: pile catches light at grazing angles
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
-	RIM = fres * 0.15;
+	RIM = fres * 0.35;
 	RIM_TINT = 0.6;
 }

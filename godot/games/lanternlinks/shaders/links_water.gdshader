@@ -66,5 +66,5 @@ void fragment() {
 	ALBEDO = mix(deep, shallow, 0.4);
 	EMISSION = c * f * 0.9 + body * dot(gain, vec3(0.33)) * (1.0 - f);
 	ROUGHNESS = 0.13;
-	SPECULAR = 0.5;
+	SPECULAR = 0.22;
 }

@@ -30,7 +30,7 @@ def upright(im):
 
 for name, asset, size in (("lawn", "leafy_grass", 2048), ("path", "forrest_ground_01", 1024), ("brick", "castle_brick_01", 1024),
                           ("bed", "river_small_rocks", 1024), ("plaster", "white_rough_plaster", 1024), ("stone", "rough_concrete", 1024),
-                          ("roof", "clay_roof_tiles_02", 1024), ("shingle", "roof_slates_02", 1024), ("floor", "weathered_brown_planks", 1024)):
+                          ("shingle", "roof_slates_02", 1024), ("floor", "weathered_brown_planks", 1024)):
     f = lambda m: Image.open(os.path.join(PH, "%s_%s.jpg" % (asset, m)))
     d = f("diff")
     save(d, name + "_col.jpg", size)

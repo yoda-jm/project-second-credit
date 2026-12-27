@@ -58,9 +58,9 @@ func build() -> void:
 	sun = DirectionalLight3D.new()
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 30.0
-	sun.shadow_blur = 1.2
-	sun.shadow_bias = 0.06
-	sun.shadow_normal_bias = 1.8
+	sun.shadow_blur = 2.2
+	sun.shadow_bias = 0.1
+	sun.shadow_normal_bias = 2.5
 	add_child(sun)
 	moon = DirectionalLight3D.new()
 	moon.shadow_enabled = true
@@ -226,10 +226,10 @@ func dress(course: LinksCourse, index: int) -> void:
 		posts.append(lamp_at - Vector3(0, 0.1, 0))
 		var l := OmniLight3D.new()
 		l.light_color = LANTERN
-		l.omni_range = 5.5
+		l.omni_range = 4.6
 		l.omni_attenuation = 1.4
 		l.position = lamp_at - Vector3(0, 0.05, 0)
-		l.shadow_enabled = k % 3 == 0 and not Look.compat()
+		l.shadow_enabled = k % 6 == 0 and not Look.compat()
 		l.light_specular = 0.6
 		_dress.add_child(l)
 		_lights.append(l)
@@ -503,7 +503,7 @@ func _blades(box: Rect2, rng: RandomNumberGenerator) -> void:
 	for m in ["col", "nrm", "rgh"]:
 		mat.set_shader_parameter("t_" + m, load(LinksPhoto.T + "lawn_" + m + ".jpg"))
 	mat.set_shader_parameter("box", Vector4(box.position.x, box.position.y, box.size.x, box.size.y))
-	var area := box.grow(4.5)
+	var area := box.grow(5.0)
 	var step := 2.0
 	var y := area.position.y
 	while y < area.end.y:
@@ -511,7 +511,7 @@ func _blades(box: Rect2, rng: RandomNumberGenerator) -> void:
 		while x < area.end.x:
 			var mid := Vector2(x + step * 0.5, y + step * 0.5)
 			var d := mid.distance_to(mid.clamp(box.position, box.end))
-			var n := int(lerpf(420.0, 90.0, clampf(d / 4.5, 0.0, 1.0)))
+			var n := int(lerpf(330.0, 40.0, clampf(d / 5.0, 0.0, 1.0)))
 			var xs: Array[Transform3D] = []
 			for k in n:
 				var p := Vector2(x, y) + Vector2(rng.randf(), rng.randf()) * step
@@ -578,7 +578,7 @@ func _apply() -> void:
 	var az := -130.0 + t * 25.0
 	sun.rotation_degrees = Vector3(-maxf(elev, 1.0), az, 0)
 	sun.light_color = _k3(t, Color(1.0, 0.76, 0.5), Color(1.0, 0.5, 0.3), Color(1.0, 0.4, 0.25))
-	sun.light_energy = _k3(t, 5.5, 2.2, 0.0)
+	sun.light_energy = _k3(t, 4.4, 1.8, 0.0)
 	sun.visible = sun.light_energy > 0.02
 	moon.light_energy = smoothstep(0.45, 1.0, t) * 0.32
 	moon.visible = moon.light_energy > 0.02
@@ -607,12 +607,12 @@ func _apply() -> void:
 	for s in _floods:
 		s.light_energy = smoothstep(0.2, 0.8, t) * 7.0
 		s.visible = s.light_energy > 0.01
-	LinksPhoto.paper().set_shader_parameter("power", 0.12 + lamp * 1.15)
+	LinksPhoto.paper().set_shader_parameter("power", lamp * 1.1 - 0.08)
 	for m in _glows:
 		if m is StandardMaterial3D:
 			(m as StandardMaterial3D).emission_energy_multiplier = lamp * 2.2
 	if _bulbs:
-		var b := 0.8 + lamp * 3.5
+		var b := 0.2 + lamp * 4.0
 		(_bulbs.material_override as StandardMaterial3D).albedo_color = Color(b, b * 0.72, b * 0.42)
 	if _course:
 		for m2 in _course.glow_mats:

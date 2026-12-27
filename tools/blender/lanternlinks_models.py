@@ -56,19 +56,6 @@ spinner.glb       root "spinner": a brass post (spinner_brass) of radius 0.05 wi
                   (spinner_paint) to y 0.30 and a brass knob; a bar through it at ball height, centre y 0.06,
                   x -0.36..+0.36, 0.05 thick (Z) x 0.07 tall (y 0.025..0.095), painted in cream and red stripes
                   (spinner_stripe_a, spinner_stripe_b) with brass end caps. Spin the whole node about Y.
-tree_round.glb    root "tree_round": a broad deciduous tree, 4.6 tall, crown ~3.6 across, trunk with root flares
-                  and branches (tree_bark), clumped leaf crowns in two greens (tree_leaf_a, tree_leaf_b). ~10k tris.
-tree_tall.glb     root "tree_tall": a slender tree 6.2 tall, crown ~2.1 across, pale bark (tree_bark_pale). ~8k.
-tree_cypress.glb  root "tree_cypress": an Italian cypress 5.1 tall, 1.3 across, tufted flame-shaped foliage
-                  (cypress_leaf_a, cypress_leaf_b) on a short trunk. ~5.5k. (The trees' roots dip to y -0.25.)
-bush.glb          two roots at the origin, "bush_a" (0.62 across, 0.55 tall, pink flowers: bush_flower_pink) and
-                  "bush_b" (0.72 across, 0.5 tall, white flowers: bush_flower_white); leaves bush_leaf, bush_leaf_b.
-                  Use one per spot. ~4.5k / 5.3k tris (most of it the flowers).
-hedge_block.glb   root "hedge": a clipped box hedge 1.0 (X) x 0.6 (Y, height) x 0.5 (Z), lumpy leafy surface that
-                  stays inside those bounds (hedge_leaf), flat bottom. Tiles side by side along X: the X ends are
-                  flat at +-0.5 and the lumps repeat every 1.0 along X, so butted blocks show no seam. ~4.8k tris.
-bench.glb         root "bench": a park bench 1.4 long (X), 0.56 deep, 0.83 tall; varnished wood slats (bench_wood),
-                  cast iron ends with scrolled arm rests (bench_iron). The seat faces +Z.
 gazebo.glb        root "gazebo": an octagonal gazebo, deck 2.9 across the flats (y 0..0.225), eaves 3.2 across,
                   3.55 tall to the finial. Eight white posts (gazebo_white) with railings on seven sides, the open
                   side and two stone steps (gazebo_stone) facing +Z; deck planks (gazebo_deck); fretwork valances;
@@ -79,8 +66,7 @@ fountain.glb      root "fountain": a round two-tier stone fountain 1.44 across (
                   inside the bowls, fountain_brass spout). Lower basin: inner radius 0.60, inner floor y 0.12, rim
                   top y 0.44 (water surface about y 0.37). Upper bowl: inner radius 0.28, floor y 0.84, scalloped rim
                   top y 0.93 (water about y 0.9). The spout's tip is at y 1.18.
-rock_a.glb, rock_b.glb  roots "rock_a" (0.55 x 0.45, 0.36 tall) and "rock_b" (0.5 x 0.4, 0.26 tall, flatter):
-                  garden rocks (rock_stone) with moss on their tops (rock_moss), flat bottoms at y 0.
+(The trees, shrubs, flowers, rocks and the bench are scans: lantern_garden.py.)
 lily_pad.glb      two roots at the origin: "pad" (a notched pad 0.25 across, 0.012 thick, lily_pad) and "lily"
                   (a water-lily ~0.095 across, 0.046 tall: lily_petal white outer petals, lily_petal_pink inner,
                   lily_heart yellow stamens). Place the lily on a pad (or alone).
@@ -820,180 +806,7 @@ def spinner():
 
 # ------------------------------------------------------------------ trees and shrubs
 
-def leaf_mats():
-    return (mat("tree_leaf_a", (0.08, 0.2, 0.045), 0.75), mat("tree_leaf_b", (0.17, 0.29, 0.06), 0.75))
-
-
-def tree_round():
-    bark = mat("tree_bark", (0.2, 0.14, 0.1), 0.9)
-    la, lb = leaf_mats()
-    parts = [tube([(0, 0, -0.05), (0.03, 0.02, 0.7), (0.0, 0.06, 1.4), (-0.04, 0.05, 1.9)], [0.2, 0.16, 0.14, 0.12],
-                  bark, verts=12)]
-    for k in range(5):
-        a = k * TAU / 5 + 0.4
-        parts.append(tube([(0, 0, 0.35), (0.22 * math.cos(a), 0.22 * math.sin(a), 0.08),
-                           (0.36 * math.cos(a), 0.36 * math.sin(a), -0.02)], [0.1, 0.06, 0.03], bark, verts=7))
-    crowns = [((0.0, 0.0, 3.3), 1.2, 1), ((0.95, 0.3, 2.85), 0.85, 2), ((-0.9, -0.2, 2.95), 0.9, 3),
-              ((0.2, -0.9, 2.8), 0.82, 4), ((-0.25, 0.85, 3.05), 0.85, 5), ((0.35, 0.25, 3.95), 0.72, 6),
-              ((-0.4, -0.3, 3.8), 0.66, 7)]
-    for (c, r, s) in crowns:
-        cv = Vector(c)
-        start = Vector((-0.04, 0.05, 1.8))
-        mid = start.lerp(cv, 0.5) + Vector((0, 0, 0.25))
-        if cv.length > 3.35 or abs(cv.x) + abs(cv.y) > 0.3:
-            parts.append(tube([start, mid, start.lerp(cv, 0.85)], [0.09, 0.06, 0.035], bark, verts=7))
-        parts.append(clump(r, c, la if s % 2 else lb, s, sub=4, scale=(1, 1, 0.82)))
-    export(join(parts, "tree_round"), "tree_round")
-
-
-def tree_tall():
-    bark = mat("tree_bark_pale", (0.4, 0.36, 0.31), 0.8)
-    la, lb = leaf_mats()
-    parts = [tube([(0, 0, -0.05), (0.02, 0.0, 1.5), (-0.03, 0.03, 3.2), (0.0, 0.02, 4.8), (0.02, 0.0, 5.5)],
-                  [0.15, 0.12, 0.09, 0.06, 0.03], bark, verts=10)]
-    for k in range(4):
-        a = k * TAU / 4 + 0.8
-        parts.append(tube([(0, 0, 0.3), (0.18 * math.cos(a), 0.18 * math.sin(a), 0.05),
-                           (0.28 * math.cos(a), 0.28 * math.sin(a), -0.02)], [0.07, 0.045, 0.025], bark, verts=6))
-    crowns = [((0.0, 0.0, 3.0), 0.8, 1), ((0.35, 0.15, 3.7), 0.7, 2), ((-0.3, -0.2, 3.6), 0.72, 3),
-              ((0.05, 0.05, 4.5), 0.75, 4), ((-0.15, 0.3, 4.2), 0.6, 5), ((0.1, -0.05, 5.3), 0.62, 6),
-              ((0.25, -0.3, 2.6), 0.55, 7), ((-0.3, 0.25, 2.7), 0.5, 8)]
-    for (c, r, s) in crowns:
-        cv = Vector(c)
-        if abs(cv.x) + abs(cv.y) > 0.2:
-            base = Vector((0, 0.02, cv.z - 0.7))
-            parts.append(tube([base, base.lerp(cv, 0.8)], [0.05, 0.025], bark, verts=6))
-        parts.append(clump(r, c, la if s % 2 else lb, 10 + s, sub=4 if r > 0.6 else 3, scale=(1, 1, 1.3)))
-    export(join(parts, "tree_tall"), "tree_tall")
-
-
-def tree_cypress():
-    bark = mat("tree_bark", (0.2, 0.14, 0.1), 0.9)
-    ca = mat("cypress_leaf_a", (0.035, 0.1, 0.035), 0.78)
-    cb = mat("cypress_leaf_b", (0.06, 0.15, 0.045), 0.78)
-    parts = [tube([(0, 0, -0.05), (0, 0, 0.6)], [0.12, 0.09], bark, verts=10)]
-    # flame outline, sampled bottom-up then reversed for the lathe (top to bottom)
-    N = 44
-    prof = []
-    for j in range(N + 1):
-        t = j / N                 # 0 at the top
-        z = 5.1 - 4.75 * t
-        r = 0.55 * math.sin(math.pi * min(1.0, t * 1.12) ** 0.75) ** 0.9 if t < 1 else 0.3
-        r = max(r, 0.0) if j else 0.0
-        if j == N:
-            r = 0.12
-        prof.append((r, z))
-    prof.append((0, 0.33))
-
-    def tufts(a, k, i, r, z):
-        n = noise.noise(Vector((math.cos(a) * 2.2, math.sin(a) * 2.2, z * 2.6)))
-        n2 = noise.noise(Vector((math.cos(a) * 7, math.sin(a) * 7, z * 9)) + Vector((5, 1, 2)))
-        return 1 + 0.2 * n + 0.07 * n2, 0.0
-    parts.append(lathe(prof, ca, 32, shape=tufts, smooth=80, mats=(cb,), mat_fn=lambda i: (i // 3) % 2))
-    rnd = random.Random(7)
-    for k in range(9):
-        z = 0.9 + 3.4 * k / 8
-        t = (5.1 - z) / 4.75
-        r = 0.55 * math.sin(math.pi * min(1.0, t * 1.12) ** 0.75) ** 0.9
-        a = rnd.uniform(0, TAU)
-        parts.append(clump(0.28 * (0.6 + r), (r * 0.8 * math.cos(a), r * 0.8 * math.sin(a), z),
-                           ca if k % 2 else cb, 30 + k, sub=3, scale=(0.8, 0.8, 1.5)))
-    export(join(parts, "tree_cypress"), "tree_cypress")
-
-
-def bush_one(name, clumps, flower_m, seed):
-    leaf = mat("bush_leaf", (0.08, 0.21, 0.05), 0.75)
-    leaf2 = mat("bush_leaf_b", (0.14, 0.28, 0.07), 0.75)
-    rnd = random.Random(seed)
-    parts = []
-    for n, (c, r) in enumerate(clumps):
-        s = seed * 10 + n
-        parts.append(clump(r, c, leaf if n % 2 else leaf2, s, sub=3, amp=0.2, freq=2.2, fine=0.08, floor=0.0))
-        parts += flower_bumps(7, r, c, (1, 1, 1), s, 0.2, 2.2, 0.08, [flower_m], rnd, size=0.022, zmin=0.0)
-    return join(parts, name)
-
-
-def bush():
-    pink = mat("bush_flower_pink", (0.95, 0.4, 0.6), 0.5)
-    white = mat("bush_flower_white", (0.95, 0.93, 0.88), 0.5)
-    a = bush_one("bush_a", [((0, 0, 0.26), 0.26), ((0.14, 0.08, 0.2), 0.18), ((-0.13, 0.06, 0.18), 0.17),
-                            ((0.02, -0.14, 0.17), 0.17), ((0.03, 0.02, 0.4), 0.16)], pink, 3)
-    b = bush_one("bush_b", [((0, 0, 0.24), 0.27), ((0.2, 0.05, 0.17), 0.18), ((-0.2, -0.02, 0.18), 0.18),
-                            ((0.05, 0.18, 0.16), 0.16), ((-0.02, -0.18, 0.15), 0.16), ((0.08, 0, 0.36), 0.15)],
-                 white, 4)
-    export([a, b], "bush")
-
-
-def hedge_block():
-    leaf = mat("hedge_leaf", (0.07, 0.19, 0.045), 0.78)
-    hx, hy, hz = 0.5, 0.25, 0.6          # half X, half depth (Blender Y), full height
-    bpy.ops.mesh.primitive_cube_add(size=2, location=(0, 0, 0))
-    o = K.active()
-    bm = bmesh.new()
-    bm.from_mesh(o.data)
-    bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=19, use_grid_fill=True)
-    rho = 0.07
-    ext = Vector((hx, hy, hz / 2))
-    def leafy(w):
-        return (0.03 * (0.5 + 0.5 * noise.noise(w * 6.0)) + 0.022 * (0.5 + 0.5 * noise.noise(w * 17.0 + Vector((3, 1, 2))))
-                + 0.01 * (0.5 + 0.5 * noise.noise(w * 40.0 + Vector((7, 5, 1)))))
-    for v in bm.verts:
-        p = Vector((v.co.x * ext.x, v.co.y * ext.y, v.co.z * ext.z))
-        # rounded along the length only: the X ends stay flat at +-0.5 so blocks butt together
-        inner = Vector((p.x, max(-(ext.y - rho), min(ext.y - rho, p.y)), max(-(ext.z - rho), min(ext.z - rho, p.z))))
-        d = p - inner
-        if d.length < 1e-6:          # the flat end faces: left as they are
-            v.co = p + Vector((0, 0, hz / 2))
-            continue
-        n = d.normalized()
-        q = inner + n * rho
-        w = q + Vector((0, 0, hz / 2))
-        t = (w.x + hx) / (2 * hx)    # blend with the noise one block over: periodic along X, no seams
-        amt = leafy(w) * (1 - t) + leafy(w - Vector((2 * hx, 0, 0))) * t
-        if v.co.z < -0.999:
-            n = Vector((n.x, n.y, 0))
-            amt *= 0.4
-            w.z = 0.0
-        v.co = w - n * amt
-    bm.to_mesh(o.data)
-    bm.free()
-    finish(o, leaf, smooth=70)
-    export(join([o], "hedge"), "hedge_block")
-
-
 # ------------------------------------------------------------------ bench, gazebo, fountain
-
-def bench():
-    wood = mat("bench_wood", (0.42, 0.23, 0.11), 0.45, coat=0.5)
-    iron = mat("bench_iron", (0.05, 0.06, 0.05), 0.45, 0.6)
-    parts = []
-    for k in range(5):   # seat slats, the front one at -Y (Godot +Z)
-        y = -0.2 + k * 0.083
-        parts.append(box((1.4, 0.07, 0.03), (0, y, 0.44), wood, bevel=0.008, segs=2))
-    tilt = math.radians(14)
-    for k in range(3):   # back slats, leaning back
-        s = 0.53 + k * 0.12
-        y = 0.18 + (s - 0.5) * math.tan(tilt)
-        parts.append(box((1.4, 0.03, 0.085), (0, y + 0.03, s), wood, rot=(-tilt, 0, 0), bevel=0.008, segs=2))
-    for x in (-0.62, 0.0, 0.62):
-        r = 0.016
-        # front leg, back leg rising into the backrest upright, the seat rail
-        parts.append(tube([(x, -0.22, 0.03), (x, -0.2, 0.2), (x, -0.19, 0.42)], [r, r, r], iron, verts=8))
-        parts.append(tube([(x, 0.24, 0.03), (x, 0.19, 0.2), (x, 0.17, 0.42), (x, 0.235, 0.68), (x, 0.265, 0.82)],
-                          [r, r, r, r, 0.014], iron, verts=8))
-        parts.append(tube([(x, -0.23, 0.41), (x, 0.0, 0.415), (x, 0.2, 0.41)], [0.014, 0.014, 0.014], iron, verts=8))
-        for y in (-0.22, 0.24):
-            parts.append(box((0.05, 0.06, 0.012), (x, y, 0.006), iron, bevel=0.003, segs=1))
-        if x != 0.0:   # arm rest with a scroll at its front
-            parts.append(tube([(x, 0.2, 0.62), (x, 0.0, 0.63), (x, -0.2, 0.62), (x, -0.25, 0.58), (x, -0.24, 0.53),
-                               (x, -0.2, 0.52)], [0.016, 0.017, 0.017, 0.015, 0.012, 0.01], iron, verts=8))
-            parts.append(tube([(x, -0.2, 0.44), (x, -0.21, 0.5), (x, -0.215, 0.56)], [0.012, 0.012, 0.012], iron,
-                              verts=8))
-            parts.append(box((0.05, 0.36, 0.022), (x, -0.02, 0.645), wood, bevel=0.008, segs=2))
-            # a decorative scroll in the side frame, under the seat
-            parts.append(torus(0.05, 0.008, (x, 0.02, 0.28), iron, rot=(0, math.pi / 2, 0), verts=14, minor=4))
-    export(join(parts, "bench"), "bench")
-
 
 def gazebo():
     white = mat("gazebo_white", (0.88, 0.86, 0.8), 0.45, coat=0.4)
@@ -1137,42 +950,6 @@ def fountain():
 
 # ------------------------------------------------------------------ rocks and lilies
 
-def rock(name, seed, size, height):
-    st = mat("rock_stone", (0.25, 0.24, 0.22), 0.85)
-    moss = mat("rock_moss", (0.16, 0.28, 0.07), 0.9)
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=4, radius=1, location=(0, 0, 0))
-    o = K.active()
-    off = Vector((seed * 3.1, seed * 1.7, seed * 2.3))
-    for v in o.data.vertices:
-        d = v.co.normalized()
-        n1 = noise.noise(d * 1.3 + off)
-        n2 = noise.noise(d * 3.5 + off * 2)
-        rr = 1 + 0.22 * n1 + 0.08 * n2
-        p = Vector((d.x * size[0] / 2, d.y * size[1] / 2, d.z * height * 0.8)) * rr
-        p.z += height * 0.28
-        p.z = max(p.z, 0.0)
-        v.co = p
-    o.data.update()
-    top = max(v.co.z for v in o.data.vertices)
-    for v in o.data.vertices:
-        v.co.z *= height / top
-    finish(o, st, smooth=38)
-    o.data.materials.append(moss)
-    for p in o.data.polygons:
-        c = p.center
-        if p.normal.z + 0.35 * noise.noise(c * 3.0 + off) > 0.62 and c.z > height * 0.4:
-            p.material_index = 1
-    export(join([o], name), name)
-
-
-def rock_a():
-    rock("rock_a", 3, (0.55, 0.45), 0.36)
-
-
-def rock_b():
-    rock("rock_b", 8, (0.5, 0.4), 0.26)
-
-
 def lily_pad():
     padm = mat("lily_pad", (0.1, 0.28, 0.07), 0.45, coat=0.5)
     white = mat("lily_petal", (0.95, 0.92, 0.88), 0.5)
@@ -1235,9 +1012,7 @@ def lily_pad():
 
 JOBS = {"windmill": windmill, "lantern_post": lantern_post, "paper_lantern": paper_lantern,
         "stone_lantern": stone_lantern, "flag": flag, "bumper": bumper, "putter": putter, "spinner": spinner,
-        "tree_round": tree_round, "tree_tall": tree_tall, "tree_cypress": tree_cypress, "bush": bush,
-        "hedge_block": hedge_block, "bench": bench, "gazebo": gazebo, "fountain": fountain, "rock_a": rock_a,
-        "rock_b": rock_b, "lily_pad": lily_pad}
+        "gazebo": gazebo, "fountain": fountain, "lily_pad": lily_pad}
 
 if __name__ == "__main__":
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ["."]

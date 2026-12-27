@@ -256,6 +256,7 @@ func _walls() -> void:
 	var beds := SurfaceTool.new()
 	var sides := SurfaceTool.new()
 	var coping := SurfaceTool.new()
+	var screws: Array[Vector3] = []
 	for st in [rails, beds, sides, coping]:
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var dirs := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
@@ -298,7 +299,30 @@ func _walls() -> void:
 				if nk2 > H.WALL:
 					continue
 				_rail(rails, x, y, d)
+				# a pair of screws holds every length of it down
+				if (x + y) % 2 == 0:
+					var edge := (Vector2(x + 0.5, y + 0.5) + Vector2(d) * 0.5) * H.CELL + Vector2(d) * RAIL_T * 0.5
+					for u: float in [-0.19, 0.19]:
+						var q: Vector2 = edge + Vector2(-d.y, d.x) * u
+						screws.append(Vector3(q.x, _top(y * hole.w + x, q - Vector2(d) * RAIL_T) + RAIL_H + 0.0006, q.y))
 	_mesh(rails, LinksPhoto.photo().material("rail")).name = "rails"
+	var head := CylinderMesh.new()
+	head.top_radius = 0.0045
+	head.bottom_radius = 0.0065
+	head.height = 0.002
+	head.radial_segments = 12
+	head.rings = 0
+	var sm := MultiMesh.new()
+	sm.transform_format = MultiMesh.TRANSFORM_3D
+	sm.mesh = head
+	sm.instance_count = screws.size()
+	for i in screws.size():
+		sm.set_instance_transform(i, Transform3D(Basis(), screws[i]))
+	var si := MultiMeshInstance3D.new()
+	si.multimesh = sm
+	si.material_override = _std(Color(0.2, 0.17, 0.14), 0.45, 0.8)
+	si.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(si)
 	_mesh(coping, LinksPhoto.photo().material("cope"))
 	_mesh(beds, LinksPhoto.photo().material("soil")).name = "beds"
 	_mesh(sides, LinksPhoto.photo().material("brick")).name = "plinth"
@@ -638,7 +662,7 @@ func _cup() -> void:
 	var ring := MeshInstance3D.new()
 	var tm := TorusMesh.new()
 	tm.inner_radius = H.CUP_R
-	tm.outer_radius = H.CUP_R + 0.014
+	tm.outer_radius = H.CUP_R + 0.006
 	tm.rings = 32
 	ring.mesh = tm
 	var rm := _std(Color(0.74, 0.73, 0.68), 0.4)
@@ -647,9 +671,10 @@ func _cup() -> void:
 	rm.emission_energy_multiplier = 0.0
 	rim_mat = rm
 	ring.material_override = rm
-	ring.position = Vector3(c.x, top + 0.002, c.y)
+	ring.position = Vector3(c.x, top - 0.001, c.y)
 	ring.scale = Vector3(1, 0.3, 1)
 	add_child(ring)
+	_fibres(c, top)
 	flag = _node("flag")
 	if flag == null:
 		flag = Node3D.new()
@@ -679,6 +704,50 @@ func _cup() -> void:
 		fm.set_shader_parameter("weave", load(LinksPhoto.T + "burlap_col.jpg"))
 		fm.set_shader_parameter("weave_n", load(LinksPhoto.T + "burlap_nrm.jpg"))
 		cloth2.material_override = fm
+
+
+## The carpet's own fibres standing round the cup, where the camera comes close: they fray over its rim.
+func _fibres(c: Vector2, top: float) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	for b in 22:
+		var at := Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)) * 0.011
+		var tall := rng.randf_range(0.0025, 0.0048)
+		var side := Vector3.RIGHT.rotated(Vector3.UP, rng.randf() * TAU) * 0.0005
+		var tip := at + Vector3(rng.randf_range(-1, 1) * 0.003, tall, rng.randf_range(-1, 1) * 0.003)
+		var k := rng.randf_range(0.7, 1.25)
+		for v in [[at - side, 0.35], [at + side, 0.35], [tip, 1.3]]:
+			st.set_normal(Vector3.UP)
+			st.set_color(Color(0.026, 0.062, 0.026) * k * v[1])
+			st.add_vertex(v[0])
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = st.commit()
+	var xs: Array[Transform3D] = []
+	for i in 9000:
+		var r := H.CUP_R + 0.002 + 0.5 * pow(rng.randf(), 1.1)
+		if i < 420:
+			r = H.CUP_R + rng.randf() * 0.004
+		var p := c + Vector2.from_angle(rng.randf() * TAU) * r
+		var tall := 1.0 - smoothstep(0.3, 0.5, r - H.CUP_R)
+		if tall < 0.1 or hole.kind_at(p) != H.FELT:
+			continue
+		xs.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(1, tall, 1)), Vector3(p.x, hole.height(p) - 0.0005, p.y)))
+	mm.instance_count = xs.size()
+	for i in xs.size():
+		mm.set_instance_transform(i, xs[i])
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.roughness = 0.9
+	m.metallic_specular = 0.15
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
 
 
 func _tee() -> void:

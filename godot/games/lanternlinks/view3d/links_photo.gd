@@ -14,7 +14,7 @@ const CLOTH := Color(0.55, 0.47, 0.349)
 const KINDS := {
 	"timber": {"scan": "plank", "by_uv2": true, "mean": PLANK, "tint": Color(0.31, 0.27, 0.205), "contrast": 1.6, "saturation": 0.5, "rough_lo": 0.4, "rough_hi": 0.95,
 		"bump": 1.4, "edge": 0.4, "edge_col": Color(0.42, 0.31, 0.2), "edge_metal": 0.0, "edge_rough": 0.8, "dirt": 1.0, "dirt_col": Color(0.03, 0.026, 0.016), "contact": 0.7, "specular": 0.35},
-	"rail": {"scan": "floor", "by_uv2": true, "mean": Color(0.376, 0.295, 0.224), "tint": Color(0.62, 0.55, 0.42), "contrast": 1.2, "saturation": 0.5, "rough_lo": 0.4,
+	"rail": {"scan": "floor", "by_uv2": true, "mean": Color(0.376, 0.295, 0.224), "tint": Color(0.56, 0.51, 0.37), "contrast": 1.3, "saturation": 0.5, "rough_lo": 0.4,
 		"rough_hi": 0.95, "bump": 1.3, "edge": 0.0, "dirt": 0.0, "specular": 0.35},
 	"white": {"scan": "plank", "by_uv2": true, "mean": PLANK, "tint": Color(0.6, 0.585, 0.54), "contrast": 0.35, "saturation": 0.15, "rough_lo": 0.35, "rough_hi": 0.75,
 		"bump": 0.7, "edge": 0.6, "edge_col": Color(0.33, 0.26, 0.18), "edge_metal": 0.0, "edge_rough": 0.85, "dirt": 1.0, "dirt_col": Color(0.12, 0.1, 0.065), "contact": 0.6, "chip": true},
@@ -69,8 +69,8 @@ const NAMES := {"mill_stone": "stone", "mill_stone_dark": "stone", "mill_plaster
 	"gazebo_wire": "iron", "fountain_stone": "stone", "fountain_stone_wet": "wet", "fountain_brass": "brass"}
 
 const PLANTS := {"leaf_tree_jacaranda": ["leaf_tree_jacaranda", Color(0.95, 1.0, 0.8), 0.03], "leaf_tree_oak": ["leaf_tree_oak", Color(0.95, 1.0, 0.65), 0.03],
-	"leaf_tree_slim": ["leaf_tree_slim", Color(0.9, 1.0, 0.8), 0.03], "leaf_bush_round": ["leaf_bush_round", Color(1.15, 1.15, 0.68), 0.01],
-	"leaf_bush_tall": ["leaf_bush_tall", Color(1.05, 1.1, 0.65), 0.015], "scan_flower_gazania": ["leaf_gazania", Color(0.85, 0.9, 0.7), 0.006],
+	"leaf_tree_slim": ["leaf_tree_slim", Color(0.9, 1.0, 0.8), 0.03], "leaf_bush_round": ["leaf_tree_oak", Color(0.66, 0.82, 0.36), 0.01],
+	"leaf_bush_tall": ["leaf_tree_oak", Color(0.8, 0.88, 0.34), 0.015], "scan_flower_gazania": ["leaf_gazania", Color(0.85, 0.9, 0.7), 0.006],
 	"scan_periwinkle_plant": ["leaf_periwinkle", Color(1, 1, 1), 0.006], "scan_leipoldtia_schultzei": ["leaf_mauve", Color(0.7, 0.85, 0.5), 0.004],
 	"scan_celandine_01": ["leaf_clover", Color(0.8, 0.9, 0.75), 0.003], "scan_grass_medium_01": ["leaf_grass", Color(0.9, 0.9, 0.9), 0.008]}
 const SCANS := {"scan_painted_wooden_bench": "scan_bench", "scan_rock_moss_set_02": "scan_rock", "bark": "bark"}
@@ -111,7 +111,9 @@ static func scan(name: String) -> StandardMaterial3D:
 		m.metallic_specular = 0.25
 		if name == "bark":
 			m.uv1_scale = Vector3(1, 1, 1)
-			m.albedo_color = Color(0.7, 0.66, 0.6)
+			m.albedo_color = Color(0.5, 0.52, 0.52)
+			m.roughness = 1.0
+			m.metallic_specular = 0.05
 		_cache[name] = m
 	return _cache[name]
 
@@ -129,6 +131,7 @@ static func pad() -> StandardMaterial3D:
 		var m := StandardMaterial3D.new()
 		m.albedo_texture = load(T + "pad_col.jpg")
 		m.roughness = 0.4
+		m.albedo_color = Color(0.62, 0.8, 0.4)
 		m.metallic_specular = 0.4
 		_cache["pad"] = m
 	return _cache["pad"]

@@ -40,6 +40,6 @@ void fragment() {
 	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;      // the crown's own shape decides, not the card's side
 	if (lawnlike) { col = l * vec3(1.35, 1.6, 0.42) * 1.5 * tint * mix(0.35, 1.0, clamp(high, 0.0, 1.0)); ALBEDO = col; NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz); }
 	BACKLIGHT = col * 0.4;
-	ROUGHNESS = 0.55;
-	SPECULAR = lawnlike ? 0.0 : 0.3 * shade;
+	ROUGHNESS = half_size.x > 0.0 ? 0.95 : 0.55;
+	SPECULAR = lawnlike || half_size.x > 0.0 ? 0.0 : 0.3;     // a crown's smoothed normals would shine all along its outline
 }

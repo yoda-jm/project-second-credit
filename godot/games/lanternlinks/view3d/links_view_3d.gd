@@ -24,6 +24,7 @@ var course: LinksCourse
 var fx: LinksFx
 var _ball: MeshInstance3D
 var _ball_light: OmniLight3D
+var _ball_foot: MeshInstance3D
 var _ball_mat: StandardMaterial3D
 var _ball_ghost: MeshInstance3D
 var _trail: MeshInstance3D
@@ -106,20 +107,29 @@ func _build_ball() -> void:
 	_ball.add_child(_ball_ghost)
 	_ball_mat = StandardMaterial3D.new()
 	_ball_mat.albedo_color = Color(0.6, 0.595, 0.565)
-	_ball_mat.roughness = 0.25
-	_ball_mat.clearcoat_enabled = true
-	_ball_mat.clearcoat = 0.8
-	_ball_mat.clearcoat_roughness = 0.1
+	_ball_mat.roughness = 0.42
 	# dimples: a normal map over the sphere, so they roll with it (tools/art_lanternlinks_textures.py)
 	_ball_mat.normal_enabled = true
 	_ball_mat.normal_texture = load(LinksPhoto.T + "ball_nrm.jpg")
-	_ball_mat.normal_scale = 1.0
+	_ball_mat.normal_scale = 1.6
 	_ball_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	_ball_mat.emission_enabled = true
 	_ball_mat.emission = Color(1, 1, 1)
 	_ball_mat.emission_energy_multiplier = 0.0
 	_ball.material_override = _ball_mat
 	add_child(_ball)
+	# where it touches: a soft darkness no shadow map is fine enough for
+	_ball_foot = MeshInstance3D.new()
+	var fq := QuadMesh.new()
+	fq.size = Vector2.ONE * P.R * 3.4
+	fq.orientation = PlaneMesh.FACE_Y
+	_ball_foot.mesh = fq
+	var fm := ShaderMaterial.new()
+	fm.shader = Shader.new()
+	fm.shader.code = "shader_type spatial;\nrender_mode unshaded, blend_mul, depth_draw_never, shadows_disabled;\nvoid fragment() { float r = length(UV - 0.5) * 2.0; ALBEDO = vec3(1.0 - 0.85 * pow(max(0.0, 1.0 - r), 1.6)); }"
+	_ball_foot.material_override = fm
+	_ball_foot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_ball_foot)
 	_ball_light = OmniLight3D.new()
 	_ball_light.omni_range = 0.9
 	_ball_light.light_energy = 0.0
@@ -371,6 +381,9 @@ func _update_ball(delta: float, p: Vector3) -> void:
 	_ball_mat.emission = col.lerp(Color.WHITE, 0.5)
 	_ball_mat.emission_energy_multiplier = maxf(0.0, lamp - 0.3) * 0.05
 	_ball_light.visible = showing
+	var under: float = game.engine.hole.height(Vector2(p.x, p.z)) if game.engine else -9.0
+	_ball_foot.visible = showing and absf(p.y - P.R - under) < 0.02
+	_ball_foot.position = Vector3(p.x, under + 0.004, p.z)
 	_ball_light.position = p + Vector3(0, 0.08, 0)
 	_ball_light.light_color = col.lerp(Color.WHITE, 0.3)
 	_ball_light.light_energy = maxf(0.0, lamp - 0.3) * 0.15
