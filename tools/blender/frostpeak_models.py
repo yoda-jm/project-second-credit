@@ -387,17 +387,60 @@ def floodlight():
 
 
 def finish_arch():
-    """An inflatable-looking finish arch: rounded red legs and beam, a white band, a digital clock on top."""
-    red = mat("arch_red", (0.85, 0.1, 0.12), 0.5)
+    """An inflated finish arch: one tube bent over the course, its cloth bulging between welded seams, a white span,
+    straps to weights at its feet, and a clock hung on top."""
+    red = mat("arch_red", (0.85, 0.1, 0.12), 0.5); white = mat("arch_white", (1, 1, 1), 0.5)
+    strap = mat("rubber", (0.05, 0.05, 0.055), 0.8)
     k = Kit()
-    for x in (-5.5, 5.5):
-        k.tube(red, (x, 0, 0), (x, 0, 5.2), 0.42, 0.36, 16)
-        k.box(DARK_STEEL, (x, 0, 0.1), (1.0, 1.0, 0.2))
-    k.tube(red, (-5.6, 0, 5.3), (5.6, 0, 5.3), 0.5, segs=16)
-    k.tube(mat("arch_white", (1, 1, 1), 0.5), (-4.6, 0, 5.3), (4.6, 0, 5.3), 0.52, segs=16)
-    k.box(DARK_STEEL, (0, 0, 6.3), (2.6, 0.4, 1.0))
-    k.box(mat("clock_face", (1.0, 0.6, 0.15), 0.3, emit=3.0), (0, -0.21, 6.3), (2.3, 0.02, 0.7))
-    k.box(mat("clock_face", (1.0, 0.6, 0.15), 0.3, emit=3.0), (0, 0.21, 6.3), (2.3, 0.02, 0.7))
+    path = [((-5.5, 0.0), (0, 1))]                    # (x, z), direction; a step every 9 cm
+    def add(x, z, dx, dz):
+        path.append(((x, z), (dx, dz)))
+    for i in range(1, 46):
+        add(-5.5, i * 0.09, 0, 1)
+    for i in range(1, 15):
+        t = i / 14 * math.pi / 2
+        add(-4.25 - 1.25 * math.cos(t), 4.05 + 1.25 * math.sin(t), math.sin(t), math.cos(t))
+    for i in range(1, 48):
+        add(-4.25 + 8.5 * i / 94, 5.3, 1, 0)
+    full = path + [((-x, z), (dx, -dz)) for (x, z), (dx, dz) in reversed(path[:-1])]
+    rows, along = [], 0.0
+    for i, ((x, z), (dx, dz)) in enumerate(full):
+        if i:
+            along += math.hypot(x - full[i - 1][0][0], z - full[i - 1][0][1])
+        t = (along % 0.86) / 0.86
+        r = 0.4 + 0.055 * abs(math.sin(math.pi * t)) ** 0.45      # tight at the seams, full between them
+        ring = []
+        for q in range(20):
+            c, s_ = math.cos(q * math.pi / 10), math.sin(q * math.pi / 10)
+            pucker = 1 - 0.02 * (1 - abs(math.sin(math.pi * t))) * (q % 2)
+            ring.append((x - dz * c * r * pucker, s_ * r * pucker, z + dx * c * r * pucker))
+        rows.append(ring)
+    lo = next(i for i, ((x, z), _) in enumerate(full) if x > -3.4); hi = len(full) - lo
+    k.rings(red, rows[:lo + 1]); k.rings(white, rows[lo:hi]); k.rings(red, rows[hi - 1:])
+    for sx in (-1, 1):
+        k.box(DARK_STEEL, (sx * 5.5, 0, 0.05), (1.15, 1.15, 0.1))
+        for sy in (-1, 1):
+            k.box(strap, (sx * 5.5, sy * 0.68, 0.14), (0.8, 0.26, 0.24))       # sandbags on its base
+            for h in (1.2, 2.9):
+                k.box(strap, (sx * 5.5, sy * 0.43, h), (0.09, 0.05, 0.3))
+    k.box(DARK_STEEL, (0, 0, 6.3), (2.6, 0.36, 0.94))
+    face = mat("bob_carbon", (0.05, 0.05, 0.06), 0.35, coat=0.6)
+    led = mat("clock_face", (1.0, 0.45, 0.08), 0.3, emit=2.0)
+    seg = {"0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc", "5": "afgcd"}
+    at = {"a": (0, 0.24, 1), "g": (0, 0, 1), "d": (0, -0.24, 1), "b": (0.13, 0.12, 0), "c": (0.13, -0.12, 0), "f": (-0.13, 0.12, 0), "e": (-0.13, -0.12, 0)}
+    for sy in (-1, 1):
+        k.box(face, (0, sy * 0.185, 6.3), (2.4, 0.02, 0.76))
+        for i, ch in enumerate("24:31"):
+            x = (i - 2) * 0.44
+            if ch == ":":
+                for dz in (-0.11, 0.11):
+                    k.box(led, (0, sy * 0.198, 6.3 + dz), (0.06, 0.01, 0.06))
+                continue
+            for q in seg[ch]:
+                dx, dz, flat = at[q]
+                k.box(led, ((x + dx) * -sy, sy * 0.198, 6.3 + dz), (0.2, 0.01, 0.045) if flat else (0.045, 0.01, 0.19))
+    for x in (-0.9, 0.9):
+        k.box(DARK_STEEL, (x, 0, 5.78), (0.08, 0.3, 0.14))
     export(k.obj(), "finish_arch")
 
 

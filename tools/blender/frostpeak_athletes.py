@@ -333,6 +333,7 @@ def biathlete_actions(sk):
 def bobber_actions(sk):
     z0 = 0.0
     ank = 0.09
+    # beside the sled the hand next to it drives the handle and the other arm runs
     # where the hands grip, by where the runner pushes from (character space: left, forward, up): at the rear bar
     # straight ahead; on a side handle (the sled to the runner's right when they run on its left) one hand behind
     # the other on the grip that points back along the sled
@@ -351,13 +352,14 @@ def bobber_actions(sk):
             ready[i + 1] = {"ik_foot.L": (0.14, 0.28, ank, 0, 6), "ik_foot.R": (-0.14, -0.3, ank, -20, 6), "ikw.L": 1.0, "ikw.R": 1.0,
                             "root": (0.0, 0.1, -0.3 - 0.01 * br), "hips": (48, twist * 0.5, 0), "spine": (20, twist, lean),
                             "chest": (12 + 1.5 * br, twist * 0.5, 0), "neck": (-34, -twist, 0), "head": (-30, -twist, 0),
-                            "ik_hand.L": hl, "ik_hand.R": hr, "ikh.L": 1.0, "ikh.R": 1.0, "hand.L": (0, 0, 0), "hand.R": (0, 0, 0)}
+                            "ik_hand.L": hl, "ik_hand.R": hr, "ikh.L": 0.0 if suffix == "_l" else 1.0, "ikh.R": 0.0 if suffix == "_r" else 1.0, "hand.L": (0, 0, 0), "hand.R": (0, 0, 0),
+                            "arm.L": (18, 0, 14), "arm.R": (18, 0, 14), "forearm.L": (52, 0, 0), "forearm.R": (52, 0, 0)}
         # the push: sprinting bent low beside or behind the sled, the hands staying on the grip as the body drives
         base = {"hips": (46, twist * 0.5, 0), "spine": (20, twist, lean), "chest": (12, twist * 0.5, 0), "neck": (-36, -twist, 0),
-                "head": (-30, -twist, 0), "ik_hand.L": hl, "ik_hand.R": hr, "ikh.L": 1.0, "ikh.R": 1.0, "root": (0, 0.16, 0)}
+                "head": (-30, -twist, 0), "ik_hand.L": hl, "ik_hand.R": hr, "ikh.L": 0.0 if suffix == "_l" else 1.0, "ikh.R": 0.0 if suffix == "_r" else 1.0, "root": (0, 0.16, 0)}
         push = gait(sk, 16, 2.6, 0.36, lift=0.18, lift_at=0.4, strike=6.0, push=40.0, bob=-0.05, drop=-0.2, toe_out=2.0,
-                    pelvis_yaw=5.0, pelvis_roll=3.0, sway=0.006, shoulder_yaw=3.0, lean=6.0, arm_swing=0.0, arm_out=0.0,
-                    elbow=0.0, elbow_swing=0.0, base=base, step=2)
+                    pelvis_yaw=5.0, pelvis_roll=3.0, sway=0.006, shoulder_yaw=3.0, lean=6.0, arm_swing=34.0 if suffix else 0.0, arm_out=8.0 if suffix else 0.0,
+                    elbow=70.0 if suffix else 0.0, elbow_swing=12.0 if suffix else 0.0, base=base, step=2)
         acts["ready" + suffix] = Anim(ready, loop=True)
         acts["push" + suffix] = push
     # seated in the sled: on its floor, knees up, feet forward; the pilot upright with the hands on the steering

@@ -46,11 +46,21 @@ void fragment() {
 		arcs = max(arcs, (1.0 - smoothstep(w * 0.5, w * 1.5, abs(y))) * min(1.0, 0.012 / w * 1.6) * step(0.3, off) * smoothstep(0.0, 0.1, fract(r.x + off)) * smoothstep(1.0, 0.75, fract(r.x + off)));
 	}
 	cut = max(cut * 0.75, arcs);
-	col = mix(col, vec3(0.93, 0.95, 0.97), cut * 0.7);
+	col = mix(col, vec3(0.93, 0.95, 0.97), cut * 0.5);
 	ALBEDO = col * 0.86;
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
 	SPECULAR = 0.38;
 	ROUGHNESS = clamp(0.09 + 0.2 * bloom + 0.45 * cut + 0.1 * fine - 0.05 * fres, 0.04, 1.0);
 	vec2 s = (texture(t_packed, p * 0.23).rg - 0.5) * 0.035 + (grain.rg - 0.5) * 0.03 * (1.0 + cut * 3.0);
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(vec3(-s.x, 1.0, -s.y)), 0.0)).xyz);
+}
+
+// The lamp's own mirror image is spread by the scarred surface into a broad glitter path, never a burnt slab.
+void light() {
+	float d = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
+	DIFFUSE_LIGHT += d * ATTENUATION * LIGHT_COLOR / PI;
+	vec3 h = normalize(LIGHT + VIEW);
+	float s = pow(clamp(dot(NORMAL, h), 0.0, 1.0), mix(700.0, 60.0, clamp(ROUGHNESS * 1.7, 0.0, 1.0)));
+	float f = 0.04 + 0.96 * pow(1.0 - clamp(dot(VIEW, h), 0.0, 1.0), 5.0);
+	SPECULAR_LIGHT += s * f * ATTENUATION * LIGHT_COLOR * mix(1.6, 0.04, clamp(ROUGHNESS * 2.0, 0.0, 1.0));
 }

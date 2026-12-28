@@ -53,11 +53,11 @@ void fragment() {
 	vec2 s1 = strokes(vec2(across - 0.25, UV.y), 1.0);
 	vec2 s2 = strokes(vec2(across + 0.35, UV.y + 1.1), 5.0);
 	vec2 st = (s1 + s2 * 0.7) * edge;
-	vec2 slope = (a.rg - 0.5) * 0.9 + (b.rg - 0.5) * 0.5;
+	vec2 slope = (a.rg - 0.5) * 0.5 + (b.rg - 0.5) * 0.5;
 	slope = mix((f.rg - 0.5) * 1.3, slope, edge);
 	slope.x += cos(ph) * 0.55 * rib * seen;
 	slope.y -= st.y * 0.16;
-	float low = clamp(0.5 - a.b, 0.0, 0.5) + st.x * 0.2 + rib * (0.5 - 0.5 * sin(ph)) * 0.25 * seen;
+	float low = clamp(0.5 - a.b, 0.0, 0.5) * 0.45 + st.x * 0.2 + rib * (0.5 - 0.5 * sin(ph)) * 0.25 * seen;
 	vec3 col = mix(tint, shade, clamp(low * 1.1 + trod * 0.12, 0.0, 1.0));
 	ALBEDO = col * (0.94 + 0.1 * broad);
 	ROUGHNESS = mix(0.85, 0.5, clamp(trod * 0.5 + st.x * 0.6, 0.0, 1.0));

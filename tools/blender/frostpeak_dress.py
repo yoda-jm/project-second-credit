@@ -420,7 +420,7 @@ def dress(kind, sk):
         for s_ in (1, -1):
             a = 1.32
             sphere(0.013, (s_ * (R[0] + 0.021) * math.sin(a), c.y + 0.004 - (R[1] + 0.021) * math.cos(a), cz + 0.02), "head", frame, (0.6, 1, 1), 16, 10)
-        box((0.004, 0.1, 0.012), (0, c.y + 0.05, hi[2] + 0.036), "head", frame, bevel=0.002)
+        box((0.004, 0.1, 0.012), (0, c.y + 0.05, hi[2] + (0.036 if kind != "bobber" else 0.02)), "head", frame, bevel=0.002)
     # bibs: the chest's own surface again, over the suit, cut straight
     if kind in ("jumper", "biathlete"):
         bib = mat("bib", (0.95, 0.95, 0.95), 0.75)

@@ -65,7 +65,7 @@ void fragment() {
 	vec2 d = m.rg * 2.0 - 1.0;
 	float dz = sqrt(max(0.05, 1.0 - dot(d, d)));
 	NORMAL = normalize((VIEW_MATRIX * vec4(bx * d.x + by * d.y + bz * dz, 0.0)).xyz);
-	vec3 dye = mix(mix(vec3(1.0), hat * 1.2, smoothstep(0.2, 0.45, m.b)), coat * 1.2, smoothstep(0.62, 0.88, m.b));
+	vec3 dye = mix(mix(vec3(1.0), hat * 1.2, smoothstep(0.08, 0.17, m.b) * step(fract(uv.y * 12.0), 0.42)), coat * 1.2, smoothstep(0.55, 0.85, m.b));
 	ALBEDO = c.rgb * dye;
 	ROUGHNESS = 0.9;
 	LIGHT_VERTEX = VERTEX + (VIEW_MATRIX * vec4(bz, 0.0)).xyz * dz * 0.18;

@@ -323,7 +323,7 @@ func _stadium() -> void:
 
 func _range() -> void:
 	var mat_c := BiathlonCourse.mat()
-	var wood := Pbr.local("planks", Color(0.72, 0.52, 0.34), 0.8)
+	var wood := FrostPhoto.surface("vinyl", Color(0.13, 0.15, 0.17))   # rubber mats
 	var steel := Pbr.material("metal", Color(0.3, 0.33, 0.36), 0.7, 0.8, 0.5)
 	var dark := v._flat(Color(0.08, 0.09, 0.1), 0.6)
 	var white := v._flat(Color(0.96, 0.96, 0.97), 0.45)
@@ -488,4 +488,4 @@ func _woods() -> void:
 			far.append(xf)
 	# the trees lining the course in full (seen close, casting shadows), the woods behind as light cones
 	v._forest(near, 96, true, 600.0)
-	v._forest_far(far)
+	v._forest_far(far, height)

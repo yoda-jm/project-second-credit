@@ -6,7 +6,7 @@ render_mode unshaded, blend_mul, depth_draw_never, cull_disabled, shadows_disabl
 uniform sampler2D t_col : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec3 away = vec3(1.0, 0.0, 0.0);   // where shadows fall, level
 uniform float stretch = 2.7;               // their length for a height of 1
-uniform vec3 dark : source_color = vec3(0.62, 0.70, 0.83);
+uniform vec3 dark : source_color = vec3(0.66, 0.71, 0.79);
 varying flat float row;
 varying float fade;
 

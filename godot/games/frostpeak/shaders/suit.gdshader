@@ -85,6 +85,7 @@ void fragment() {
 			col = mix(col, white, digits(vec2(mx, z - 1.235), 0.11) * (front ? 0.0 : 1.0));
 			col = mix(col, white, word(vec2(mx, z - 1.29), 0.2) * (front ? 1.0 : 0.0));
 		} else if (kind == 3) {
+			yoke = over(z - 1.295);
 			col = mix(col, white, yoke);
 			col = mix(col, white, digits(vec2(mx, z - 1.2), 0.13));
 		} else {
@@ -125,7 +126,7 @@ void fragment() {
 	col *= 1.0 - 0.55 * seam;
 	col *= 0.93 + 0.14 * grain.r + weave * 0.07;
 	col *= 1.0 - 0.25 * k * clamp(length(f1) * 1.4, 0.0, 1.0);
-	col = mix(vec3(dot(col, vec3(0.3, 0.55, 0.15))), col, 0.72);      // dyed cloth, not light
+	col = mix(vec3(dot(col, vec3(0.3, 0.55, 0.15))), col, 0.6);      // dyed cloth, not light
 	ALBEDO = col * 0.66;
 	ROUGHNESS = clamp(mix(0.85, 0.36, sheen) + (grain.g - 0.5) * 0.2 + seam * 0.3, 0.1, 1.0);
 	SPECULAR = mix(0.3, 0.55, sheen);

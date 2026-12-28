@@ -344,8 +344,8 @@ func _forest(xforms: Array[Transform3D], seed: int, shadows := false, vis_end :=
 
 
 ## Far woods (mountain flanks, the back of the hill): photographs only.
-func _forest_far(xforms: Array[Transform3D]) -> void:
-	FrostPhoto.forest(_into, xforms, 5, false, false)
+func _forest_far(xforms: Array[Transform3D], ground := Callable()) -> void:
+	FrostPhoto.forest(_into, xforms, 5, false, false, 0.0, ground, _to_sun)
 
 
 func _flag(pos: Vector3, cols: Array, size := Vector2(2.0, 1.3), yaw := 0.0) -> MeshInstance3D:
@@ -547,12 +547,12 @@ func _build_world() -> void:
 	_sun.basis = Basis.looking_at(-_to_sun, Vector3.UP)
 	_sun.light_color = Color(1.0, 0.92, 0.82)
 	_sun.light_energy = 2.3
-	_sun.light_specular = 0.4
-	_sun.light_angular_distance = 0.45  # a soft penumbra that widens away from the caster: sharp at the feet
+	_sun.light_specular = 0.3
+	_sun.light_angular_distance = 0.0  # (a width here speckles the half-shadows)
 	_sun.shadow_enabled = true
 	_sun.shadow_bias = 0.03
 	_sun.shadow_normal_bias = 0.9
-	_sun.shadow_blur = 1.0
+	_sun.shadow_blur = 1.4
 	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	_sun.directional_shadow_blend_splits = true
 	_shadow_range(SHADOW_FAR)

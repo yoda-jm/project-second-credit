@@ -501,6 +501,8 @@ func _slope() -> void:
 			v._box(root, pts[i] + Vector3(0, 4.8, 0), Vector3(0.22, 9.8, 0.22), steel)
 	# distance boards on posts beside the fences: blue every 10 m, the K point red, the hill size green
 	for d in range(50, 141, 10):
+		if d == int(SkiHill.K):
+			continue
 		_distance_board(d, Color(0.95, 0.95, 0.97), Color(0.1, 0.2, 0.6), steel)
 	_distance_board(int(SkiHill.K), Color(0.85, 0.1, 0.12), Color.WHITE, steel, "K")
 	_distance_board(int(SkiHill.HS), Color(0.1, 0.55, 0.25), Color.WHITE, steel, "HS")

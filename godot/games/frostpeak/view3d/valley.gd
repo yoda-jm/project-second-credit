@@ -474,10 +474,7 @@ func _build_river() -> void:
 	while x <= 1250.0:
 		pts.append(Vector3(x, 0.05, river_z(x)))
 		x += 10.0
-	var ice := StandardMaterial3D.new()
-	ice.albedo_color = Color(0.58, 0.7, 0.8)
-	ice.roughness = 0.12
-	ice.metallic_specular = 0.8
+	var ice := FrostPhoto.snow({"packed": 0.5, "tint": Color(0.78, 0.825, 0.865), "shade": Color(0.6, 0.69, 0.76)})   # grey ice under blown snow
 	_lane(pts, 17.0, ice)
 	var bank := FrostPhoto.snow()
 	bank.set_shader_parameter("bump_scale", 0.6)
