@@ -3,8 +3,8 @@ shader_type spatial;
 // snow where machines have been (`packed`). Drifts a few metres wide shade it further off. Blue in the shade, a few glints in
 // the sun. In world space, so any mesh can wear it.
 
-uniform vec3 tint : source_color = vec3(0.93, 0.945, 0.965);
-uniform vec3 shade : source_color = vec3(0.8, 0.85, 0.93);
+uniform vec3 tint : source_color = vec3(0.89, 0.91, 0.94);
+uniform vec3 shade : source_color = vec3(0.81, 0.85, 0.915);
 uniform float bump_scale = 0.35;
 uniform float sparkle = 1.0;
 uniform float packed = 0.0;  // 0 as it fell, 1 rolled hard
@@ -51,7 +51,7 @@ void fragment() {
 	s = mix(s, (k.rg - 0.5) * 1.1 * fine + (b.rg - 0.5) * 0.35 * mid, rolled) * (bump_scale / 0.35);
 	float hollow = mix(mix(0.55, a.b, fine) * 0.4 + b.b * 0.35 + far_b.b * 0.25, k.b * 0.6 + 0.3, rolled);
 	vec3 col = mix(shade, tint, smoothstep(0.1, 0.75, hollow * 0.7 + broad * 0.5));
-	col *= mix(0.9, 1.0, smoothstep(0.15, 0.6, hollow)) * mix(1.0, 0.93, rolled);
+	col *= mix(0.96, 1.0, smoothstep(0.15, 0.6, hollow)) * mix(1.0, 0.93, rolled);
 	float painted = 0.0;
 	if (mark_rect.z != 0.0) {
 		vec3 mp = mark_local ? vec3(dot(wpos - mark_o, mark_x), 0.0, dot(wpos - mark_o, mark_z)) : wpos;
@@ -78,7 +78,7 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(bn, 0.0)).xyz);
 	ROUGHNESS = mix(mix(0.82, 0.6, rolled), 0.12, clamp(facet, 0.0, 1.0));
 	SPECULAR = 0.3;
-	AO = mix(0.7, 1.0, smoothstep(0.1, 0.6, hollow));
+	AO = mix(0.9, 1.0, smoothstep(0.1, 0.6, hollow));
 	// light goes a little way in: the shade side of a ripple is never quite dark
 	BACKLIGHT = vec3(0.05, 0.065, 0.085);
 }

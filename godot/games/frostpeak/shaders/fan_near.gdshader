@@ -7,6 +7,7 @@ uniform sampler2D t_folds : filter_linear_mipmap, repeat_enable;
 uniform float far_cut = 13.0;
 uniform float hop = 1.0;
 varying flat vec3 dye;
+varying float shade;
 varying flat float seen;
 varying vec3 rest;
 
@@ -16,8 +17,9 @@ void vertex() {
 	rest = VERTEX;
 	VERTEX.x += sin(t * 1.3) * 0.012 * VERTEX.y;
 	VERTEX.y += 0.012 * hop * abs(sin(t * 7.0));
+	shade = COLOR.a;
 	dye = part == 0 ? COLOR.rgb : (part == 1 ? INSTANCE_CUSTOM.rgb : vec3(1.0));
-	seen = 1.0 - smoothstep(far_cut - 1.5, far_cut + 1.5, distance(MODEL_MATRIX[3].xyz + vec3(0.0, 1.04, 0.0), INV_VIEW_MATRIX[3].xyz));
+	seen = 1.0 - smoothstep(far_cut - 0.25, far_cut + 0.25, distance(MODEL_MATRIX[3].xyz + vec3(0.0, 1.04, 0.0), INV_VIEW_MATRIX[3].xyz));
 }
 
 void fragment() {
@@ -25,10 +27,13 @@ void fragment() {
 		discard;
 	}
 	ALBEDO = part == 2 ? texture(t_skin, UV).rgb * vec3(1.03, 0.9, 0.88) : (part == 3 ? own : dye * 0.95);
+	float ao = mix(0.32, 1.0, smoothstep(0.05, 0.85, shade));
+	ALBEDO *= mix(1.0, ao, 0.75);
+	AO = ao;
 	vec2 f = texture(t_folds, vec2(rest.x + rest.z, rest.y) * vec2(2.4, 5.0)).rg - 0.5;
 	if (part != 2) {
 		vec3 up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
-		NORMAL = normalize(NORMAL - up * f.y * 0.7 - cross(up, NORMAL) * f.x * 0.7);
+		NORMAL = normalize(NORMAL - up * f.y * 1.1 - cross(up, NORMAL) * f.x * 1.1);
 	}
 	ROUGHNESS = part == 2 ? 0.55 : 0.88;
 	SPECULAR = 0.3;

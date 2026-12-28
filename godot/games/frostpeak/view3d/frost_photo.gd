@@ -84,7 +84,8 @@ static func forest(into: Node3D, xforms: Array[Transform3D], seed: int, close: b
 			cells[key] = []
 		var r := rng.randf()
 		var kind := 0 if r < 0.36 else (1 if r < 0.62 else (2 if r < 0.76 else 3))
-		var b := x.basis.scaled(Vector3(TREE_SCALE, TREE_SCALE * rng.randf_range(0.9, 1.15), TREE_SCALE))
+		var tall := TREE_SCALE * rng.randf_range(0.78, 1.25)
+		var b := x.basis.scaled(Vector3(lerpf(TREE_SCALE, tall, 0.4), tall, lerpf(TREE_SCALE, tall, 0.4)))
 		cells[key].append([kind, Transform3D(b, x.origin)])
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE
@@ -140,12 +141,34 @@ static var _worn := {}
 ## Dresses an athlete (tools/blender/frostpeak_dress.py) in its nation's two colours, with its number and a face.
 static func wear(n: Node3D, col: Color, accent: Color, number: int, face: int) -> void:
 	for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+		if str(mi.name).begins_with("bob_") or str(mi.name).begins_with("bobsled"):
+			_paint_bob(mi, col, accent, number)
+			continue
 		var kind: int = KINDS.get(str(mi.name), KINDS.get(str(mi.mesh.resource_name).get_slice("_", 0), 0))
 		for i in mi.mesh.get_surface_count():
 			var mat := mi.mesh.surface_get_material(i)
 			var m := _wear_material(str(mat.resource_name) if mat else "", kind, col, accent, number, face)
 			if m:
 				mi.set_surface_override_material(i, m)
+
+
+## A bobsled in its crew's colours: lacquer, carbon, steel.
+static func _paint_bob(mi: MeshInstance3D, col: Color, accent: Color, number: int) -> void:
+	for i in mi.mesh.get_surface_count():
+		var mat := mi.mesh.surface_get_material(i)
+		var part := str(mat.resource_name) if mat else ""
+		if part == "suit":
+			var s := _shader("gear")
+			s.set_shader_parameter("base", col)
+			s.set_shader_parameter("accent", accent)
+			s.set_shader_parameter("kind", 2)
+			s.set_shader_parameter("number", float(number))
+			s.set_shader_parameter("t_marks", load(T + "suit_marks.png"))
+			mi.set_surface_override_material(i, s)
+		elif part == "runner" or part == "steel":
+			mi.set_surface_override_material(i, _plain(Color(0.7, 0.71, 0.73), 0.18, 1.0))
+		elif part == "dark_steel":
+			mi.set_surface_override_material(i, _plain(Color(0.16, 0.165, 0.175), 0.42, 0.9))
 
 
 static func _wear_material(part: String, kind: int, col: Color, accent: Color, number: int, face: int) -> Material:
@@ -160,7 +183,7 @@ static func _wear_material(part: String, kind: int, col: Color, accent: Color, n
 			s.set_shader_parameter("accent", accent)
 			s.set_shader_parameter("number", float(number))
 			s.set_shader_parameter("kind", {"bib": 4, "suit_accent": 5}.get(part, kind))
-			s.set_shader_parameter("sheen", 0.15 if part == "bib" else [0.8, 0.3, 0.5, 0.75][kind])
+			s.set_shader_parameter("sheen", 0.15 if part == "bib" else [0.55, 0.15, 0.35, 0.5][kind])
 			s.set_shader_parameter("bulk", 0.9 if part == "bib" else [0.35, 1.5, 0.6, 0.45][kind])
 			s.set_shader_parameter("t_marks", load(T + "suit_marks.png"))
 			s.set_shader_parameter("t_folds", load(T + "folds.jpg"))

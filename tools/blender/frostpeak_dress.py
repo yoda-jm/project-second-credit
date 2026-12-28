@@ -394,7 +394,7 @@ def dress(kind, sk):
     if kind in ("jumper", "biathlete"):
         bib = mat("bib", (0.95, 0.95, 0.95), 0.75)
         low = 1.06 if kind == "jumper" else 1.0
-        k = np.isin(bone, ["chest", "spine", "hips", "clavicle.L", "clavicle.R", "neck", "arm.L", "arm.R"]) & (V[:, 2] > low - 0.05) & (V[:, 2] < 1.56) & (np.abs(V[:, 0]) < 0.2) & (~np.isin(bone, ["arm.L", "arm.R"]) | (V[:, 2] > 1.35))
+        k = np.isin(bone, ["chest", "spine", "hips", "clavicle.L", "clavicle.R", "neck"]) & (V[:, 2] > low - 0.05) & (V[:, 2] < 1.56) & (np.abs(V[:, 0]) < 0.2)
         o = b.mesh("bib", k, bib)
         _soften(o, 7)
         _swell(o, lambda p: LOOSE[kind] + 0.006)

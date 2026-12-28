@@ -43,8 +43,8 @@ void vertex() {
 	bx = normalize(vec3(flat_to.y, 0.0, -flat_to.x));
 	by = cross(bz, bx);
 	size = h * 1.04;
-	vec3 w = mid + bx * VERTEX.x * size * 0.5 + by * VERTEX.y * size;
-	seen = near_cut > 0.0 && !IN_SHADOW_PASS ? smoothstep(near_cut - 5.0, near_cut + 5.0, dist) : 1.0;
+	vec3 w = mid + bx * VERTEX.x * size * 0.5 * length(MODEL_MATRIX[0].xyz) / k + by * VERTEX.y * size;
+	seen = near_cut > 0.0 && !IN_SHADOW_PASS ? smoothstep(near_cut - 1.5, near_cut + 1.5, dist) : 1.0;
 	if (seen <= 0.0) {
 		w = o;
 	}
@@ -73,8 +73,8 @@ void fragment() {
 	float dz = sqrt(max(0.05, 1.0 - dot(d, d)));
 	NORMAL = normalize((VIEW_MATRIX * vec4(bx * d.x + by * d.y + bz * dz, 0.0)).xyz);
 	float ao = mix(0.35, 1.0, m.b);
-	float white = smoothstep(0.12, 0.5, c.g);
-	ALBEDO = mix(c.rgb * vec3(0.5, 0.56, 0.5), c.rgb, white) * tint * mix(shade, 1.0, white) * mix(0.7, 1.0, ao) * mix(1.0, 0.7, lod);
+	float white = smoothstep(0.08, 0.32, c.g);
+	ALBEDO = mix(c.rgb * vec3(0.52, 0.64, 0.6), c.rgb * vec3(0.9, 0.95, 1.0), white) * tint * mix(shade, 1.0, white) * mix(0.7, 1.0, ao) * mix(1.0, 1.15, lod);
 	AO = ao;
 	AO_LIGHT_AFFECT = 0.4;
 	ROUGHNESS = 0.9;

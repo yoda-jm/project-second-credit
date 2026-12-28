@@ -290,12 +290,14 @@ func _crowd(xforms: Array[Transform3D], seed: int, hop := 1.0, shadows := true) 
 	var hats: Array[Color] = []
 	for i in xforms.size():
 		var c: Color = COATS[rng.randi() % COATS.size()]
+		if rng.randf() < 0.55:   # most winter coats are dark
+			c = [Color(0.05, 0.05, 0.06), Color(0.07, 0.09, 0.15), Color(0.16, 0.17, 0.18), Color(0.13, 0.12, 0.09), Color(0.2, 0.16, 0.12)][rng.randi() % 5]
 		coats.append(c.lerp(Color(c.v, c.v, c.v) * 0.6, rng.randf_range(0.1, 0.4)).darkened(rng.randf_range(0.0, 0.35)))
 		if rng.randf() < 0.3:   # a nation's colours
 			var fl: Array = Competition.NATIONS[rng.randi() % Competition.NATIONS.size()]["flag"]
 			hats.append((fl[rng.randi() % fl.size()] as Color).darkened(0.15))
 		else:
-			hats.append(HATS[rng.randi() % HATS.size()].darkened(rng.randf_range(0.1, 0.5)))
+			hats.append(HATS[rng.randi() % HATS.size()].darkened(rng.randf_range(0.2, 0.8)))
 	FrostPhoto.crowd(_into, xforms, coats, hats, seed, hop, shadows)
 
 
@@ -470,7 +472,7 @@ func _build_world() -> void:
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	# graded like a winter broadcast: crisp, a little contrast, cool shadows and warm highlights
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 0.66
+	env.tonemap_exposure = 0.62
 	env.tonemap_white = 6.0
 	env.glow_enabled = true
 	env.glow_intensity = 0.3
@@ -508,7 +510,7 @@ func _build_world() -> void:
 	_sun.basis = Basis.looking_at(-_to_sun, Vector3.UP)
 	_sun.light_color = Color(1.0, 0.92, 0.82)
 	_sun.light_energy = 2.3
-	_sun.light_angular_distance = 0.9  # a soft penumbra that widens away from the caster: sharp at the feet
+	_sun.light_angular_distance = 0.45  # a soft penumbra that widens away from the caster: sharp at the feet
 	_sun.shadow_enabled = true
 	_sun.shadow_bias = 0.03
 	_sun.shadow_normal_bias = 0.9

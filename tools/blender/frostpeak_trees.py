@@ -20,7 +20,7 @@ UNIT = 0.00125  # metres a thousandth: the big sprig is 47 cm long
 VIEWS, RISES = 8, (6.0, 42.0)
 CELL = (320, 640)
 TREES = [  # name, height, reach of the lowest boughs, whorls, snow, seed
-    ("a", 11.0, 2.4, 34, 0.62, 3), ("b", 12.5, 1.7, 42, 0.5, 11), ("c", 9.0, 2.1, 27, 0.75, 23), ("d", 12.0, 2.05, 37, 0.36, 31)]
+    ("a", 11.0, 2.35, 25, 0.62, 3), ("b", 12.5, 1.5, 33, 0.5, 11), ("c", 9.0, 2.2, 19, 0.75, 23), ("d", 12.0, 2.0, 28, 0.36, 31)]
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
@@ -63,8 +63,11 @@ def material(name, kind):
         ramp.inputs[1].default_value, ramp.inputs[2].default_value = 0.52, 0.64
         ramp.inputs[4].default_value = 0.8
         L(noise.outputs[0], ramp.inputs[0])
+        nz = N("SeparateXYZ"); L(geo.outputs["Normal"], nz.inputs[0])      # only on what faces up
+        flat = N("MapRange"); L(nz.outputs[2], flat.inputs[0]); flat.inputs[1].default_value, flat.inputs[2].default_value = 0.35, 0.8
+        dust = N("Math", operation="MULTIPLY"); L(ramp.outputs[0], dust.inputs[0]); L(flat.outputs[0], dust.inputs[1])
         mix = N("MixRGB")
-        L(ramp.outputs[0], mix.inputs[0]); L(hs.outputs[0], mix.inputs[1])
+        L(dust.outputs[0], mix.inputs[0]); L(hs.outputs[0], mix.inputs[1])
         mix.inputs[2].default_value = (0.78, 0.82, 0.88, 1)
         col, alpha = mix.outputs[0], al.outputs[0]
     elif kind == "bark":
@@ -225,21 +228,23 @@ def plan(h, reach, whorls, snow, seed):
     """Every bough's place: (which, matrix)."""
     rng = random.Random(seed)
     out = []
-    z0 = 0.09 * h
+    z0 = 0.07 * h
+    lean = [rng.uniform(0.82, 1.12) for _ in range(5)]   # one side fuller than the other
     for w in range(whorls):
         t = w / (whorls - 1)
         z = z0 + (h * 0.965 - z0) * (1 - (1 - t) ** 1.42)
-        l = reach * ((1 - t) ** 0.95) * (0.72 + 0.28 * min(1, t * 9)) + 0.09
+        u = (h * 0.965 - z) / (h * 0.965 - z0)     # how far below the tip: a straight-sided spire, thin at the top
+        l = (reach * u ** 0.88 * (0.78 + 0.22 * min(1, t * 9)) + 0.05) * rng.uniform(0.8, 1.12)
         n = 8 if t < 0.55 else (9 if t < 0.9 else 7)
         a0 = rng.uniform(0, 6.28)
         for k in range(n):
-            ll = l * rng.uniform(0.78, 1.14)
-            if rng.random() < 0.04:
+            ll = l * rng.uniform(0.72, 1.16) * lean[k * 5 // n]
+            if rng.random() < 0.09:
                 continue
             pair = 0 if ll > 1.65 else (2 if ll > 0.85 else 4)
             which = pair + (0 if rng.random() < snow else 1)
             s = ll / BOUGHS[which][3]
-            pitch = math.radians(-14 + 52 * t ** 1.3 + rng.uniform(-7, 7))   # low boughs hang, the top ones reach up
+            pitch = math.radians(-22 + 66 * t ** 1.6 + rng.uniform(-7, 7))   # low boughs hang, the top ones reach up
             m = Matrix.Translation((0, 0, z + rng.uniform(-0.12, 0.12))) @ Matrix.Rotation(a0 + 6.283 * k / n + rng.uniform(-.25, .25), 4, "Z") @ Matrix.Rotation(-pitch, 4, "Y") @ Matrix.Rotation(rng.uniform(-.2, .2), 4, "X") @ Matrix.Diagonal((s, s, s, 1))
             out.append((which, m))
     return out

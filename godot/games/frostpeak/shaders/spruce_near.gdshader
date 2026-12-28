@@ -20,7 +20,7 @@ float h1(vec2 p) {
 void vertex() {
 	vec3 o = MODEL_MATRIX[3].xyz;
 	float dist = distance(INV_VIEW_MATRIX[3].xyz, o + vec3(0.0, length(MODEL_MATRIX[1].xyz) * 5.5, 0.0));
-	seen = 1.0 - smoothstep(far_cut - 5.0, far_cut + 5.0, dist);
+	seen = 1.0 - smoothstep(far_cut - 1.5, far_cut + 1.5, dist);
 	float r = length(VERTEX.xz);
 	deep = smoothstep(0.0, 1.0, r / max(0.3, 2.3 * (1.0 - VERTEX.y / 12.0)));
 	// the boughs stir a little in the wind
@@ -48,8 +48,8 @@ void fragment() {
 	float below = FRONT_FACING ? 0.0 : 1.0;
 	float ao = mix(0.35, 1.0, deep) * mix(0.55, 1.0, texture(t_nrm, UV).b);
 	NORMAL = normalize(FRONT_FACING ? NORMAL : -NORMAL);
-	float white = smoothstep(0.12, 0.5, c.g);
-	ALBEDO = mix(c.rgb * vec3(0.5, 0.56, 0.5), c.rgb, white) * mix(shade, 1.0, white) * mix(1.0, 0.45, below * 0.8) * mix(0.6, 1.0, ao);
+	float white = smoothstep(0.08, 0.32, c.g);
+	ALBEDO = mix(c.rgb * vec3(0.52, 0.64, 0.6), c.rgb * vec3(0.9, 0.95, 1.0), white) * mix(shade, 1.0, white) * mix(1.0, 0.45, below * 0.8) * mix(0.6, 1.0, ao);
 	AO = ao;
 	AO_LIGHT_AFFECT = 0.5;
 	ROUGHNESS = 0.9;

@@ -251,7 +251,7 @@ func _build_floor() -> void:
 	rng.seed = 12
 	var trees: Array[Transform3D] = []
 	var rocks: Array[Transform3D] = []
-	for i in 7000:
+	for i in 4200:
 		var a := rng.randf() * TAU
 		var rr := sqrt(rng.randf_range(0.03, 1.0)) * 1000.0
 		var clump := _lo.get_noise_2d(cos(a) * rr * 1.7 + 500.0, sin(a) * rr * 1.7)
@@ -268,6 +268,10 @@ func _build_floor() -> void:
 			continue
 		p.y = height(p.x, p.z)
 		trees.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(1.5, 3.2)), p))
+		for j in rng.randi() % 4:   # young ones round their parent
+			var q := p + Vector3(rng.randf_range(-9.0, 9.0), 0.0, rng.randf_range(-9.0, 9.0))
+			q.y = height(q.x, q.z)
+			trees.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.5, 1.6)), q))
 		if rng.randf() < 0.08:
 			rocks.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(1, rng.randf_range(0.6, 1.2), 1) * rng.randf_range(1.0, 3.0)), p + Vector3(rng.randf_range(-8, 8), -0.2, rng.randf_range(-8, 8))))
 	v._forest(trees, 3)

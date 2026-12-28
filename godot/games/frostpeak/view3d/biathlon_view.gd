@@ -173,7 +173,7 @@ func path_point(b: Biathlon, d: float) -> Vector3:
 	else:
 		off = 1.0 - smoothstep(at + 0.5, at + 16.0, d)
 	p.z -= off * BiathlonCourse.MAT_OFF
-	p.y = venue.height(p.x, p.z)
+	p.y = venue.height(p.x, p.z) + lerpf(0.07, 0.03, off)   # on the groomed snow, not in it
 	return p
 
 

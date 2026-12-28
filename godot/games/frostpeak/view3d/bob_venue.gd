@@ -335,7 +335,7 @@ func tv_spot(name: String) -> Vector3:
 # ------------------------------------------------------------------ the start
 
 func _start() -> void:
-	var wood := Pbr.local("planks", Color(0.7, 0.5, 0.35), 0.8)
+	var wood := FrostPhoto.surface("steel", Color(0.42, 0.45, 0.48))
 	var roof: Material = FrostPhoto.part("roof")
 	var steel := Pbr.material("metal", Color(0.3, 0.33, 0.36), 0.7, 0.8, 0.5)
 	# the roof over the start ramp: timber posts either side, a shallow pitched roof with snow on it
@@ -344,8 +344,15 @@ func _start() -> void:
 		for side in [-1.0, 1.0]:
 			var f := frame(s, side * (outer(s, side) + 0.4))
 			f.origin.y = maxf(f.origin.y, valley.height(f.origin.x, f.origin.z))
-			var post := v._box(root, f.origin + Vector3(0, 2.1, 0), Vector3(0.22, 4.2, 0.22), wood)
+			var post := v._box(root, f.origin + Vector3(0, 2.1, 0), Vector3(0.16, 4.2, 0.16), wood)
 			post.basis = f.basis
+			var heap := v._box(root, f.origin, Vector3.ONE, v._snow_mat)   # snow piled round its foot
+			var ball := SphereMesh.new()
+			ball.radius = 0.5
+			ball.height = 1.0
+			ball.material = v._snow_mat
+			heap.mesh = ball
+			heap.scale = Vector3(0.9, 0.16, 0.8)
 		s += 5.5
 	for side in [-1.0, 1.0]:
 		var mid := frame(5.0, side * 1.25, 4.45)
@@ -363,7 +370,8 @@ func _start() -> void:
 	# the timing eyes at the start line
 	_eye(BobTrack.START_LINE, steel)
 	for i in 3:
-		v._pole_flag(ground(hf.origin.x + 4.0 * i, hf.origin.z + 10.0), i + 2, PI)
+		var pf := frame(2.0 + 4.0 * i, -8.5)
+		v._pole_flag(ground(pf.origin.x, pf.origin.z), i + 2, PI)
 	# a few people round the start: coaches, officials, the other crews
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 131
@@ -576,7 +584,7 @@ func _woods() -> void:
 		p.y = valley.height(p.x, p.z)
 		if p.y < 1.0 and d > 60.0 and rng.randf() < 0.7:  # thinner on the valley floor
 			continue
-		var xf := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(1.5, 2.9)), p - Vector3(0, 0.3, 0))
+		var xf := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * lerpf(0.7, 3.0, sqrt(rng.randf()))), p - Vector3(0, 0.3, 0))
 		if d < 45.0:
 			if rng.randf() < 0.6:
 				(near_t if d < 24.0 else mid_t).append(xf)

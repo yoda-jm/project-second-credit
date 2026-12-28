@@ -642,17 +642,43 @@ def start_house():
 
 
 def boulder():
-    """A rock with a snow cap, for the forests and the valley edges."""
+    """A weathered block, broken along flat faces, snow lying thick on top of it."""
     rock = mat("rock_grey", (0.36, 0.36, 0.38), 0.9)
+    from mathutils import noise
     rng = random.Random(3)
-    k = Kit()
-    rings = []
-    for j, (z, r) in enumerate(((0.0, 1.0), (0.4, 1.1), (0.9, 0.95), (1.3, 0.6), (1.5, 0.15))):
-        rings.append([((r + rng.uniform(-0.15, 0.15)) * math.cos(2 * math.pi * i / 9) * 1.3,
-                       (r + rng.uniform(-0.15, 0.15)) * math.sin(2 * math.pi * i / 9), z + rng.uniform(-0.1, 0.1)) for i in range(9)])
-    k.rings(rock, rings, smooth=False)
-    k.rings(SNOW, [[(p[0] * 0.9, p[1] * 0.9, p[2] + 0.12) for p in rings[3]], [(p[0], p[1], p[2] + 0.1) for p in rings[4]]], smooth=True)
-    export(k.obj(), "boulder")
+    cuts = [(Vector((rng.gauss(0, 1), rng.gauss(0, 1), rng.gauss(0, 0.7))).normalized(), rng.uniform(0.62, 0.95)) for _ in range(17)]
+    objs = []
+    for snow in (False, True):
+        bm = bmesh.new()
+        bmesh.ops.create_icosphere(bm, subdivisions=5 if not snow else 4, radius=1.3)
+        for v in bm.verts:
+            p = v.co.copy()
+            for n, d in cuts:
+                over = p.dot(n) - d
+                if over > 0:
+                    p -= n * over
+            p += p.normalized() * (0.07 * noise.fractal(p * 2.3, 1.0, 2.0, 5) + 0.03 * abs(noise.noise(p * 5.0)))
+            v.co = Vector((p.x * 1.35, p.y, p.z * 0.85 + 0.45))
+        bm.normal_update()
+        if snow:
+            up = {v: v.normal.z + 0.25 * noise.noise(v.co * 2.0) for v in bm.verts}
+            for v in bm.verts:
+                v.co.z += 0.16 * max(0.0, min(1.0, (up[v] - 0.45) * 2.5)) - 0.05
+            bmesh.ops.delete(bm, geom=[v for v in bm.verts if up[v] < 0.4], context="VERTS")
+        me = bpy.data.meshes.new("rock")
+        bm.to_mesh(me)
+        bm.free()
+        me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
+        me.materials.append(SNOW if snow else rock)
+        o = bpy.data.objects.new("rock", me)
+        bpy.context.scene.collection.objects.link(o)
+        if not snow:
+            md = o.modifiers.new("d", "DECIMATE")
+            md.ratio = 0.15
+            bpy.context.view_layer.objects.active = o
+            bpy.ops.object.modifier_apply(modifier="d")
+        objs.append(o)
+    export(objs, "boulder")
 
 
 def bobsled():
@@ -668,7 +694,17 @@ def bobsled():
     rubber = mat("bumper", (0.04, 0.04, 0.04), 0.8)
     k = Kit()
 
-    def sell(w, top, bot, n=4.0, cnt=20, x0=0.0):
+    def fair(rows, per=5):
+        """More sections between the given ones, on a smooth curve."""
+        out = []
+        for i in range(len(rows) - 1):
+            p = [rows[max(i - 1, 0)], rows[i], rows[i + 1], rows[min(i + 2, len(rows) - 1)]]
+            for j in range(per):
+                t = j / per
+                out.append(tuple(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3) for a, b, c, d in zip(*p)))
+        return out + [rows[-1]]
+
+    def sell(w, top, bot, n=3.2, cnt=40, x0=0.0):
         """A closed superellipse section: half-width w, from bot to top."""
         zc = (top + bot) * 0.5
         h = (top - bot) * 0.5
@@ -681,13 +717,13 @@ def bobsled():
 
     # the nose: from the rounded tip back to the bulkhead in front of the pilot
     nose = []
-    for y, w, top, bot in ((-1.97, 0.06, 0.33, 0.2), (-1.93, 0.16, 0.4, 0.15), (-1.84, 0.24, 0.47, 0.13), (-1.68, 0.3, 0.53, 0.12),
-                           (-1.45, 0.33, 0.58, 0.12), (-1.2, 0.34, 0.61, 0.12), (-0.95, 0.34, 0.62, 0.12)):
+    for y, w, top, bot in fair([(-1.985, 0.02, 0.27, 0.23), (-1.97, 0.075, 0.325, 0.19), (-1.92, 0.15, 0.385, 0.155), (-1.82, 0.22, 0.45, 0.135), (-1.66, 0.28, 0.515, 0.12),
+                                (-1.45, 0.32, 0.57, 0.12), (-1.2, 0.34, 0.615, 0.12), (-1.02, 0.345, 0.66, 0.12), (-0.93, 0.345, 0.685, 0.12)]):
         nose.append([(x, y, z) for x, _, z in sell(w, top, bot)])
     k.rings(shell, nose)
     # the tub: a thick U, open on top, its rim dipping towards the tail
 
-    def ush(w, rim, bot, n=4.0, cnt=11, th=0.025):
+    def ush(w, rim, bot, n=4.0, cnt=23, th=0.025):
         outer = []
         inner = []
         for i in range(cnt):
@@ -699,27 +735,30 @@ def bobsled():
             inner.append(((w - th) * ex, rim - (rim - bot - th) * ez))
         return outer + list(reversed(inner))
     tub = []
-    for y, w, rim in ((-0.97, 0.34, 0.6), (-0.6, 0.34, 0.56), (0.0, 0.335, 0.5), (0.8, 0.33, 0.46), (1.5, 0.31, 0.44),
-                      (1.8, 0.27, 0.43), (1.9, 0.22, 0.42)):
+    for y, w, rim in fair([(-0.95, 0.345, 0.64), (-0.6, 0.345, 0.57), (0.0, 0.34, 0.5), (0.8, 0.335, 0.46), (1.5, 0.315, 0.44),
+                      (1.8, 0.27, 0.43), (1.9, 0.22, 0.42)]):
         tub.append([(x, y, z) for x, z in ush(w, rim, 0.12)])
     k.rings(shell, tub, smooth=True)
     # the cockpit's coaming: a dark rim round the opening; the stripes along the sides; the bulkhead's top
     for sgn in (-1, 1):
-        k.tube(carbon, (sgn * 0.33, -0.95, 0.605), (sgn * 0.32, 1.1, 0.48), 0.022, segs=8)
-        k.tube(carbon, (sgn * 0.32, 1.1, 0.48), (sgn * 0.23, 1.88, 0.43), 0.02, segs=8)
-        for y0, y1, z0, z1 in ((-1.8, -0.95, 0.33, 0.36), (-0.95, 1.6, 0.36, 0.31)):
-            k.bar(stripe, (sgn * (0.3 if y0 < -1.5 else 0.345), y0, z0), (sgn * 0.345, y1, z1), 0.012, 0.07)
-        # the start number on each side
-        k.box(white, (sgn * 0.343, -0.35, 0.33), (0.01, 0.34, 0.16))
-        for i in range(2):
-            k.box(carbon, (sgn * 0.349, -0.43 + i * 0.16, 0.33), (0.008, 0.06, 0.12))
-    k.box(white, (0, -1.35, 0.585), (0.3, 0.5, 0.02), rx=0.12)   # a white panel on the nose
-    k.box(stripe, (0, -1.72, 0.49), (0.28, 0.2, 0.02), rx=0.35)
+        rim = fair([(-0.94, 0.333, 0.65), (-0.6, 0.333, 0.575), (0.0, 0.328, 0.505), (0.8, 0.323, 0.465), (1.5, 0.303, 0.445), (1.8, 0.258, 0.435), (1.89, 0.21, 0.425)], 3)
+        k.rings(carbon, [[(sgn * x + 0.021 * math.cos(q * 0.6283), y, z + 0.021 * math.sin(q * 0.6283)) for q in range(10)] for y, x, z in rim])
+        # a splitter along the foot of the cowling, a row of screws, the vent beside the pilot
+        k.bar(carbon, (sgn * 0.33, -1.55, 0.135), (sgn * 0.335, 1.6, 0.135), 0.03, 0.022)
+        for i in range(13):
+            k.ball(DARK_STEEL, (sgn * 0.3455, -0.88 + i * 0.19, 0.2), 0.0075, (0.5, 1, 1))
+        for i in range(3):
+            k.box(carbon, (sgn * 0.342, -1.1 + i * 0.05, 0.42), (0.012, 0.022, 0.09))
+    # the coaming's front edge and a low clear screen
+    arc = [math.pi * i / 16 for i in range(17)]
+    k.rings(carbon, [[((0.333 + 0.02 * math.cos(q * 0.6283)) * math.cos(a), -0.945 + 0.02 * math.sin(q * 0.6283), 0.64 + (0.05 + 0.02 * math.cos(q * 0.6283)) * math.sin(a)) for q in range(10)] for a in arc])
     # the runners: steel blades on mounts, their fronts curled up
     for sgn in (-1, 1):
         for y0, y1 in ((-1.45, -0.55), (0.55, 1.55)):
             k.box(runner, (sgn * 0.33, (y0 + y1) * 0.5, 0.035), (0.018, y1 - y0, 0.05))
-            k.bar(runner, (sgn * 0.33, y0, 0.035), (sgn * 0.33, y0 - 0.12, 0.1), 0.018, 0.04)
+            for q in range(5):     # the front rolls up in a curve
+                t0, t1 = q * 0.26, (q + 1) * 0.26
+                k.bar(runner, (sgn * 0.33, y0 - 0.12 * math.sin(t0), 0.035 + 0.12 * (1 - math.cos(t0))), (sgn * 0.33, y0 - 0.12 * math.sin(t1), 0.035 + 0.12 * (1 - math.cos(t1))), 0.018, 0.05)
             k.box(carbon, (sgn * 0.33, (y0 + y1) * 0.5, 0.09), (0.05, (y1 - y0) * 0.7, 0.06))
             for y in (y0 + 0.15, y1 - 0.15):
                 k.box(DARK_STEEL, (sgn * 0.3, y, 0.11), (0.08, 0.08, 0.05))

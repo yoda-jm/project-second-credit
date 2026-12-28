@@ -2,8 +2,8 @@ shader_type spatial;
 // A groomed ski course: rolled snow (a scan) with the corduroy the groomer's comb leaves along it, worn away down the
 // middle where skiers skate, their long slanting strokes pressed in. UV: x across (0..1), y along (metres).
 
-uniform vec3 tint : source_color = vec3(0.86, 0.885, 0.915);
-uniform vec3 shade : source_color = vec3(0.72, 0.78, 0.86);
+uniform vec3 tint : source_color = vec3(0.875, 0.898, 0.93);
+uniform vec3 shade : source_color = vec3(0.76, 0.81, 0.885);
 uniform float width = 6.0;
 uniform sampler2D t_packed : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D t_fresh : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -37,7 +37,9 @@ vec2 strokes(vec2 p, float seed) {
 
 void fragment() {
 	float across = (UV.x - 0.5) * width;
-	float edge = smoothstep(0.0, 0.07, UV.x) * smoothstep(1.0, 0.93, UV.x);
+	// the edge crumbles into the loose snow
+	float rag = (texture(t_cloud, wpos.xz / 5.0).r - 0.5) * 0.16 + (texture(t_fresh, wpos.xz / 1.9).b - 0.5) * 0.08;
+	float edge = smoothstep(0.02, 0.15, UV.x + rag) * smoothstep(0.98, 0.85, UV.x - rag);
 	float dist = length(VERTEX);
 	vec3 a = texture(t_packed, vec2(across, UV.y) / 2.6).rgb;
 	vec3 b = texture(t_packed, vec2(across, UV.y).yx / 0.71).rgb;

@@ -473,14 +473,17 @@ func _woods() -> void:
 	for i in 9000:
 		var p := Vector3(rng.randf_range(X0 + 4.0, X1 - 4.0), 0.0, rng.randf_range(Z0 + 4.0, Z1 - 4.0))
 		var d := near(p)
-		if d < 11.0 + rng.randf() * 4.0:
+		var ragged := valley._lo.get_noise_2d(p.x * 5.0, p.z * 5.0 + 300.0)
+		if d < 11.0 + rng.randf() * 5.0 + maxf(ragged, 0.0) * 26.0:
 			continue
 		if valley._lo.get_noise_2d(p.x * 2.0, p.z * 2.0) < -0.25 and d > 30.0:  # glades
 			continue
-		if p.z > -150.0 or (p.x < -430.0 and p.z > -200.0):  # the road in and the wax cabins
+		if minf(p.x - X0, minf(X1 - p.x, p.z - Z0)) < 34.0 * (0.5 + ragged) + rng.randf() * 12.0:  # no straight edge to the wood
+			continue
+		if p.z > -150.0 - maxf(ragged + 0.2, 0.0) * 40.0 or (p.x < -430.0 and p.z > -200.0):  # the road in and the wax cabins
 			continue
 		p.y = height(p.x, p.z)
-		var xf := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(1.4, 2.8)), p - Vector3(0, 0.3, 0))
+		var xf := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * lerpf(0.7, 2.9, sqrt(rng.randf()))), p - Vector3(0, 0.3, 0))
 		if d < 30.0:
 			if rng.randf() < 0.55:  # (thinned: close by, fewer do)
 				near.append(xf)

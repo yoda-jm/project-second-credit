@@ -39,7 +39,7 @@ void vertex() {
 	bz = vec3(h.x * cos(e), sin(e), h.y * cos(e));
 	bx = normalize(vec3(h.y, 0.0, -h.x));
 	by = cross(bz, bx);
-	seen = near_cut > 0.0 && !IN_SHADOW_PASS ? smoothstep(near_cut - 1.5, near_cut + 1.5, dist) : 1.0;
+	seen = near_cut > 0.0 && !IN_SHADOW_PASS ? smoothstep(near_cut - 0.25, near_cut + 0.25, dist) : 1.0;
 	vec3 w = mid + (bx * VERTEX.x * 1.2 + by * VERTEX.y * 2.2) * k;
 	if (seen <= 0.0) {
 		w = o;

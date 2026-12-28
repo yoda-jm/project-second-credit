@@ -182,6 +182,7 @@ PASS.interface.new_socket("v", in_out="OUTPUT", socket_type="NodeSocketFloat")
 _v = PASS.nodes.new("ShaderNodeValue"); _o = PASS.nodes.new("NodeGroupOutput"); PASS.links.new(_v.outputs[0], _o.inputs[0]); PASS.use_fake_user = True
 
 clear()
+NEAR_ONLY = "NEAR" in os.environ     # the models without the pictures
 n = int(os.environ.get("FANS", len(PEOPLE)))
 ALL = []
 for i in range(n):
@@ -196,8 +197,28 @@ for i, ms in enumerate(ALL):
     tri = sum(len(p.vertices) - 2 for p in o.data.polygons)
     d = o.modifiers.new("d", "DECIMATE"); d.ratio = 5200 / tri
     bpy.ops.object.modifier_apply(modifier="d")
-    bpy.ops.export_scene.gltf(filepath="%s/fan_%d.glb" % (OUT, i), use_selection=True, export_format="GLB", export_yup=True)
+    # how much sky each vertex sees, kept in the colour's alpha
+    from mathutils.bvhtree import BVHTree
+    o.data.calc_loop_triangles()
+    tree = BVHTree.FromPolygons([v.co for v in o.data.vertices], [t.vertices for t in o.data.loop_triangles])
+    rays = [Vector((math.cos(a * 2.4) * math.sqrt(1 - z * z), math.sin(a * 2.4) * math.sqrt(1 - z * z), z)) for a, z in ((q, 1 - (q + 0.5) / 14) for q in range(28))]
+    shade = []
+    for v in o.data.vertices:
+        w = hit = 0.0
+        for r in rays:
+            k = v.normal.dot(r) + 0.15
+            if k > 0:
+                w += k
+                hit += k if tree.ray_cast(v.co + v.normal * 0.006 + r * 0.004, r, 0.45)[0] else 0.0
+        shade.append(1 - hit / max(w, 1e-4))
+    ca = o.data.color_attributes.new("Color", "FLOAT_COLOR", "POINT")
+    for i_, s_ in enumerate(shade):
+        ca.data[i_].color = (1, 1, 1, s_)
+    o.data.color_attributes.active_color = ca
+    bpy.ops.export_scene.gltf(export_vertex_color="ACTIVE", export_all_vertex_colors=False, filepath="%s/fan_%d.glb" % (OUT, i), use_selection=True, export_format="GLB", export_yup=True)
     bpy.data.objects.remove(o)
+if NEAR_ONLY:
+    sys.exit()
 # the pictures: everyone at once, a cell each, tilted towards a camera a little above them
 for i, ms in enumerate(ALL):
     skin = glob.glob(os.path.join(SKINS, PEOPLE[i][2], "*.png"))[0]

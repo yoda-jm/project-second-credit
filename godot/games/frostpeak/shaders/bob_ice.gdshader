@@ -4,9 +4,9 @@ shader_type spatial;
 // up the banks, and fine scratches along the run that dull the shine. UV: x across (metres from the centre along
 // the surface, + right), y along the run (metres). COLOR.r: 1 on the floor, 0 up the walls.
 
-uniform vec3 tint : source_color = vec3(0.74, 0.80, 0.86);
+uniform vec3 tint : source_color = vec3(0.70, 0.76, 0.82);
 uniform vec3 deep : source_color = vec3(0.42, 0.56, 0.68);
-uniform vec3 milk : source_color = vec3(0.90, 0.925, 0.95);
+uniform vec3 milk : source_color = vec3(0.83, 0.86, 0.895);
 uniform sampler2D t_detail : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D t_cloud : filter_linear_mipmap, repeat_enable;
 uniform sampler2D t_packed : filter_linear_mipmap_anisotropic, repeat_enable;
