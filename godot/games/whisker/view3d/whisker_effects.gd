@@ -18,11 +18,11 @@ func stars(pos: Vector3) -> void:
 
 
 func splash(pos: Vector3) -> void:
-	burst(pos, Color(0.75, 0.9, 1.0, 0.85), 40, 4.5, 0.8, 0.28, 0.0, -10.0, 1.0, "soft")
+	burst(pos, Color(0.75, 0.9, 1.0, 0.85), 70, 4.5, 0.8, 0.07, 0.0, -10.0, 1.0, "soft")
 
 
 func sparkle(pos: Vector3) -> void:
-	burst(pos, Color(1.0, 0.9, 0.55, 0.7), 14, 3.0, 0.5, 0.05, 1.0, -1.5, 1.0, "glow")
+	burst(pos, Color(1.0, 0.9, 0.55, 0.7), 14, 3.0, 0.5, 0.025, 1.0, -1.5, 1.0, "glow")
 	flash(pos, Color(1.0, 0.9, 0.6), 0.25)
 
 

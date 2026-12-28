@@ -107,7 +107,7 @@ def bend(o, old, new, inside, thin=1.0):
         q, e = _along(new, i / n)
         up, un = Vector((1, 0, 0)).cross(d), Vector((1, 0, 0)).cross(e)
         r = v.co - p
-        k = 1 + (thin - 1) * min(1.0, i / n * 5)
+        k = (1 + (thin - 1) * min(1.0, i / n * 5)) * (1 - 0.28 * (i / n) ** 2)      # tapering to its tip
         v.co = v.co.lerp(q + Vector((1, 0, 0)) * r.x * k + un * r.dot(up) * k + e * r.dot(d) * k, w)
     o.data.update()
 

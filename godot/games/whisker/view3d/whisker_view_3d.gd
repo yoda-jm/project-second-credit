@@ -257,7 +257,7 @@ func _build_alley() -> void:
 		_alley.add_child(r)
 		for k in 7:
 			var n := _scene(WASHING[(i + k) % WASHING.size()])
-			var dye: Color = [Color(1.0, 1.0, 1.0), Color(0.62, 0.8, 1.05), Color(1.05, 0.9, 0.6), Color(0.55, 0.62, 0.55), Color(1.0, 0.72, 0.62)][(i * 3 + k * 2) % 5]
+			var dye: Color = [Color(0.8, 0.78, 0.74), Color(0.6, 0.72, 0.85), Color(0.85, 0.76, 0.56), Color(0.5, 0.55, 0.5), Color(0.82, 0.64, 0.56)][(i * 3 + k * 2) % 5]
 			WhiskerPhoto.dye(n, dye)
 			n.scale = Vector3(0.88 + 0.07 * ((k * 5 + i) % 4), 0.86 + 0.08 * ((k * 3 + i) % 4), 1.0)
 			if (k + i) % 2 == 1:
@@ -716,10 +716,20 @@ func _build_room_set(r: WhiskerRoom) -> Dictionary:
 				milk.mesh = disc
 				var mm := StandardMaterial3D.new()
 				mm.albedo_color = Color(0.97, 0.96, 0.92)
-				mm.roughness = 0.15
+				mm.roughness = 0.08
+				mm.clearcoat_enabled = true
+				mm.clearcoat_roughness = 0.03
 				mm.subsurf_scatter_enabled = true
 				mm.subsurf_scatter_strength = 0.4
 				milk.material_override = mm
+				var rim := MeshInstance3D.new()   # where it climbs the glaze
+				var tm := TorusMesh.new()
+				tm.inner_radius = 0.385
+				tm.outer_radius = 0.41
+				rim.mesh = tm
+				rim.material_override = mm
+				rim.position.y = 0.011
+				milk.add_child(rim)
 				milk.position = Vector3(0, 0.18, 0)
 				b.add_child(milk)
 				_room_things["bowls"].append({"bowl": b, "milk": milk})
@@ -1010,20 +1020,31 @@ func _balcony() -> void:
 	for sx in [-1.1, -0.4, 0.4, 1.1]:
 		_box(_room_set, Vector3(8.0 + sx, y - 0.62, -0.1), Vector3(0.28, 0.5, 0.9), stone)  # corbels
 	_box(_room_set, Vector3(8.0, y + 0.95, -0.55), Vector3(3.0, 0.12, 0.3), stone)
-	for i in 9:  # turned balusters: foot, belly, neck and cap
-		var x := 6.75 + i * 0.31
-		for part in [[0.03, 0.06, 0.1, 0.1], [0.09, 0.06, 0.05, 0.085], [0.24, 0.24, 0.085, 0.07], [0.5, 0.28, 0.07, 0.036], [0.68, 0.08, 0.036, 0.06], [0.76, 0.08, 0.06, 0.055], [0.86, 0.12, 0.09, 0.09]]:
-			var b := MeshInstance3D.new()
-			var cm := CylinderMesh.new()
-			cm.bottom_radius = part[2]
-			cm.top_radius = part[3]
-			cm.height = part[1]
-			cm.radial_segments = 20
-			cm.rings = 1
-			b.mesh = cm
-			b.material_override = stone
-			b.position = Vector3(x, y + part[0], -0.55)
-			_room_set.add_child(b)
+	# turned balusters: one profile (height, radius) spun on a lathe
+	var turned := SurfaceTool.new()
+	turned.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var profile := [[0.0, 0.1], [0.055, 0.1], [0.06, 0.07], [0.09, 0.052], [0.13, 0.072], [0.19, 0.084], [0.26, 0.085], [0.34, 0.077], [0.44, 0.06], [0.54, 0.045],
+		[0.63, 0.037], [0.67, 0.038], [0.69, 0.056], [0.715, 0.06], [0.74, 0.054], [0.75, 0.046], [0.79, 0.048], [0.8, 0.088], [0.92, 0.09]]
+	for k in profile.size() - 1:
+		var hard: bool = k in [0, 1, 11, 14, 16, 17]   # an arris: its two sides do not share their shading
+		turned.set_smooth_group(k if hard else -1)
+		for n in 40:
+			var ring := func(p: Array, m: int) -> Vector3: return Vector3(cos(TAU * m / 40.0) * p[1], p[0], sin(TAU * m / 40.0) * p[1])
+			var a: Vector3 = ring.call(profile[k], n)
+			var b: Vector3 = ring.call(profile[k], n + 1)
+			var c: Vector3 = ring.call(profile[k + 1], n)
+			var d: Vector3 = ring.call(profile[k + 1], n + 1)
+			for v: Vector3 in [a, b, c, b, d, c]:
+				turned.add_vertex(v)
+	turned.index()
+	turned.generate_normals()
+	var baluster := turned.commit()
+	for i in 9:
+		var b := MeshInstance3D.new()
+		b.mesh = baluster
+		b.material_override = stone
+		b.position = Vector3(6.75 + i * 0.31, y, -0.55)
+		_room_set.add_child(b)
 
 
 ## Layered light: the pendant (or the moon, in the tower) as key with shadows, a soft warm fill from the front,
@@ -1089,7 +1110,7 @@ func _light_room(look: Dictionary, hearts: bool) -> void:
 	motes.initial_velocity_min = 0.02
 	motes.initial_velocity_max = 0.1
 	var q := QuadMesh.new()
-	q.size = Vector2(0.035, 0.035)
+	q.size = Vector2(0.016, 0.016)
 	motes.mesh = q
 	motes.material_override = Fx.material("glow", Color(1.0, 0.9, 0.72, 0.45))
 	var ramp := Gradient.new()
