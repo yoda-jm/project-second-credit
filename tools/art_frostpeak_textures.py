@@ -87,3 +87,49 @@ if len(sys.argv) > 2:
         n = Image.open(os.path.join(t, name + "_nrm.png")).convert("RGB")
         n.resize((n.width // 2, n.height // 2), Image.LANCZOS).save(os.path.join(OUT, name + "_nrm.jpg"), quality=88)
     Image.open(os.path.join(SRC, "twig", "bark_diff.jpg")).resize((512, 512), Image.LANCZOS).save(os.path.join(OUT, "bark_col.jpg"), quality=88)
+
+
+# ------------------------------------------------------------------ the athletes: numbers for the suits, folds of cloth, skins
+def athletes(mh):
+    from PIL import ImageDraw, ImageFont
+    font = next(p for p in ("godot/core/fonts/%s" % n for n in sorted(os.listdir("godot/core/fonts"))) if p.endswith((".ttf", ".otf")) and "Bold" in p or p.endswith(".ttf"))
+    im = Image.new("L", (1280, 512), 0)
+    d = ImageDraw.Draw(im)
+    big = ImageFont.truetype(font, 230)
+    for i in range(10):
+        l, t, r, b = d.textbbox((0, 0), str(i), font=big)
+        g = Image.new("L", (r - l, b - t), 0)
+        ImageDraw.Draw(g).text((-l, -t), str(i), font=big, fill=255)
+        g = g.resize((104, 236), Image.LANCZOS)
+        im.paste(g, (i * 128 + 12, 10))
+    word = "FROSTPEAK"
+    f = ImageFont.truetype(font, 200)
+    l, t, r, b = d.textbbox((0, 0), word, font=f)
+    g = Image.new("L", (r - l, b - t), 0)
+    ImageDraw.Draw(g).text((-l, -t), word, font=f, fill=255)
+    im.paste(g.resize((1240, 230), Image.LANCZOS), (20, 269))
+    im.save(OUT + "/suit_marks.png")
+    # folds: ridges running across the limb, warped, a few sizes deep; kept as slopes
+    rng = np.random.default_rng(4)
+    n = 512
+    def noise(fx, fy):
+        k = np.fft.fft2(rng.standard_normal((n, n)))
+        u, v = np.fft.fftfreq(n) * n, np.fft.fftfreq(n) * n
+        U, V = np.meshgrid(u, v)
+        q = np.real(np.fft.ifft2(k * np.exp(-((U / fx) ** 2 + (V / fy) ** 2))))
+        return (q - q.mean()) / q.std()
+    warp = noise(3, 3)
+    h = np.zeros((n, n))
+    for fx, fy, a in ((2.5, 7, 1.0), (5, 15, 0.55), (10, 30, 0.25)):
+        h += a * (1 - np.abs(noise(fx, fy)) * 0.9) * (0.6 + 0.4 * warp.clip(-1, 1))
+    gx, gy = (np.roll(h, -1, 1) - np.roll(h, 1, 1)), (np.roll(h, -1, 0) - np.roll(h, 1, 0))
+    s = 0.5 / np.percentile(np.hypot(gx, gy), 98)
+    Image.fromarray((np.dstack([0.5 + gx * s, 0.5 - gy * s, np.full_like(gx, 0.5)]).clip(0, 1) * 255).astype(np.uint8)).save(OUT + "/folds.jpg", quality=92)
+    import glob
+    for i, k in enumerate(("young_caucasian_male", "young_caucasian_male2", "young_asian_male", "young_african_male")):
+        p = glob.glob(os.path.join(mh, "skins", k, "*.png"))[0]
+        Image.open(p).convert("RGB").resize((1024, 1024), Image.LANCZOS).save(OUT + "/skin_%d.jpg" % i, quality=88)
+
+
+if len(sys.argv) > 3:
+    athletes(sys.argv[3])

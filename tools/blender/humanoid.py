@@ -1052,6 +1052,8 @@ def _bind(meshes, sk):
     for o in meshes:
         tagv = o["bone"]
         mw = o.matrix_world
+        if tagv == "=":   # already weighted (mh_body)
+            continue
         if not tagv.startswith("~"):
             vg = o.vertex_groups.new(name=tagv)
             vg.add(list(range(len(o.data.vertices))), 1.0, "REPLACE")

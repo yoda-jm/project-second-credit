@@ -121,3 +121,89 @@ static func forest(into: Node3D, xforms: Array[Transform3D], seed: int, close: b
 			inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # its photograph casts the shadow
 			inst.visibility_range_end = NEAR + 5.0 + box.size.length() * 0.5
 			into.add_child(inst)
+
+
+# ------------------------------------------------------------------ the athletes
+
+const KINDS := {"skater": 0, "jumper": 1, "biathlete": 2, "bobber": 3}
+static var _worn := {}
+
+
+## Dresses an athlete (tools/blender/frostpeak_dress.py) in its nation's two colours, with its number and a face.
+static func wear(n: Node3D, col: Color, accent: Color, number: int, face: int) -> void:
+	for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+		var kind: int = KINDS.get(str(mi.name), KINDS.get(str(mi.mesh.resource_name).get_slice("_", 0), 0))
+		for i in mi.mesh.get_surface_count():
+			var mat := mi.mesh.surface_get_material(i)
+			var m := _wear_material(str(mat.resource_name) if mat else "", kind, col, accent, number, face)
+			if m:
+				mi.set_surface_override_material(i, m)
+
+
+static func _wear_material(part: String, kind: int, col: Color, accent: Color, number: int, face: int) -> Material:
+	var key := "%s %d %s %s %d %d" % [part, kind, col, accent, number, face]
+	if _worn.has(key):
+		return _worn[key]
+	var m: Material = null
+	match part:
+		"suit", "suit_accent", "bib":
+			var s := _shader("suit")
+			s.set_shader_parameter("base", col)
+			s.set_shader_parameter("accent", accent)
+			s.set_shader_parameter("number", float(number))
+			s.set_shader_parameter("kind", {"bib": 4, "suit_accent": 5}.get(part, kind))
+			s.set_shader_parameter("sheen", 0.15 if part == "bib" else [0.8, 0.3, 0.5, 0.75][kind])
+			s.set_shader_parameter("bulk", 0.9 if part == "bib" else [0.35, 1.5, 0.6, 0.45][kind])
+			s.set_shader_parameter("t_marks", load(T + "suit_marks.png"))
+			s.set_shader_parameter("t_folds", load(T + "folds.jpg"))
+			m = s
+		"helmet", "ski":
+			var s := _shader("gear")
+			s.set_shader_parameter("base", col)
+			s.set_shader_parameter("accent", accent)
+			s.set_shader_parameter("kind", 0 if part == "helmet" else 1)
+			s.set_shader_parameter("t_marks", load(T + "suit_marks.png"))
+			m = s
+		"skin":
+			var s := _shader("skin")
+			s.set_shader_parameter("t_skin", load(T + "skin_%d.jpg" % (face % 4)))
+			m = s
+		"goggles":   # a mirrored lens
+			m = _plain([Color(0.5, 0.36, 0.2), Color(0.55, 0.28, 0.12), Color(0.2, 0.36, 0.5), Color(0.12, 0.13, 0.15)][kind], 0.05, 1.0)
+		"hat":
+			m = _cloth(col.darkened(0.25), 0.95, 7.0)
+		"gloves":
+			m = _cloth(Color(0.035, 0.036, 0.042), 0.65, 5.0)
+		"athlete_boot":
+			m = _cloth([Color(0.03, 0.03, 0.034), Color(0.5, 0.51, 0.53), Color(0.04, 0.045, 0.06), Color(0.55, 0.56, 0.58)][kind], 0.42, 2.0)
+		"blade", "ski_edge", "spikes":
+			m = _plain(Color(0.68, 0.7, 0.72), 0.22, 1.0)
+		"blade_holder", "binding":
+			m = _plain(Color(0.2, 0.2, 0.22), 0.38, 0.8)
+	_worn[key] = m
+	return m
+
+
+static func _shader(name: String) -> ShaderMaterial:
+	var s := ShaderMaterial.new()
+	s.shader = load(SH + name + ".gdshader")
+	s.set_shader_parameter("t_detail", load(T + "detail.jpg"))
+	return s
+
+
+static func _plain(c: Color, rough: float, metal := 0.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = rough
+	m.metallic = metal
+	return m
+
+
+static func _cloth(c: Color, rough: float, folds: float) -> StandardMaterial3D:
+	var m := _plain(c, rough)
+	m.uv1_triplanar = true
+	m.uv1_scale = Vector3.ONE * folds
+	m.normal_enabled = true
+	m.normal_texture = load(T + "folds.jpg")
+	m.normal_scale = 0.8
+	return m

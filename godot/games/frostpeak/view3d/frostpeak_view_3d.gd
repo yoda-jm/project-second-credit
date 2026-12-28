@@ -224,14 +224,7 @@ func _dress(n: Node3D, nation: int) -> void:
 		accent = flag[1]
 	if _color_dist(accent, col) < 0.3:
 		accent = Color(0.1, 0.1, 0.12)
-	for mi in n.find_children("*", "MeshInstance3D", true, false):
-		var m := mi as MeshInstance3D
-		for i in m.mesh.get_surface_count():
-			var mat := m.mesh.surface_get_material(i)
-			if mat and mat.resource_name in ["suit", "suit_accent"]:
-				var s := (mat as StandardMaterial3D).duplicate() as StandardMaterial3D
-				s.albedo_color = col if mat.resource_name == "suit" else accent
-				m.set_surface_override_material(i, s)
+	FrostPhoto.wear(n, col, accent, 3 + (nation * 17) % 47, nation)
 
 
 func _color_dist(a: Color, b: Color) -> float:
