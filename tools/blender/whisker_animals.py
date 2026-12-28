@@ -39,26 +39,6 @@ def side_exclude(rig):
 
 
 # ====================================================================== the last modelling: folds and hollows
-def carve_skin(o, depth):
-    """Pushes the skin in or out along its normals by depth(co, n) metres (negative: a crease)."""
-    me = o.data
-    mw = o.matrix_world
-    inv = mw.inverted()
-    moved = []
-    for v in me.vertices:
-        n = v.normal.normalized()
-        moved.append(inv @ (mw @ v.co + n * depth(mw @ v.co, n)))
-    for v, c in zip(me.vertices, moved):
-        v.co = c
-    me.update()
-
-
-def groove(d, w):
-    """A crease of half-width w with a swollen lip on either side."""
-    k = d / w
-    return -math.exp(-k * k) + 0.55 * math.exp(-((abs(k) - 1.9) / 0.9) ** 2)
-
-
 def shave(o, centre, R, rad, half):
     """No fur under a collar: the hair (the colour's alpha) is cut in a band of the ring's plane."""
     inv = R.inverted()
@@ -151,65 +131,6 @@ def lid(c, r, look, bone, material, cover, tilt=0.0, lower=False, colour=None):
     if colour:
         K.paint_vc(o, lambda co, n: colour, material)
     return o
-
-
-def pinna(base, tip, width, facing, bone, fur_m, skin_m, colour, inside, cup=0.55, fold=0.0, notch=0.0, thick=0.004):
-    """An ear: a thin cupped leaf from base to tip opening towards `facing`; furred outside, bare skin inside with a furred
-    edge. fold: how far the tip half tips over forwards (degrees); notch: a bite out of the outer edge."""
-    base, tip = Vector(base), Vector(tip)
-    up = (tip - base).normalized()
-    H = (tip - base).length
-    facing = Vector(facing)
-    facing = (facing - up * facing.dot(up)).normalized()
-    side = up.cross(facing)
-    N, M = 14, 14
-    rows = []
-    for j in range(M + 1):
-        v = j / M
-        w = width * (1 - v ** 1.7) ** 0.75 * (0.86 + 0.3 * S(math.pi * min(1, v * 1.5)))
-        row = []
-        for i in range(N + 1):
-            u = 2 * i / N - 1
-            ww = w * (1 - notch * math.exp(-((v - 0.62) / 0.1) ** 2)) if u > 0 else w
-            ang = u * 1.25
-            p = Vector((S(ang) / S(1.25) * ww, (C(ang) - 1) * -cup * w * 1.2, v * H))
-            y, z = p.y, p.z
-            if fold and v > 0.45:
-                a = math.radians(fold) * ss(v, 0.45, 0.72)
-                dz = z - 0.45 * H
-                z, y = 0.45 * H + dz * C(a), y + dz * S(a)
-            row.append(base + side * p.x + facing * y + up * z)
-        rows.append(row)
-    out = []
-    for inner in (False, True):
-        vs = []
-        for j, row in enumerate(rows):
-            for i, p in enumerate(row):
-                a = rows[min(j + 1, M)][i] - rows[max(j - 1, 0)][i]
-                b = row[min(i + 1, N)] - row[max(i - 1, 0)]
-                n = b.cross(a)
-                n = n.normalized() if n.length > 1e-9 else -facing
-                if n.dot(facing) < 0:
-                    n = -n
-                edge = min(1.0, (1 - abs(2 * i / N - 1)) * 5, (1 - j / M) * 5)
-                vs.append(p + n * (thick * 0.5 * edge if inner else -thick * 0.5 * edge))
-        fs = []
-        for j in range(M):
-            for i in range(N):
-                a = j * (N + 1) + i
-                q = (a, a + 1, a + N + 2, a + N + 1)
-                nn = (vs[q[1]] - vs[q[0]]).cross(vs[q[3]] - vs[q[0]])
-                if (nn.dot(facing) > 0) != inner:
-                    q = q[::-1]
-                fs.append(q)
-        o = mesh_of("ear", vs, fs, bone, skin_m if inner else fur_m)
-        o.data.materials.clear()
-        if inner:
-            K.paint_vc(o, lambda co, n: mix(inside, tuple(x * 0.35 for x in inside), ss((co - base).dot(up) / H, 0.35, 0.0)), skin_m)
-        else:
-            K.paint_vc(o, lambda co, n: colour, fur_m)
-        out.append(o)
-    return out
 
 
 # ====================================================================== the four-legged rig

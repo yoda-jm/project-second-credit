@@ -1,5 +1,5 @@
 """Whisker Alley's soft things for the photographic look: the washing (thin cloth hanging in folds from wooden pegs), the
-velvet heart cushions with their piping, the canary and the mice, the goldfish (a lofted body, fins as rayed membranes) and the tank's ribbon weed.
+velvet heart cushions with their piping, the canary (the game uses its spread wings) and the tank's ribbon weed.
 Deterministic; output CC BY-SA 4.0; provenance: this script.
 Run: blender -b --factory-startup -P tools/blender/whisker_soft.py -- godot/games/whisker/art/models
 1 unit = 1 m, Z up, fronts face -Y. Materials are named after the kinds of view3d/whisker_photo.gd.
@@ -190,50 +190,6 @@ def heart():
     export("heart")
 
 
-def goldfish():
-    """Faces -X, about 0.75 m from nose to tail. Vertex colours: gold above, pearl below; UV: along and around (scales)."""
-    prof = [(-0.3, 0.012), (-0.285, 0.045), (-0.24, 0.1), (-0.17, 0.15), (-0.08, 0.185), (0.02, 0.18), (0.12, 0.135), (0.2, 0.085), (0.27, 0.055), (0.31, 0.05)]
-    def rad(t):
-        k = t * (len(prof) - 1); i = min(int(k), len(prof) - 2); f = k - i
-        g = lambda a, b, c, d: 0.5 * (2 * b + (c - a) * f + (2 * a - 5 * b + 4 * c - d) * f * f + (3 * b - a - 3 * c + d) * f ** 3)
-        q = [prof[max(0, min(len(prof) - 1, i + d))] for d in (-1, 0, 1, 2)]
-        return g(*(x[0] for x in q)), max(0.004, g(*(x[1] for x in q)))
-    def body(u, v):
-        x, r = rad(v); a = TAU * u
-        z = C(a) * r * (1.0 if C(a) > 0 else 1.12)
-        y = S(a) * r * 0.58
-        gill = -0.02 * math.exp(-((x + 0.14 + 0.05 * C(a) ** 2) / 0.008) ** 2) * (abs(S(a)) > 0.4)
-        mouth = -0.012 * math.exp(-((x + 0.3) / 0.02) ** 2)
-        return (x, y * (1 + gill * 9), z + mouth)
-    def col(u, v):
-        c = C(TAU * u); k = max(0, min(1, (c + 0.55) / 0.9))
-        gold, pearl = (0.78, 0.2, 0.02), (0.86, 0.62, 0.36)
-        d = 0.85 + 0.25 * noise.noise(Vector((v * 6, u * 5, 0)))
-        return tuple((p + (g - p) * k) * d for g, p in zip(gold, pearl))
-    grid(body, 40, 44, "body", "fish_vc", col, uvscale=(18, 26))
-    fc = lambda u, v: tuple(a + (b - a) * v for a, b in zip((0.75, 0.22, 0.03), (0.95, 0.6, 0.3)))
-    def fin(name, root0, root1, spread, length, wave, side=Vector((0, 1, 0)), n=26):
-        """A membrane from the edge root0..root1 out along directions spread[0]..spread[1]."""
-        def f(u, v):
-            r = Vector(root0).lerp(Vector(root1), u)
-            d = Vector(spread[0]).lerp(Vector(spread[1]), u).normalized()
-            l = length(u)
-            return r + d * l * v + side * wave * v * v * S(u * 9 + v * 3)
-        grid(f, n, 12, name, "fin_vc", fc, uvscale=(n * 0.8, 1))
-    for s in (-1, 1):  # the tail: two lobes, deeply forked
-        fin("tail", (0.29, 0, 0.0), (0.3, 0, 0.045 * s), ((1, 0, 0.06 * s), (0.55, 0, 0.95 * s)), lambda u: 0.13 + 0.2 * S(u * 2.0), 0.05)
-    fin("dorsal", (-0.09, 0, 0.17), (0.16, 0, 0.1), ((0.1, 0, 1), (1.1, 0, 0.8)), lambda u: 0.13 - 0.05 * u + 0.03 * S(u * 3), 0.02)
-    fin("anal", (0.1, 0, -0.15), (0.2, 0, -0.08), ((0.5, 0, -1), (1, 0, -0.5)), lambda u: 0.1, 0.02)
-    for s in (-1, 1):
-        fin("pect", (-0.12, 0.085 * s, -0.05), (-0.09, 0.08 * s, -0.1), ((0.9, 0.7 * s, 0.05), (0.6, 0.6 * s, -0.8)), lambda u: 0.12 + 0.03 * S(u * 3), 0.015, Vector((0, 0, 1)), 14)
-        fin("pelv", (0.0, 0.03 * s, -0.2), (0.05, 0.03 * s, -0.19), ((0.6, 0.35 * s, -1), (1, 0.3 * s, -0.5)), lambda u: 0.1, 0.01, Vector((0, 1, 0)), 12)
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=14, radius=0.027, location=(-0.215, 0.058 * s, 0.045))
-        e = bpy.context.active_object; e.scale = (1, 0.6, 1); e.data.materials.append(mat("fish_gold")); bpy.ops.object.shade_smooth()
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=10, radius=0.0165, location=(-0.217, 0.0665 * s, 0.045))
-        e = bpy.context.active_object; e.scale = (1, 0.6, 1); e.data.materials.append(mat("fish_eye")); bpy.ops.object.shade_smooth()
-    export("goldfish")
-
-
 def weed():
     """A clump of ribbon weed about 1 m tall (the game scales and sways it)."""
     rnd = random.Random(4)
@@ -352,45 +308,9 @@ def canary():
     bpy.ops.object.delete()
 
 
-def mouse():
-    """Faces -X, about 0.3 m with its tail; furred by the game (vertex alpha: how long the hair is)."""
-    prof = [(-0.15, 0.006), (-0.135, 0.02), (-0.1, 0.038), (-0.06, 0.048), (0.0, 0.062), (0.06, 0.066), (0.11, 0.05), (0.135, 0.02), (0.14, 0.004)]
-    def at(t):
-        k = min(t, 0.9999) * (len(prof) - 1); i = int(k); f = k - i
-        return [a + (b - a) * f for a, b in zip(prof[i], prof[i + 1])]
-    def body(u, v):
-        x, r = at(v); a = TAU * u
-        return (x, S(a) * r * 0.9, max(0.004, r * 0.95 + C(a) * r + 0.012 * (x < 0)))
-    def col(u, v):
-        up = max(0, min(1, C(TAU * u) * 0.9 + 0.75))
-        return tuple(a + (b - a) * up for a, b in zip((0.5, 0.42, 0.34), (0.2, 0.15, 0.11)))
-    o = grid(body, 28, 30, "mouse", "mouse_fur_vc", col)
-    ca = o.data.color_attributes["Col"]
-    for i, c in enumerate(ca.data):
-        x = o.data.vertices[i].co.x
-        c.color = (*c.color[:3], 0.15 + 0.85 * max(0, min(1, (x + 0.13) / 0.06)))
-    skin = lambda c: (lambda u, v: c)
-    for s in (1, -1):
-        def ear(u, v, s=s):
-            a = TAU * u; r = 0.03 * v
-            return (-0.078 + 0.012 * v * v + 0.006 * S(a), s * (0.034 + 0.62 * r * C(a) + 0.006), 0.1 + r * S(a) + 0.012)
-        grid(ear, 20, 5, "ear", "skin_vc", lambda u, v: (0.42 - 0.14 * v, 0.2 - 0.05 * v, 0.17 - 0.04 * v), thick=0.002)
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=14, ring_count=10, radius=0.0085, location=(-0.115, 0.026 * s, 0.058))
-        bpy.context.active_object.data.materials.append(mat("fish_eye")); bpy.ops.object.shade_smooth()
-        for k in range(4):
-            a, b = Vector((-0.142, 0.012 * s, 0.032)), Vector((-0.13 + 0.01 * k, 0.07 * s, 0.022 + 0.014 * k))
-            grid(lambda u, v: a.lerp(b, v) + Vector((C(TAU * u), 0, S(TAU * u))) * 0.0007, 4, 1, "whisker", "peg")
-        for x, l in ((-0.07, 0.03), (0.07, 0.045)):
-            grid(lambda u, v, x=x, l=l: (x - l * 0.5 + 0.011 * C(TAU * u) - l * 0.35 * v, s * 0.038 + 0.01 * S(TAU * u) * (1 - 0.4 * v), 0.012 * (1 - v) + 0.003), 10, 4, "foot", "skin_vc", skin((0.42, 0.22, 0.18)))
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=0.008, location=(-0.152, 0, 0.034))
-    n = bpy.context.active_object; n.data.materials.append(mat("cat_pink")); bpy.ops.object.shade_smooth()
-    grid(lambda u, v: (0.13 + 0.2 * v, 0.03 * S(v * 6) + (0.007 - 0.005 * v) * C(TAU * u), 0.02 * (1 - v) ** 2 + 0.008 + (0.007 - 0.005 * v) * S(TAU * u)), 8, 26, "tail", "skin_vc", lambda u, v: (0.4 - 0.1 * v, 0.22, 0.19))
-    export("mouse")
-
-
 bpy.ops.object.select_all(action="SELECT")
 bpy.ops.object.delete()
 ONLY = sys.argv[sys.argv.index("--") + 2:]
-for f in (washing, heart, goldfish, weed, canary, mouse):   # further arguments: only these
+for f in (washing, heart, weed, canary):   # further arguments: only these
     if not ONLY or f.__name__ in ONLY:
         f()

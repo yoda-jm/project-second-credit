@@ -339,10 +339,6 @@ static func dress(root: Node, id := "") -> void:
 				mi.set_surface_override_material(i, fur(0.0032, 26.0, 0.27, 0.1, 0.92, "dog_coat.jpg", Color(0.95, 0.76, 0.6)))
 			elif name.begins_with("cheese"):
 				mi.set_surface_override_material(i, cheese(name))
-			elif name == "fish_vc":
-				mi.set_surface_override_material(i, own("fish"))
-			elif name == "fin_vc":
-				mi.set_surface_override_material(i, own("fin"))
 			elif name == "heart_velvet":
 				mi.set_surface_override_material(i, velvet(Color(0.62, 0.07, 0.16)))
 			elif name in ["bow", "lady_collar"]:
@@ -369,13 +365,6 @@ static func dress(root: Node, id := "") -> void:
 				m.albedo_color = Color(0.01, 0.01, 0.01) if name == "fish_eye" else Color(0.95, 0.72, 0.36)
 				m.roughness = 0.13
 				mi.set_surface_override_material(i, m)
-			elif name == "mouse_fur_vc":
-				var f := fur(0.006, 14.0, 0.0, 0.4, 0.55)
-				var layer := f as ShaderMaterial
-				while layer:   # it faces another way than the cats
-					layer.set_shader_parameter("back", Vector3(1.0, -0.2, 0.0))
-					layer = layer.next_pass as ShaderMaterial
-				mi.set_surface_override_material(i, f)
 			elif name in ["bird_vc", "feather_vc", "beak"]:
 				var m := StandardMaterial3D.new()
 				m.vertex_color_use_as_albedo = name != "beak"

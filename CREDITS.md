@@ -36,8 +36,13 @@ Second Credit stands on the work of many people. Everything below is free and op
 - Inspired by *Alley Cat* (Bill Williams, Synapse Software, 1984). None of its code, graphics, sounds or layouts are
   in this repo; the rules are rewritten from how the game plays. rhuizer/alleycat (GPL-3.0) was looked at as a
   behaviour reference; none of its code or data is used.
-- The cat, the lady cat, the bulldog, the mice, the canary, the fish, the washing and the cheese are built by scripts in
-  `tools/blender/` (`whisker_animals.py`, `whisker_soft.py`, `whisker_models.py`); fur, scales, fins, eyes and water are our
+- The animals are other people's work, published under CC BY 4.0 unless noted, found through the Objaverse mirror of Sketchfab, then
+  posed, rigged, thinned and lit by us (`tools/blender/whisker_bodies.py`, `whisker_animals.py`, `whisker_menagerie.py`):
+  the cat's body and coat "3d modelling my cat: Fripouille" by guillaume.bolis (the white cat too); the bulldog
+  "GD53_Ion Rodriguez_MOD2" by IonRodriguez; the goldfish "Ryukin" and "Comet" by somitsu; the parakeet "Cotorra argentina
+  (Myiopsitta monachus)" by MUVHN; the mouse "House Mouse" by jc.sekinger; the castle in the tank "Cliffard's Tower in York"
+  by chrisbibb; the eel "Giant Mottled Eel, A. marmorata" by ffishAsia-and-floraZia (CC0).
+- The skeletons, the animations, the washing and the cheese are made by scripts in `tools/blender/`; fur, fins, eyes and water are our
   own shaders (`godot/games/whisker/shaders/`). Sound effects and the late-night swing are synthesised by `tools/audio/`.
 - Furniture, street lamps, bins, frames, books, vases and plants are Poly Haven models, and brick, cobbles, planks, parquet,
   wallpaper and cloth are Poly Haven scans (CC0), trimmed by `tools/blender/whisker_scans.py` and

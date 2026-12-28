@@ -59,8 +59,12 @@ the script that gives them their scanned surfaces; the launcher loads them on a 
 - Fur is the same body drawn 14 times, each time a little further out (`whisker/shaders/fur.gdshader`). What makes it hair: a
   strand map drawn out along the lay, a length for each part of the body (the vertex colour's alpha), and an even coat
   where the hairs are smaller than a pixel. Judge it under plain studio light, alone, before looking at it in the game.
-- Folds and muscles are pushed into the finished mesh by a function of position (`carve_skin` in `whisker_animals.py`): far more
-  control than more blobs. An eye needs a dark lid, a shadow from it, and a highlight that is always there.
+- Animals built from blobs never got past 4 out of 10. What worked: a freely licensed model of a real animal
+  (Objaverse mirrors Sketchfab with a licence per model; keep only CC0 and CC BY, and only what its author clearly made or scanned),
+  put on our own skeleton and animations (`whisker_bodies.py`). Its painted coat goes under short, fine fur: long fur hides it.
+- Turning a downloaded model's triangles back into quads must respect its texture seams, or specks of the wrong colour appear.
+- A shader that contains ALPHA is drawn after everything solid: keep fins in a shader of their own, or water hides the fish.
+- An eye needs a dark lid, a shadow from it, and a highlight that is always there.
 - The Compatibility renderer draws pieces black past 256 instances with per-piece parameters (`Photo.many` avoids it), and lights
   each object with eight lamps at most, lamps at zero energy included: hide those.
 

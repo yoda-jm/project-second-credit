@@ -1,11 +1,12 @@
 """Props for game 4 (Whisker Alley): the alley (trash can, fence, washing, window, shutter, street lamp, boot), the
-rooms (bowl, goldfish, eel, cheese, cage, broom, furniture) and the rooms' dressing (sash window,
+rooms (bowl, cheese, cage, broom, furniture) and the rooms' dressing (sash window,
 curtains and stage drapes, sconce, pendant lamp, picture frames, clock, potted plant). Deterministic; output CC BY-SA 4.0;
 provenance: this script.
 Run: blender -b --factory-startup -P tools/blender/whisker_models.py -- godot/games/whisker/art/models [cheese,furniture,...]
 1 unit = 1 m, Z up in Blender, fronts face -Y (towards the camera). Materials named "wood", "metal", "brick" are
 swapped for photographed ones in the game (view3d/whisker_photo.gd). The furniture, plant, lamps, trash can, boot and
-broom are scans (whisker_scans.py); the washing, hearts, goldfish, weed, mice and canary come from whisker_soft.py.
+broom are scans (whisker_scans.py); the washing, hearts, weed and spread wings come
+from whisker_soft.py, the animals from whisker_animals.py and whisker_menagerie.py.
 """
 import bpy, bmesh, math, os, sys, random
 from mathutils import Vector, noise
@@ -256,20 +257,6 @@ def bowl():
     export(parts, "bowl")
 
 
-def eel():
-    green = mat("eel", (0.2, 0.45, 0.2), 0.3, coat=0.5)
-    zap = mat("eel_stripe", (1.0, 0.95, 0.3), 0.3, emit=1.5)
-    eye = mat("eel_eye", (1, 1, 0.5), 0.2, emit=2.0)
-    pts = [(-0.6 + i * 0.12, 0, 0.08 * math.sin(i * 0.9)) for i in range(11)]
-    parts = [tube(pts, 0.09, green, 0.02)]
-    for i in (2, 4, 6, 8):
-        p = pts[i]
-        parts.append(cyl(0.1 - i * 0.008, 0.03, p, zap, rot=(0, math.pi / 2, 0), verts=12))
-    parts.append(sphere(0.02, (-0.62, -0.06, 0.04), eye))
-    parts.append(sphere(0.02, (-0.62, 0.06, 0.04), eye))
-    export(parts, "eel")
-
-
 def cheese():
     """The cheese: two tiers of a cut block matching the room (tier tops at 2 and 4 m, 1.2 m inset per tier), with
     a waxy rind on top, rounded edges and holes carved into the cut faces."""
@@ -518,7 +505,7 @@ def arrow():
 
 
 reset()
-ALL = [milk_bowl, arrow, fence, window, bowl, eel, cheese,
+ALL = [milk_bowl, arrow, fence, window, bowl, cheese,
        cage, room_window, curtains, sconce, clock]
 only = sys.argv[sys.argv.index("--") + 2].split(",") if "--" in sys.argv and len(sys.argv) > sys.argv.index("--") + 2 else []
 for build in ALL:  # optional second argument: a comma-separated list of builders to run
