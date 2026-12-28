@@ -19,7 +19,7 @@ void vertex() {
 	VERTEX.y += 0.012 * hop * abs(sin(t * 7.0));
 	shade = COLOR.a;
 	dye = part == 0 ? COLOR.rgb : (part == 1 ? INSTANCE_CUSTOM.rgb : vec3(1.0));
-	seen = 1.0 - smoothstep(far_cut - 0.25, far_cut + 0.25, distance(MODEL_MATRIX[3].xyz + vec3(0.0, 1.04, 0.0), INV_VIEW_MATRIX[3].xyz));
+	seen = 1.0 - smoothstep(far_cut - 0.01, far_cut + 0.01, distance(MODEL_MATRIX[3].xyz + vec3(0.0, 1.04, 0.0), INV_VIEW_MATRIX[3].xyz));
 }
 
 void fragment() {

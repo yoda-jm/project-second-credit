@@ -394,7 +394,10 @@ func _eye(s: float, steel: Material) -> void:
 		var h := maxf(top.y + 0.6 - base.y, 0.9)
 		var post := v._box(root, base + Vector3(0, h * 0.5, 0), Vector3(0.08, h, 0.08), steel)
 		post.basis = f.basis
-		v._box(root, base + Vector3(0, h - 0.05, 0), Vector3(0.14, 0.12, 0.14), v._flat(Color(1.0, 0.15, 0.1), 0.3, 3.0))
+		var head := v._box(root, base + Vector3(0, h - 0.02, 0), Vector3(0.13, 0.15, 0.2), FrostPhoto.surface("plastic", Color(0.75, 0.76, 0.77)))
+		head.basis = f.basis
+		var eye := v._box(root, base + Vector3(0, h, 0) - f.basis.x * side * 0.07, Vector3(0.02, 0.07, 0.07), v._flat(Color(0.25, 0.01, 0.01), 0.15))
+		eye.basis = f.basis
 
 
 # ------------------------------------------------------------------ the finish
@@ -454,25 +457,37 @@ func _finish() -> void:
 
 ## A red snow fence along the run between s0 and s1 on a side, `off` metres beyond the channel's wall.
 func _fence(s0: float, s1: float, side: float, off: float) -> void:
-	var xs: Array[Transform3D] = []
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var at: Array[Vector3] = []
 	var s := s0
 	while s < s1:
 		var f := frame(s, side * (outer(s, side) + off))
-		var p := ground(f.origin.x, f.origin.z)
-		xs.append(Transform3D(f.basis.scaled(Vector3(0.05, 1.1, 2.0)), p + Vector3(0, 0.55, 0)))
+		at.append(ground(f.origin.x, f.origin.z))
 		s += 2.0
-	if xs.is_empty():
-		return
-	var mesh := BoxMesh.new()
-	mesh.material = v._flat(Color(0.95, 0.35, 0.08), 0.6)
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = mesh
-	mm.instance_count = xs.size()
-	for i in xs.size():
-		mm.set_instance_transform(i, xs[i])
-	var mi := MultiMeshInstance3D.new()
-	mi.multimesh = mm
+	var steel := FrostPhoto.surface("steel", Color(0.35, 0.36, 0.38))
+	var u := 0.0
+	for i in at.size():
+		v._box(root, at[i] + Vector3(0, 0.6, 0), Vector3(0.045, 1.3, 0.045), steel)
+		if i == 0:
+			continue
+		for k in 4:    # the net hangs in a curve between its poles
+			var t0 := k / 4.0
+			var t1 := (k + 1) / 4.0
+			var p0 := at[i - 1].lerp(at[i], t0)
+			var p1 := at[i - 1].lerp(at[i], t1)
+			var y0 := 1.12 - 0.3 * t0 * (1.0 - t0)
+			var y1 := 1.12 - 0.3 * t1 * (1.0 - t1)
+			var l := (at[i] - at[i - 1]).length()
+			for q in [[p0, 0.08, t0, 0.0], [p1, 0.08, t1, 0.0], [p1, y1, t1, 1.0], [p0, 0.08, t0, 0.0], [p1, y1, t1, 1.0], [p0, y0, t0, 1.0]]:
+				st.set_uv(Vector2(u + l * float(q[2]), q[3]))
+				st.add_vertex(q[0] + Vector3(0, q[1], 0))
+		u += (at[i] - at[i - 1]).length()
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = FrostPhoto.net()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(mi)
 
 
@@ -501,7 +516,7 @@ func _dressing() -> void:
 	pm.radial_segments = 6
 	pm.material = v._flat(Color(0.25, 0.27, 0.3), 0.5)
 	var hm := BoxMesh.new()
-	hm.material = v._flat(Color(1.0, 0.95, 0.85), 0.3, 2.5)
+	hm.material = FrostPhoto.surface("plastic", Color(0.42, 0.43, 0.44))
 	for pair in [[pm, poles], [hm, heads]]:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D

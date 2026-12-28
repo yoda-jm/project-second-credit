@@ -56,6 +56,9 @@ void vertex() {
 void fragment() {
 	vec2 uv = (cell + clamp(UV, vec2(0.004), vec2(0.996))) / vec2(8.0, 8.0);
 	vec4 c = texture(t_col, uv);
+	if (IN_SHADOW_PASS) {
+		c.a = textureLod(t_col, uv, 2.5).a;      // fine twigs would only speckle the snow
+	}
 	// far off the picture's fine twigs average out: ask for less of them, or crowns grow thin
 	vec2 px = fwidth(uv * vec2(textureSize(t_col, 0)));
 	float lod = clamp(log2(max(px.x, px.y)) * 0.25, 0.0, 1.0);
@@ -80,5 +83,5 @@ void fragment() {
 	ROUGHNESS = 0.9;
 	// the crown is round, not a board: its middle stands towards the viewer when shadows are looked up
 	LIGHT_VERTEX = VERTEX + (VIEW_MATRIX * vec4(bz, 0.0)).xyz * dz * size * 0.12;
-	BACKLIGHT = c.rgb * 0.05;
+	BACKLIGHT = c.rgb * 0.16;
 }

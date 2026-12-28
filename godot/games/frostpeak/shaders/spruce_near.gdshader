@@ -53,5 +53,5 @@ void fragment() {
 	AO = ao;
 	AO_LIGHT_AFFECT = 0.5;
 	ROUGHNESS = 0.9;
-	BACKLIGHT = c.rgb * 0.06;
+	BACKLIGHT = c.rgb * 0.16;
 }

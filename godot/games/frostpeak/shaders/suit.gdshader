@@ -100,7 +100,7 @@ void fragment() {
 		seam = max(seam, (z > 0.86 && z < 1.5) ? line(x, front ? 0.0022 : 0.0011) : 0.0);
 	}
 	// folds: across the limbs at the joints, slack between them
-	vec2 fuv = vec2(x + y * 1.1, z) * vec2(2.1, 4.6);
+	vec2 fuv = vec2(x + y * 1.1, z) * vec2(2.7, 3.3) + vec2(0.0, x * 1.2);
 	vec2 f1 = texture(t_folds, fuv).rg - 0.5;
 	vec2 f2 = texture(t_folds, fuv * 2.3 + 0.37).rg - 0.5;
 	float k = (1.0 - UV2.y) * bulk;
@@ -125,8 +125,8 @@ void fragment() {
 	col *= 1.0 - 0.55 * seam;
 	col *= 0.93 + 0.14 * grain.r + weave * 0.07;
 	col *= 1.0 - 0.25 * k * clamp(length(f1) * 1.4, 0.0, 1.0);
-	col = mix(vec3(dot(col, vec3(0.3, 0.55, 0.15))), col, 0.86);      // dyed cloth, not light
-	ALBEDO = col * 0.7;
+	col = mix(vec3(dot(col, vec3(0.3, 0.55, 0.15))), col, 0.72);      // dyed cloth, not light
+	ALBEDO = col * 0.66;
 	ROUGHNESS = clamp(mix(0.85, 0.36, sheen) + (grain.g - 0.5) * 0.2 + seam * 0.3, 0.1, 1.0);
 	SPECULAR = mix(0.3, 0.55, sheen);
 	RIM = 0.12;

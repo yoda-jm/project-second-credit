@@ -274,7 +274,7 @@ func _build_floor() -> void:
 			trees.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.5, 1.6)), q))
 		if rng.randf() < 0.08:
 			rocks.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(1, rng.randf_range(0.6, 1.2), 1) * rng.randf_range(1.0, 3.0)), p + Vector3(rng.randf_range(-8, 8), -0.2, rng.randf_range(-8, 8))))
-	v._forest(trees, 3)
+	v._forest(trees, 3, false, 1400.0, height)
 	v._multi("boulder", rocks)
 
 

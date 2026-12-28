@@ -260,12 +260,12 @@ func _inrun() -> void:
 	var a0 := SkiHill.TOP
 	var a1 := SkiHill.INRUN
 	var concrete := Pbr.material("metal", Color(0.62, 0.64, 0.68), 0.35, 0.0, 1.2)
-	var steel := Pbr.material("metal", Color(0.36, 0.4, 0.46), 0.8, 0.8, 0.6)
+	var steel := FrostPhoto.surface("steel", Color(0.45, 0.47, 0.5))
 	var wall := v._flat(Color(0.08, 0.22, 0.55), 0.45)
 	var white := v._flat(Color(0.93, 0.95, 0.98), 0.35)
 	var bed := FrostPhoto.snow({"packed": 1.0, "bump_scale": 0.2})
 	var ice := FrostPhoto.ice()
-	var lamp := v._flat(Color(1.0, 0.95, 0.82), 0.3, 1.6)
+	var lamp := FrostPhoto.surface("plastic", Color(0.5, 0.51, 0.52))
 	# the deck, the track bed and the two ice grooves the skis ride in
 	_sweep([Vector2(-2.7, -0.08), Vector2(2.7, -0.08), Vector2(2.7, -0.6), Vector2(-2.7, -0.6)] as Array[Vector2], a0, a1, concrete, true)
 	_sweep([Vector2(-WALL + 0.1, -0.03), Vector2(WALL - 0.1, -0.03)] as Array[Vector2], a0, a1, bed)
@@ -277,7 +277,13 @@ func _inrun() -> void:
 		var w1: float = s * (WALL + 0.16)
 		_sweep([Vector2(w0, -0.08), Vector2(w0, 0.78), Vector2(w1, 0.78), Vector2(w1, -0.08)] as Array[Vector2], a0, a1, wall, true)
 		_sweep([Vector2(w0 - s * 0.02, 0.78), Vector2(w0 - s * 0.02, 0.86), Vector2(w1 + s * 0.02, 0.86), Vector2(w1 + s * 0.02, 0.78)] as Array[Vector2], a0, a1, white, true)
-		_sweep([Vector2(w0 - s * 0.01, 0.06), Vector2(w0 - s * 0.01, 0.12)] as Array[Vector2], a0, a1, lamp)
+		# snow swept against the foot of the walls, their panels joined under steel straps
+		_sweep([Vector2(w0 - s * 0.34, -0.035), Vector2(w0 - s * 0.16, 0.0), Vector2(w0 - s * 0.05, 0.07), Vector2(w0 + s * 0.01, 0.13)] as Array[Vector2], a0, a1, bed)
+		var at := a0 + 1.0
+		while at < a1:
+			var strap := v._box(root, inrun_at(at, s * (WALL + 0.08), 0.36), Vector3(0.07, 0.84, 0.19), steel)
+			strap.basis = inrun_basis(at)
+			at += 3.0
 	# two box girders under the deck, and the stair down the left side with its railing
 	for s in [-1.0, 1.0]:
 		_sweep([Vector2(s * 2.35, -0.6), Vector2(s * 2.35, -2.0), Vector2(s * 1.75, -2.0), Vector2(s * 1.75, -0.6)] as Array[Vector2], a0, a1 - 8.0, steel, true, 2.0)

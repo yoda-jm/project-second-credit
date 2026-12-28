@@ -31,14 +31,26 @@ void fragment() {
 	float broad = texture(t_cloud, p / 46.0).r;
 	float fine = texture(t_cloud, q * vec2(0.03, 0.16)).r;
 	vec3 grain = texture(t_packed, p * 0.6).rgb;
-	float bloom = smoothstep(0.25, 0.85, broad * 0.55 + fine * 0.55) * 0.75;
+	float bloom = smoothstep(0.25, 0.85, broad * 0.55 + fine * 0.55) * 0.5;
 	bloom = clamp(bloom + (grain.b - 0.5) * 0.35, 0.0, 1.0);
 	vec3 col = mix(tint, milk, bloom);
+	// each stroke of a blade: a hair-thin bright arc, slanting out of the lane
+	float arcs = 0.0;
+	for (int i = 0; i < 3; i++) {
+		float an = (i == 0 ? 0.10 : (i == 1 ? -0.13 : 0.22));
+		vec2 r = turn(q, an) * vec2(0.09, 1.7) + float(i) * 0.37;
+		float id = floor(r.y);
+		float off = fract(sin(id * 12.9898 + float(i) * 7.0) * 43758.5);
+		float y = fract(r.y) - 0.15 - 0.7 * off - 0.12 * sin((fract(r.x + off) - 0.5) * 3.1);
+		float w = max(fwidth(r.y), 0.012);
+		arcs = max(arcs, (1.0 - smoothstep(w * 0.5, w * 1.5, abs(y))) * min(1.0, 0.012 / w * 1.6) * step(0.3, off) * smoothstep(0.0, 0.1, fract(r.x + off)) * smoothstep(1.0, 0.75, fract(r.x + off)));
+	}
+	cut = max(cut * 0.75, arcs);
 	col = mix(col, vec3(0.93, 0.95, 0.97), cut * 0.7);
 	ALBEDO = col * 0.86;
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
 	SPECULAR = 0.38;
-	ROUGHNESS = clamp(0.13 + 0.2 * bloom + 0.45 * cut + 0.1 * fine - 0.05 * fres, 0.04, 1.0);
+	ROUGHNESS = clamp(0.09 + 0.2 * bloom + 0.45 * cut + 0.1 * fine - 0.05 * fres, 0.04, 1.0);
 	vec2 s = (texture(t_packed, p * 0.23).rg - 0.5) * 0.035 + (grain.rg - 0.5) * 0.03 * (1.0 + cut * 3.0);
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(vec3(-s.x, 1.0, -s.y)), 0.0)).xyz);
 }

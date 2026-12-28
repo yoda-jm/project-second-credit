@@ -269,7 +269,7 @@ func _stadium() -> void:
 	var banners := v._banner_set()
 	# the start and finish arch over the straight (spanning it: the skier goes through under the clock), the line
 	root.add_child(arch_node())
-	v._box(root, line + Vector3(0, 0.06, 0), Vector3(0.25, 0.02, 8.6), v._flat(Color(0.85, 0.08, 0.1), 0.4))
+	v._box(root, line + Vector3(0, 0.05, 0), Vector3(0.25, 0.012, 8.6), v._flat(Color(0.85, 0.08, 0.1), 0.4))
 	# the grandstand south of the straight, looking north across the stadium to the range
 	for k in 3:
 		var p := Vector3(-372.0 + k * FrostpeakView3D.SEC, 0.0, -176.0)
@@ -369,19 +369,16 @@ func _range() -> void:
 				flap.visible = true  # the lanes beside have been shooting too
 			disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# the berm behind the targets, its face dressed with a banner, and low side walls
-	var berm := FrostPhoto.snow()
-	berm.set_shader_parameter("bump_scale", 0.6)
 	var t0 := plate(-4)
 	var t1 := plate(LANES - 5)
 	var cx := (t0.x + t1.x) * 0.5
 	var bz := t0.z - 4.0
 	var bh := height(cx, bz)
-	var b := v._box(root, Vector3(cx, bh + 1.6, bz - 1.5), Vector3(t1.x - t0.x + 14.0, 3.6, 5.0), berm)
-	b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	v._bank(root, Vector3(t0.x - 7.0, 0, bz - 1.5), Vector3(t1.x + 7.0, 0, bz - 1.5), 6.5, 4.0, height)
 	var sign := v._banner_mat("FROSTPEAK  RANGE", Color.WHITE, Color(0.1, 0.25, 0.65), Color(1.0, 0.82, 0.25))
-	v._quad(Vector3(cx, bh + 2.3, bz + 1.02), Vector2(t1.x - t0.x + 4.0, 1.4), sign, Basis.IDENTITY)
+	v._quad(Vector3(cx, bh + 2.5, bz + 1.6), Vector2(t1.x - t0.x + 4.0, 1.4), sign, Basis.IDENTITY)
 	for sx in [t0.x - 5.0, t1.x + 5.0]:
-		v._box(root, Vector3(sx, bh + 0.8, (t0.z + mat_c.z) * 0.5), Vector3(0.6, 1.6, 44.0), berm)
+		v._bank(root, Vector3(sx, 0, t0.z), Vector3(sx, 0, mat_c.z), 2.2, 1.5, height)
 	# wind flags on thin poles down both sides of the range and between the lanes, halfway
 	for z in [mat_c.z - 12.0, mat_c.z - 26.0, mat_c.z - 40.0]:
 		for x in [t0.x - 3.2, t1.x + 3.2]:

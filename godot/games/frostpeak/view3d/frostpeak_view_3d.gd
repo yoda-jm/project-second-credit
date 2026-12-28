@@ -37,7 +37,7 @@ const COATS: Array[Color] = [Color(0.8, 0.12, 0.12), Color(0.15, 0.3, 0.75), Col
 	Color(0.92, 0.92, 0.92), Color(0.1, 0.1, 0.12), Color(0.1, 0.12, 0.25), Color(0.3, 0.32, 0.38), Color(0.95, 0.45, 0.1),
 	Color(0.12, 0.15, 0.3), Color(0.5, 0.33, 0.2), Color(0.2, 0.22, 0.26), Color(0.8, 0.12, 0.12), Color(0.15, 0.3, 0.75),
 	Color(0.55, 0.1, 0.15), Color(0.1, 0.45, 0.5)]
-const HATS: Array[Color] = [Color(0.95, 0.95, 0.95), Color(0.85, 0.1, 0.12), Color(0.1, 0.25, 0.7), Color(0.95, 0.8, 0.1),
+const HATS: Array[Color] = [Color(0.12, 0.12, 0.13), Color(0.3, 0.3, 0.32), Color(0.1, 0.12, 0.2), Color(0.6, 0.58, 0.54), Color(0.85, 0.1, 0.12), Color(0.1, 0.25, 0.7), Color(0.95, 0.8, 0.1),
 	Color(0.1, 0.5, 0.25), Color(0.95, 0.5, 0.1), Color(0.6, 0.2, 0.6), Color(0.1, 0.1, 0.1)]
 
 signal tv_sound(name: String, db: float, pitch: float)  ## the replay's sounds (slowed down with it)
@@ -224,6 +224,43 @@ func _box(parent: Node3D, pos: Vector3, size: Vector3, mat: Material) -> MeshIns
 	return mi
 
 
+## A bank of shovelled snow from a to b, `wide` and `high`: slumped, uneven, crumbs along its foot.
+func _bank(parent: Node3D, a: Vector3, b: Vector3, wide: float, high: float, ground: Callable) -> MeshInstance3D:
+	var n := FastNoiseLite.new()
+	n.seed = 5
+	n.frequency = 0.35
+	n.fractal_octaves = 4
+	var along := (b - a).length()
+	var d := (b - a) / along
+	var side := Vector3(-d.z, 0.0, d.x)
+	var rows := int(along / 0.35) + 2
+	var cols := 15
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in rows:
+		var t := float(i) / (rows - 1)
+		var end := minf(1.0, minf(t, 1.0 - t) * along / (high * 1.1))   # its ends slope down
+		var c := a.lerp(b, t)
+		var h := high * sqrt(end) * (1.0 + 0.22 * n.get_noise_2d(t * along * 0.6, 40.0))
+		for k in cols:
+			var u := float(k) / (cols - 1) * 2.0 - 1.0
+			var prof := pow(maxf(0.0, 1.0 - pow(absf(u), 3.2)), 0.8)
+			var p := c + side * u * wide * 0.5 * (1.0 + 0.14 * n.get_noise_2d(t * along, 9.0 + signf(u) * 20.0))
+			p.y = float(ground.call(p.x, p.z)) - 0.12 + h * prof + (0.16 * n.get_noise_3d(p.x * 2.0, p.z * 2.0, prof * 3.0) + 0.05 * n.get_noise_2d(p.x * 9.0, p.z * 9.0)) * minf(1.0, high)
+			st.add_vertex(p)
+	for i in rows - 1:
+		for k in cols - 1:
+			var q := i * cols + k
+			for idx in [q, q + 1, q + cols, q + 1, q + cols + 1, q + cols]:
+				st.add_index(idx)
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = _snow_mat
+	parent.add_child(mi)
+	return mi
+
+
 func _flat(color: Color, rough := 0.6, emit := 0.0) -> Material:
 	if emit > 0.0 or rough < 0.2:    # lamps and glass
 		var m := StandardMaterial3D.new()
@@ -290,7 +327,7 @@ func _crowd(xforms: Array[Transform3D], seed: int, hop := 1.0, shadows := true) 
 	var hats: Array[Color] = []
 	for i in xforms.size():
 		var c: Color = COATS[rng.randi() % COATS.size()]
-		if rng.randf() < 0.55:   # most winter coats are dark
+		if rng.randf() < 0.68:   # most winter coats are dark
 			c = [Color(0.05, 0.05, 0.06), Color(0.07, 0.09, 0.15), Color(0.16, 0.17, 0.18), Color(0.13, 0.12, 0.09), Color(0.2, 0.16, 0.12)][rng.randi() % 5]
 		coats.append(c.lerp(Color(c.v, c.v, c.v) * 0.6, rng.randf_range(0.1, 0.4)).darkened(rng.randf_range(0.0, 0.35)))
 		if rng.randf() < 0.3:   # a nation's colours
@@ -302,8 +339,8 @@ func _crowd(xforms: Array[Transform3D], seed: int, hop := 1.0, shadows := true) 
 
 
 ## Snowy spruces: full trees near the camera, their photographs beyond (FrostPhoto).
-func _forest(xforms: Array[Transform3D], seed: int, shadows := false, vis_end := 1400.0) -> void:
-	FrostPhoto.forest(_into, xforms, seed, true, shadows, vis_end)
+func _forest(xforms: Array[Transform3D], seed: int, shadows := false, vis_end := 1400.0, ground := Callable()) -> void:
+	FrostPhoto.forest(_into, xforms, seed, true, shadows, vis_end, ground, _to_sun)
 
 
 ## Far woods (mountain flanks, the back of the hill): photographs only.
@@ -510,6 +547,7 @@ func _build_world() -> void:
 	_sun.basis = Basis.looking_at(-_to_sun, Vector3.UP)
 	_sun.light_color = Color(1.0, 0.92, 0.82)
 	_sun.light_energy = 2.3
+	_sun.light_specular = 0.4
 	_sun.light_angular_distance = 0.45  # a soft penumbra that widens away from the caster: sharp at the feet
 	_sun.shadow_enabled = true
 	_sun.shadow_bias = 0.03

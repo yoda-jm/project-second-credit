@@ -89,6 +89,18 @@ class Body:
         tot = np.maximum(sum(self.w.values()), 1e-9)
         for b in self.w:
             self.w[b] /= tot
+        # the shoulders: weights spread over more skin, so that raised arms stretch it instead of folding it in
+        E = np.array(sorted({tuple(sorted((f[k], f[(k + 1) % len(f)]))) for g, f, _ in self.faces if g == "body" for k in range(len(f))}))
+        deg = np.maximum(np.bincount(E.ravel(), minlength=n), 1)
+        reach = np.zeros(n)
+        for X in "LR":
+            d = np.linalg.norm(v - B["upperarm01." + X][0], axis=1)
+            reach = np.maximum(reach, np.clip((0.21 - d) / 0.09, 0, 1))
+        for _ in range(14):
+            for b in self.w:
+                a = self.w[b]
+                near = (np.bincount(E[:, 0], a[E[:, 1]], n) + np.bincount(E[:, 1], a[E[:, 0]], n)) / deg
+                self.w[b] = a + (near - a) * 0.6 * reach
         body = sorted({i for g, f, _ in self.faces if g == "body" for i in f})
         lo, hi = v[body, 2].min(), v[body, 2].max()
         K = (height or sk.P["top"]) / (hi - lo)

@@ -52,7 +52,33 @@ def settle(h, cell, talus, turns):
     return h
 
 
+def crags(h, cell):
+    """Loose rock comes to rest at one steepness, which leaves cones: the walls get buttresses and clefts (the slope is
+    moved sideways by noise at several sizes) and beds of harder rock standing out as steps."""
+    m = h.shape[0]
+    up = np.clip((h - 170) / 260, 0, 1)
+    ridged = lambda c, seed: 1 - 2 * np.abs(noise(m, c, seed)).clip(0, 1)
+    dx = (ridged(26, 71) * 17 + ridged(60, 72) * 9 + noise(m, 150, 73) * 4 + noise(m, 340, 74) * 1.6) * up
+    dy = (ridged(26, 81) * 17 + ridged(60, 82) * 9 + noise(m, 150, 83) * 4 + noise(m, 340, 84) * 1.6) * up
+    y, x = np.mgrid[0:m, 0:m].astype(float)
+    x = np.clip(x + dx / cell, 0, m - 1.001)
+    y = np.clip(y + dy / cell, 0, m - 1.001)
+    i, k = y.astype(int), x.astype(int)
+    v, u = y - i, x - k
+    g = (h[i, k] * (1 - u) + h[i, k + 1] * u) * (1 - v) + (h[i + 1, k] * (1 - u) + h[i + 1, k + 1] * u) * v
+    gy, gx = np.gradient(g, cell)
+    sheer = np.clip((np.hypot(gx, gy) - 0.9) / 0.7, 0, 1) * up
+    for step, seed, much in ((120.0, 91, 0.34), (37.0, 92, 0.22)):
+        b = (g + noise(m, 30, seed) * step * 0.7 + noise(m, 160, seed + 5) * step * 0.12) / step
+        t = b - np.floor(b)
+        g = g + (np.where(t < 0.62, t * 0.45, 0.279 + (t - 0.62) * 1.897) - t) * step * much * sheer
+    return g
+
+
 h = h0.copy()
+if len(sys.argv) > 4 and os.path.exists(sys.argv[4]):    # the weathered heights of an earlier run
+    h = np.load(sys.argv[4])
+    STAGES = []
 for m, turns, deep in STAGES:
     h = size(h, m)
     if m > 256:   # each finer grid adds rock of its own size
@@ -72,7 +98,11 @@ m = h.shape[0]
 cell = SIDE / m
 wide = lambda a, r: size(size(a, m // r, Image.BOX), m)
 # what was worn away is given back at large, so that summits keep their height
-h += wide(size(h0, m) - h, 128) * np.clip((size(h0, m) - 5) / 60, 0, 1)
+if STAGES:
+    h += wide(size(h0, m) - h, 128) * np.clip((size(h0, m) - 5) / 60, 0, 1)
+if len(sys.argv) > 4:
+    np.save(sys.argv[4], h)
+h = crags(h, cell)
 f = flow(h)
 gy, gx = np.gradient(h, cell)
 q = lambda v: (np.clip(v, 0, 1) * 255).astype(np.uint8)

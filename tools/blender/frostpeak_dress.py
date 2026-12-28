@@ -12,7 +12,7 @@ BUILD = {"skater": {"caucasian-male-young": 1.0, "universal-male-young-maxmuscle
          "biathlete": {"caucasian-male-young": 1.0, "universal-male-young-maxmuscle-minweight": 0.45, "universal-male-young-maxmuscle-averageweight": 0.2},
          "bobber": {"caucasian-male-young": 1.0, "universal-male-young-maxmuscle-averageweight": 1.0}}
 CURL = {"skater": (28, 35, 22), "jumper": (16, 22, 14), "biathlete": (62, 82, 48), "bobber": (45, 62, 40)}
-LOOSE = {"skater": 0.003, "jumper": 0.013, "biathlete": 0.005, "bobber": 0.004}
+LOOSE = {"skater": 0.003, "jumper": 0.018, "biathlete": 0.005, "bobber": 0.004}
 BOOT = {"skater": 0.155, "jumper": 0.19, "biathlete": 0.2, "bobber": 0.13}
 
 
@@ -63,6 +63,20 @@ def _cut(o, field):
     bm.to_mesh(o.data); bm.free()
 
 
+def _follow(h, o):
+    """h moves with the nearest bit of the cloth o."""
+    from mathutils.kdtree import KDTree
+    tree = KDTree(len(o.data.vertices))
+    for v in o.data.vertices:
+        tree.insert(v.co, v.index)
+    tree.balance()
+    to = {g.index: h.vertex_groups.new(name=g.name) for g in o.vertex_groups}
+    for v in h.data.vertices:
+        for g in o.data.vertices[tree.find(h.matrix_world @ v.co)[1]].groups:
+            to[g.group].add([v.index], g.weight, "REPLACE")
+    h["bone"] = "="
+
+
 def _hem(o, r, material, bone, pick=lambda p: True, ell=(1, 1)):
     """A rolled hem along the open edges of a cloth."""
     bm = bmesh.new(); bm.from_mesh(o.data)
@@ -80,7 +94,11 @@ def _hem(o, r, material, bone, pick=lambda p: True, ell=(1, 1)):
             for p in pts[1:]:
                 if (p - keep[-1]).length > 0.007:
                     keep.append(p)
+            before = set(bpy.context.scene.objects)
             tube([(p.x, p.y, p.z, r) for p in keep], bone, material, 6, 0.012, ell=ell)
+            if o.get("bone") == "=":
+                for h in set(bpy.context.scene.objects) - before:
+                    _follow(h, o)
     bm.free()
 
 
@@ -381,7 +399,7 @@ def dress(kind, sk):
             a = abs(math.atan2(d.x, -d.y))
             win = max(a - 1.18, d.z - 0.52, -0.2 - d.z + 0.10 * (a / 1.18) ** 2)
             return min(win if win < 0 else max(win, 0.0), d.z + 0.80 - 0.10 * d.y)
-        R = (hw + 0.022, hd + 0.03, hi[2] - cz + 0.028)
+        R = (hw + 0.013, hd + 0.019, hi[2] - cz + 0.018)
         _shell((0, c.y + 0.004, cz), R, shell, hole, thick=0.02, sq=2.35)
         C = (0, c.y + 0.004, 0)
         rim = _lens(C, R[0] + 0.012, R[1] + 0.012, cz - 0.24 * R[2], cz + 0.56 * R[2], 74, lens, 0.003, nose=0.0, bulge=0.004)
@@ -397,11 +415,11 @@ def dress(kind, sk):
         k = np.isin(bone, ["chest", "spine", "hips", "clavicle.L", "clavicle.R", "neck"]) & (V[:, 2] > low - 0.05) & (V[:, 2] < 1.56) & (np.abs(V[:, 0]) < 0.2)
         o = b.mesh("bib", k, bib)
         _soften(o, 7)
-        _swell(o, lambda p: LOOSE[kind] + 0.006)
+        _swell(o, lambda p: LOOSE[kind] + 0.011)
         # straight below, cut away round the arms and the neck
         arm = lambda p: 0.152 - abs(p.x) if p.z > 1.33 else 0.152 + (1.33 - p.z) * 1.6 - abs(p.x)
         _cut(o, lambda p: min(p.z - low, arm(p), collar(p, -0.02)))
-        _rest_uv(o, lambda p: 0.35 + 0.5 * f(p))
+        _rest_uv(o, lambda p: 0.12 + 0.55 * f(p))
         _hem(o, 0.0024, seam, "~body")
         _solid(o, 0.0015)
     return b, dict(boot=boot, frame=frame, strap=strap, lace=lace)

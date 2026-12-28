@@ -34,6 +34,12 @@ static func ice(name := "ice") -> ShaderMaterial:
 	return m
 
 
+static func net() -> ShaderMaterial:
+	if not _made.has("net"):
+		_made["net"] = _shader("net")
+	return _made["net"]
+
+
 static func sky() -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load(SH + "sky.gdshader")
@@ -73,7 +79,7 @@ static func _near_mesh(kind: int) -> Mesh:
 
 
 ## A wood under `into`: photographs for all, full trees for those near the camera when `close`.
-static func forest(into: Node3D, xforms: Array[Transform3D], seed: int, close: bool, shadows: bool, vis_end := 0.0) -> void:
+static func forest(into: Node3D, xforms: Array[Transform3D], seed: int, close: bool, shadows: bool, vis_end := 0.0, ground := Callable(), sun := Vector3.UP) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
 	var cells := {}
@@ -112,6 +118,8 @@ static func forest(into: Node3D, xforms: Array[Transform3D], seed: int, close: b
 		if vis_end > 0.0:
 			far.visibility_range_end = vis_end
 		into.add_child(far)
+		if ground.is_valid():
+			_shade(into, mm, box, ground, sun)
 		if not close:
 			continue
 		for kind in 4:
@@ -130,6 +138,40 @@ static func forest(into: Node3D, xforms: Array[Transform3D], seed: int, close: b
 			inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # its photograph casts the shadow
 			inst.visibility_range_end = NEAR + 5.0 + box.size.length() * 0.5
 			into.add_child(inst)
+
+
+## The shadows of a stand of trees that the shadow map leaves out, laid over `ground` (a height for an x and a z).
+static func _shade(into: Node3D, trees: MultiMesh, box: AABB, ground: Callable, sun: Vector3) -> void:
+	var away := Vector3(-sun.x, 0.0, -sun.z).normalized()
+	var stretch := Vector2(sun.x, sun.z).length() / sun.y
+	if not _made.has("shade"):
+		var m := _shader("tree_shade")
+		m.set_shader_parameter("t_col", load(T + "spruces_col.webp"))
+		m.set_shader_parameter("away", away)
+		m.set_shader_parameter("stretch", stretch)
+		var q := PlaneMesh.new()
+		q.subdivide_depth = 7
+		q.material = m
+		_made["shade"] = q
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.mesh = _made["shade"]
+	mm.instance_count = trees.instance_count
+	for i in trees.instance_count:
+		var t := trees.get_instance_transform(i)
+		var long := t.basis.y.length() * 11.5 * stretch
+		var g := [0.0, 0.0, 0.0, 0.0]
+		for k in 4:
+			var p := t.origin + away * long * (k + 1) * 0.25
+			g[k] = float(ground.call(p.x, p.z)) - t.origin.y
+		mm.set_instance_transform(i, t)
+		mm.set_instance_custom_data(i, Color(g[0], g[1], g[2], g[3]))
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	mi.custom_aabb = box.grow(60.0)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	into.add_child(mi)
 
 
 # ------------------------------------------------------------------ the athletes
