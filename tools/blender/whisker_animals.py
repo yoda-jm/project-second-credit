@@ -297,20 +297,11 @@ def build_cat(name, eye_c, bow=False, lady=False):
     for s, side in ((1, "L"), (-1, "R")):
         look = (0.24 * s, -1, 0.03)
         ec = Vector((eye.x * s, eye.y, eye.z))
-        r = 0.0136 * k
+        r = (0.0136 if not lady else 0.015) * k
         parts.append(eyeball(ec, r, look, "eye_" + side, eye_c, 0.32 if not lady else 0.7, iris_r=0.95))
         parts.append(closed_eye(ec, r * 0.93, look, (0.42, 0.2, 0.08) if not lady else (0.62, 0.56, 0.5)))
         parts.append(lid(ec, r * 1.04, look, "head", skin_m, 29 if not lady else 36, tilt=18 * s, colour=rim))
         parts.append(lid(ec, r * 1.04, look, "head", skin_m, 31, tilt=18 * s, lower=True, colour=rim))
-        for j in range(14):  # the long pale hairs inside the ear, from its inner edge
-            u = j / 13
-            h0 = Vector(((0.031 + 0.012 * u) * s, -0.312 - 0.004 * S(j * 2.4), 0.358 + 0.016 * u)) * k
-            h0 = K.surface(skin, h0 + Vector((0, -0.1, 0)), (0, 1, 0))[0] or h0
-            parts.append(tube([h0, h0 + Vector((0.006 * s, -0.006, 0.008)), h0 + Vector((0.013 * s + 0.004 * S(j * 5.1), -0.006, 0.016 + 0.005 * S(j * 3.7)))],
-                              [0.0003, 0.0002, 0.0001], "hair", res=2, bevel_res=1))
-            parts[-1]["bone"] = "ear_" + side
-            parts[-1].data.materials.clear()
-            parts[-1].data.materials.append(whisk)
         for row in range(3):  # whiskers: arcs from the pads, in rows
             for j in range(1, 4):
                 p0 = K.surface(skin, (0.0135 * k * s + 0.0035 * j * s, -1, (0.297 + 0.0042 * row) * k), (0, 1, 0))[0]
@@ -474,21 +465,27 @@ def cat_actions(rig, P, lady):
         return p
 
     # ---------------------------------------------------------------- sitting (the lady's idle, and a plain sit)
-    def sit_pose(p, t, pitch=-44):
+    def sit_pose(p, t, pitch=-47):
         br = S(TAU * 2 * t)
-        seat(p, P, pitch, (P["hip"].y - 0.03, 0.082 + 0.0015 * br))
+        seat(p, P, pitch, (P["hip"].y - 0.03, 0.062 + 0.0015 * br))
         p["pelvis"] = (8, 0, 0)
-        p["spine1"] = (-2 + br, 0, 0)
-        p["spine2"] = (-3 + br, 0, 0)
-        p["neck"] = (-pitch * 0.35 - 4, 0, 0)
-        p["head"] = (-pitch * 0.55 + 6, 0, 0)
+        reach = sum((rig.rest_head(a + "_fL") - rig.rest_head(b + "_fL")).length for a, b in (("upper", "lower"), ("lower", "paw"))) + rig.rest_head("paw_fL").z
+        for bow in range(0, 40, 2):                     # the back rounds until the front paws reach the ground
+            p["spine1"] = (bow * 0.5 + br, 0, 0)
+            p["spine2"] = (bow * 0.5 + br, 0, 0)
+            if rig.head_of(p, "upper_fL").z < reach * 0.985:
+                break
+        if t == 0:
+            print("sit: back rounded by", bow, "shoulder", rig.head_of(p, "upper_fL").z, "reach", reach)
+        p["neck"] = (-pitch * 0.35 - 4 - bow * 0.5, 0, 0)
+        p["head"] = (-pitch * 0.55 + 6 - bow * 0.5, 0, 0)
         # front legs straight columns under the shoulders, paws together; hind legs folded, hocks on the ground
         for s, sx in (("L", 1), ("R", -1)):
             p["shoulder_f" + s] = (-4, 0, 0)
             sh = rig.head_of(p, "upper_f" + s)
             q.plant(p, "f" + s, fwd=sh.y - 0.012 - rig.rest_head("paw_f" + s).y, up=0.0, side=-0.008 * sx)
             # the hind legs folded: the thigh forward and up, the shin down, the hock flat on the ground
-            for b, d in (("upper", (0.28 * sx, -0.8, 0.55)), ("lower", (0.04 * sx, 0.3, -0.95)), ("foot", (0.05 * sx, -1, -0.04)), ("paw", (0.05 * sx, -1, -0.1))):
+            for b, d in (("upper", (0.34 * sx, -0.75, 0.6)), ("lower", (0.04 * sx, 0.62, -0.78)), ("foot", (0.05 * sx, -1, -0.04)), ("paw", (0.05 * sx, -1, -0.1))):
                 rig.aim(p, f"{b}_b{s}", d)
         p["ik"] = {"bL": 0.0, "bR": 0.0}
         # the tail wrapped round the feet, its tip tapping

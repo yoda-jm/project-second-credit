@@ -26,8 +26,9 @@ void fragment() {
 	vec3 col = c.rgb * dye;
 	ALBEDO = col;
 	ROUGHNESS = rough;
-	SPECULAR = 0.5;
+	SPECULAR = 0.25;
 	NORMAL_MAP = texture(t_nrm, UV).rgb;
+	NORMAL_MAP_DEPTH = 0.35;
 	METALLIC = sheen * 0.3;
 	RIM = 0.15 + 0.3 * sheen;
 	RIM_TINT = 0.5;

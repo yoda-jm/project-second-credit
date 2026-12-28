@@ -10,6 +10,7 @@ uniform vec3 dye = vec3(1.0);
 uniform float swim = 0.0;           // how far the tail swings
 uniform float waves = 5.0;          // waves along the body
 uniform float speed = 7.0;
+uniform float rise = 0.0;           // how much of the swing is up and down
 uniform float rough = 0.6;
 uniform float sheen = 0.0;          // the shine of scales
 
@@ -18,6 +19,7 @@ void vertex() {
 	float a = waves * VERTEX.x - TIME * speed;
 	float s = swim * k * k;
 	VERTEX.z += s * sin(a);
+	VERTEX.y += rise * s * sin(a + 0.8);
 	NORMAL.x -= NORMAL.z * s * waves * cos(a);
 	TANGENT.z += TANGENT.x * s * waves * cos(a);
 }

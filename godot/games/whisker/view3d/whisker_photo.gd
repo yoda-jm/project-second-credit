@@ -300,12 +300,13 @@ static func pet(name: String) -> Material:
 			m.set_shader_parameter("t_nrm", load(pic + "_nrm.jpg"))
 			m.set_shader_parameter("swim", 0.1)
 			m.set_shader_parameter("speed", 6.0 if animal == "ryukin" else 9.0)
-			m.set_shader_parameter("rough", 0.05 if name.ends_with("_eyes") else 0.28)
+			m.set_shader_parameter("rough", 0.05 if name.ends_with("_eyes") else 0.5 if name.ends_with("_fins") else 0.28)
 			m.set_shader_parameter("sheen", 0.0 if name.ends_with("_eyes") else 0.8)
 			m.set_shader_parameter("dye", Vector3(0.95, 0.72, 0.55))
 		elif animal == "eel":
 			m.set_shader_parameter("swim", 0.085)
 			m.set_shader_parameter("waves", 8.0)
+			m.set_shader_parameter("rise", 0.6)
 			m.set_shader_parameter("rough", 0.22)
 			m.set_shader_parameter("dye", Vector3(1.5, 1.4, 1.2))
 		elif animal == "castle":
@@ -343,6 +344,13 @@ static func dress(root: Node, id := "") -> void:
 				mi.set_surface_override_material(i, velvet(Color(0.62, 0.07, 0.16)))
 			elif name in ["bow", "lady_collar"]:
 				mi.set_surface_override_material(i, velvet(Color(0.6, 0.1, 0.22)))
+			elif name == "glass":   # the tank: only its reflections show
+				var m := StandardMaterial3D.new()
+				m.albedo_color = Color(0.7, 0.9, 0.85, 0.03)
+				m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				m.roughness = 0.03
+				m.metallic_specular = 0.25
+				mi.set_surface_override_material(i, m)
 			elif name == "weed_vc":
 				var m := StandardMaterial3D.new()
 				m.vertex_color_use_as_albedo = true

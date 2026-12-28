@@ -564,6 +564,14 @@ func _build_room_set(r: WhiskerRoom) -> Dictionary:
 	var look: Dictionary = ROOM_LOOK[r.kind]
 	var hearts := r.kind == E.RoomKind.HEARTS
 	_build_shell(look, hearts)
+	if not Look.compat():   # the room mirrored in brass, glass and glazed clay
+		var probe := ReflectionProbe.new()
+		probe.size = Vector3(E.W + 4.0, 16.0, 14.0)
+		probe.position = Vector3(E.W * 0.5, 6.5, 3.0)
+		probe.interior = true
+		probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
+		probe.box_projection = true
+		_room_set.add_child(probe)
 	# furniture where the engine's platforms are
 	for p in r.platforms:
 		var k: String = p["kind"]
@@ -743,7 +751,7 @@ func _build_room_set(r: WhiskerRoom) -> Dictionary:
 				_room_things["hearts"].append(n)
 			_balcony()
 			var lady := _scene("lady_cat")
-			lady.position = Vector3(hr.lady.x, HeartsRoom.TOP_Y, 0.2)
+			lady.position = Vector3(hr.lady.x, HeartsRoom.TOP_Y + 0.012, 0.2)
 			lady.scale = Vector3.ONE * 1.25
 			lady.rotation.y = -PI * 0.3
 			_room_set.add_child(lady)
@@ -1318,8 +1326,31 @@ func _make_shadow(size: Vector2) -> MeshInstance3D:
 
 func _ground_shadow(q: MeshInstance3D, at: Vector3, on: bool, turn: float) -> void:
 	q.visible = on
-	q.position = at + Vector3(0, 0.018, 0)
+	q.position = at + Vector3(0, 0.005, 0)
 	q.basis = Basis(Vector3.UP, turn) * Basis(Vector3.RIGHT, -PI * 0.5)
+
+
+## A small dark patch under each paw, fading as the paw lifts: it is what sets an animal down on its floor.
+func _paw_shadows(animal: Node3D, ground: float, on := true) -> void:
+	if not animal.has_meta("paws"):
+		var made: Array[MeshInstance3D] = []
+		for bone in ["paw_fL", "paw_fR", "paw_bL", "paw_bR"]:
+			var q := _make_shadow(Vector2(0.17, 0.17))
+			q.reparent(animal)
+			q.top_level = true
+			q.set_meta("bone", bone)
+			made.append(q)
+		animal.set_meta("paws", made)
+	var sk := animal.find_child("Skeleton3D", true, false) as Skeleton3D
+	for q: MeshInstance3D in animal.get_meta("paws"):
+		var i := sk.find_bone(q.get_meta("bone")) if sk else -1
+		q.visible = on and i >= 0
+		if not q.visible:
+			continue
+		var p := sk.global_transform * sk.get_bone_global_pose(i).origin
+		var lift := clampf((p.y - ground - 0.04) / 0.14, 0.0, 1.0)
+		q.global_transform = Transform3D(Basis(Vector3.RIGHT, -PI * 0.5).scaled(Vector3.ONE * (1.0 + lift) * animal.scale.x), Vector3(p.x, ground + 0.006, p.z))
+		(q.material_override as ShaderMaterial).set_shader_parameter("strength", 0.8 * (1.0 - lift) * (1.0 - lift))
 
 
 func _update_cat(e: WhiskerEngine, delta: float) -> void:
@@ -1328,10 +1359,11 @@ func _update_cat(e: WhiskerEngine, delta: float) -> void:
 	_cat.position = Vector3(e.cat.pos.x, e.cat.pos.y, _cat_z)
 	var yaw := PI * 0.5 * e.facing * (0.5 if e.phase == E.Phase.SAVOUR else 1.0)   # it looks round at us
 	_ground_shadow(_cat_shadow, Vector3(_cat.position.x, e.cat.pos.y, _cat_z), e.cat.on_ground and not swimming and e.phase != E.Phase.GAME_OVER, _cat.rotation.y)
+	_paw_shadows(_cat, e.cat.pos.y, _cat_shadow.visible)
 	if e.phase == E.Phase.SAVOUR and e.room.kind == E.RoomKind.HEARTS and _room_things.has("lady"):
 		var side := -1.0 if e.cat.pos.x <= (_room_things["lady"] as Node3D).position.x else 1.0   # they sit face to face
 		var lady: Node3D = _room_things["lady"]
-		_cat.position.x = lerpf(e.cat.pos.x, lady.position.x + side * 0.85, smoothstep(0.0, 0.8, _savour_t))
+		_cat.position.x = lerpf(e.cat.pos.x, lady.position.x + side * 0.97, smoothstep(0.0, 0.8, _savour_t))
 		_cat.position.z = lady.position.z
 		yaw = -PI * 0.5 * side
 		lady.rotation.y = lerp_angle(lady.rotation.y, PI * 0.5 * side, 1.0 - exp(-delta * 5.0))
@@ -1382,6 +1414,7 @@ func _update_alley(e: WhiskerEngine, delta: float) -> void:
 	var d := e.dog
 	_dog.position = Vector3(d["x"], 0, Z_STREET - 0.1)
 	_ground_shadow(_dog_shadow, _dog.position, true, _dog.rotation.y)
+	_paw_shadows(_dog, _dog.position.y)
 	_dog.rotation.y = lerp_angle(_dog.rotation.y, PI * 0.5 * d["dir"], 1.0 - exp(-delta * 10.0))
 	var ds := "run" if d["chasing"] and d["alert"] <= 0.0 else ("bark" if d["chasing"] else "walk")
 	if _dog_anim.current_animation != ds:
@@ -1482,6 +1515,7 @@ func _update_room(e: WhiskerEngine, delta: float) -> void:
 				var anim: AnimationPlayer = dd["anim"]
 				if anim.current_animation != st:
 					anim.play(st, 0.2, 1.0 if awake else 0.3)
+				_paw_shadows(dog, 0.0)
 				dog.scale = Vector3(1.3, 1.3 * (1.0 if awake else 0.9 + 0.03 * sin(_time * 2.0 + i)), 1.3)  # snoring
 				var zz: Label3D = dd["zz"]
 				zz.visible = not awake
@@ -1492,6 +1526,7 @@ func _update_room(e: WhiskerEngine, delta: float) -> void:
 				zz.scale = Vector3.ONE * (0.625 + zt * 0.625)
 		E.RoomKind.HEARTS:
 			var hr := r as HeartsRoom
+			_paw_shadows(_room_things["lady"], HeartsRoom.TOP_Y)
 			for i in hr.hearts.size():
 				var n: Node3D = _room_things["hearts"][i]
 				var rect: Rect2 = hr.hearts[i]["rect"]

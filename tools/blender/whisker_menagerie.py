@@ -163,6 +163,17 @@ if FACES and len(me.polygons) > FACES:
     bpy.ops.object.modifier_apply(modifier="d")
 for p in o.data.polygons:
     p.use_smooth = True
+if name in ("ryukin", "comet"):                 # the eyes look out sideways: their picture laid flat on each side
+    centre, me = {"ryukin": (0.39, 0.222), "comet": (0.65, 0.084)}[name], o.data
+    slot = [m.name for m in me.materials].index("pet_%s_eyes" % name)
+    for side in (-1, 1):
+        fs = [p for p in me.polygons if p.material_index == slot and p.center.y * side > 0]
+        P = np.array([me.vertices[v].co[:] for p in fs for v in p.vertices])
+        m, r = (P.min(0) + P.max(0)) / 2, np.ptp(P[:, [0, 2]], axis=0).max() / 2
+        for p in fs:
+            for l in p.loop_indices:
+                c = me.vertices[me.loops[l].vertex_index].co
+                me.uv_layers[0].data[l].uv = (centre[0] + (c.x - m[0]) / r * 0.07, centre[1] + (c.z - m[2]) / r * 0.07)
 o.name = o.data.name = name
 V = np.array([v.co[:] for v in o.data.vertices])
 print("pet", name, len(o.data.polygons), V.min(0).round(3), V.max(0).round(3), [m.name for m in o.data.materials])

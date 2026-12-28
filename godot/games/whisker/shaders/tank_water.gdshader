@@ -42,5 +42,5 @@ void fragment() {
 	ALBEDO = vec3(0.0);
 	EMISSION = col;
 	ROUGHNESS = 0.08;
-	SPECULAR = 0.12;
+	SPECULAR = 0.1;
 }
