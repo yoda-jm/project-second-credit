@@ -350,7 +350,7 @@ func _inrun() -> void:
 		a += 4.6
 	# the start gate across the track, and the gate numbers on the wall above it
 	var gate := v._scene("start_gate")
-	gate.transform = Transform3D(Basis(Vector3.UP, PI * 0.5), inrun_at(0.0, 0.0, 0.3))
+	gate.transform = Transform3D(Basis(Vector3.UP, PI * 0.5), inrun_at(0.0, 0.0, 0.0))
 	v._texture(gate)
 	root.add_child(gate)
 	for i in 12:

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Sound effects for game 5 (Frostpeak Games), synthesised with NumPy. Output CC BY-SA 4.0.
-Usage: python3 tools/audio/frostpeak_sfx.py [out_dir]   (default: godot/games/frostpeak/audio/sfx)"""
+Usage: python3 tools/audio/frostpeak_sfx.py [out_dir]   (default: godot/games/frostpeak/audio/sfx)
+Then run frostpeak_recorded.py, which replaces the crowd, the cheer, the take-off and the landing with recorded ones."""
 import os, sys
 import numpy as np
 sys.path.insert(0, os.path.dirname(__file__))

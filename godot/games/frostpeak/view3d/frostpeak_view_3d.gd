@@ -183,7 +183,7 @@ func _athlete(kind: String) -> Node3D:
 		(mi as VisualInstance3D).layers |= RIM_LAYER
 	var ap: AnimationPlayer = n.find_child("AnimationPlayer", true, false)
 	for a in ap.get_animation_list():
-		ap.get_animation(a).loop_mode = Animation.LOOP_LINEAR if a in ["idle", "skate", "glide", "ready", "tuck", "flight", "wave", "celebrate", "telemark", "prone", "push", "push_l", "push_r",
+		ap.get_animation(a).loop_mode = Animation.LOOP_LINEAR if a in ["idle", "skate", "cross", "sit", "glide", "ready", "tuck", "flight", "wave", "celebrate", "telemark", "prone", "push", "push_l", "push_r",
 			"ready_l", "ready_r", "sit", "cheer", "brake", "pump", "hug", "wave_seat"] else Animation.LOOP_NONE
 	return n
 
@@ -651,21 +651,30 @@ func oval_point(s: float, lane_r: float) -> Transform3D:
 	var per := 2.0 * STRAIGHT + TAU * r
 	s = fposmod(s, per)
 	var pos := Vector3.ZERO
-	var dir := Vector3.RIGHT
+	var dir := Vector3.LEFT
 	if s < STRAIGHT:
-		pos = Vector3(-STRAIGHT * 0.5 + s, 0, -r)
+		pos = Vector3(STRAIGHT * 0.5 - s, 0, -r)
 	elif s < STRAIGHT + PI * r:
 		var a := -PI * 0.5 + (s - STRAIGHT) / r
-		pos = Vector3(STRAIGHT * 0.5 + cos(a) * r, 0, sin(a) * r)
-		dir = Vector3(-sin(a), 0, cos(a))
+		pos = Vector3(-STRAIGHT * 0.5 - cos(a) * r, 0, sin(a) * r)
+		dir = Vector3(sin(a), 0, cos(a))
 	elif s < 2.0 * STRAIGHT + PI * r:
-		pos = Vector3(STRAIGHT * 0.5 - (s - STRAIGHT - PI * r), 0, r)
-		dir = Vector3.LEFT
+		pos = Vector3(-STRAIGHT * 0.5 + (s - STRAIGHT - PI * r), 0, r)
+		dir = Vector3.RIGHT
 	else:
 		var a := PI * 0.5 + (s - 2.0 * STRAIGHT - PI * r) / r
-		pos = Vector3(-STRAIGHT * 0.5 + cos(a) * r, 0, sin(a) * r)
-		dir = Vector3(-sin(a), 0, cos(a))
+		pos = Vector3(STRAIGHT * 0.5 - cos(a) * r, 0, sin(a) * r)
+		dir = Vector3(sin(a), 0, cos(a))
 	return Transform3D(Basis.looking_at(dir, Vector3.UP), pos)
+
+
+## How much the oval bends at `s`: 0 on the straights, 1 in the curves, easing in and out over `ease` metres each side.
+func oval_bend(s: float, lane_r: float, ease := 3.0) -> float:
+	var curve := PI * (RADIUS + lane_r)
+	var u := fposmod(s, STRAIGHT + curve) - STRAIGHT  # both halves are alike: metres into the curve
+	if u < ease - STRAIGHT:  # just out of the curve behind
+		u += STRAIGHT + curve
+	return smoothstep(-ease, ease, u) * (1.0 - smoothstep(curve - ease, curve + ease, u))
 
 
 func _ribbon(lane_r: float, width: float, mat: Material, y := 0.02, n := 240) -> MeshInstance3D:
@@ -710,8 +719,8 @@ func _sweep(lane_r: float, profile: Array[Vector2], mat: Material, n := 240, kee
 					var pr: Vector2 = profile[pk]
 					var o: Vector3 = t.origin
 					var bump := noise.get_noise_2d(o.x + pr.x * 3.0, o.z) * bumps * pr.y
-					q.append(o - t.basis.x * pr.x + Vector3(0, pr.y + bump, 0))
-			for v in [q[0], q[2], q[3], q[0], q[3], q[1]]:
+					q.append(o + t.basis.x * pr.x + Vector3(0, pr.y + bump, 0))
+			for v in [q[0], q[3], q[2], q[0], q[1], q[3]]:
 				st.add_vertex(v)
 	st.generate_normals()
 	var mi := MeshInstance3D.new()
@@ -786,7 +795,7 @@ func _build_oval() -> void:
 	# the finish arch and the finish line (the race starts on the back straight)
 	var fin := oval_point(SpeedSkating.DISTANCE, LANES[0])
 	var arch := _scene("finish_arch")
-	arch.transform = Transform3D(fin.basis.rotated(Vector3.UP, PI * 0.5), oval_point(SpeedSkating.DISTANCE, 4.0).origin)
+	arch.transform = Transform3D(fin.basis, fin.origin + fin.basis.x * 2.0)  # across both lanes, over the line
 	add_child(arch)
 	_box(self, fin.origin + Vector3(0, 0.004, 0) + fin.basis.x * 2.0, Vector3(0.3, 0.004, 9.0), line_mat.call(Color(0.9, 0.1, 0.1))).basis = fin.basis.rotated(Vector3.UP, PI * 0.5)
 	var start := oval_point(0.0, 4.0)
@@ -1295,7 +1304,7 @@ func _jumper_at_gate(nation: int) -> void:
 	var lp := hill.inrun_at(0.0, 0.0, 0.08)
 	var lb := Basis(Vector3.BACK, -SkiHill.inrun_angle(0.0)) * Basis(Vector3.UP, PI * 0.5)
 	_jumper_wait.transform = Transform3D(hill.xf.basis * lb, hill.world(lp))
-	_anim(_jumper_wait, "idle")
+	_anim(_jumper_wait, "sit")
 
 
 ## The racing model takes over from the one that waited at the start, in the same pose (no pop).
@@ -1347,8 +1356,15 @@ func _fly_to_gate(seconds: float, far: bool) -> void:
 ## The oval's TV camera at the start: beside the track, level with the skater, a little ahead.
 func _skate_cam(pos: float) -> Array[Vector3]:
 	var me := oval_point(pos, LANES[0])
-	var cam := me.origin - me.basis.x * 10.0 + Vector3(0, 3.2, 0) - me.basis.z * 2.0
-	return [cam, me.origin + Vector3(0, 1.0, 0) - me.basis.z * 4.0]
+	# closer in where the arch stands, to pass under it with the skater: for the finish and, one lap before, early on
+	var lap := 2.0 * STRAIGHT + TAU * (RADIUS + LANES[0])
+	var near := smoothstep(SpeedSkating.DISTANCE - 45.0, SpeedSkating.DISTANCE - 12.0, pos)
+	near = maxf(near, 1.0 - smoothstep(12.0, 45.0, absf(pos - SpeedSkating.DISTANCE + lap)))
+	# and further ahead in the curves, where the crossovers and the lean show best
+	var bend := oval_bend(pos, LANES[0], 16.0) * (1.0 - near)
+	var out := lerpf(lerpf(10.0, 7.6, bend), 6.3, near)
+	var cam := me.origin + me.basis.x * out + Vector3(0, lerpf(3.2, 2.7, maxf(near, bend)), 0) - me.basis.z * (2.0 + near + 4.2 * bend)
+	return [cam, me.origin + Vector3(0, 1.0, 0) - me.basis.z * lerpf(4.0, 1.6, bend)]
 
 
 func _skaters_at_start(nation: int) -> void:
@@ -1472,6 +1488,12 @@ func _fly_to_plaza() -> void:
 	var pts: Array[Vector3] = [from, rise, mid]
 	var looks: Array[Vector3] = [_cam_look, _cam_look + Vector3(0, 4, 0), _cam_look.lerp(PLAZA + Vector3(0, 0, 120), 0.6) + Vector3(0, 25, 0)]
 	var paces: Array[float] = [0.3, 0.45, 0.85]
+	if back.dot(dir) > 0.0:  # the plaza is behind the camera: it pans round over the horizon, not down over bare snow
+		var side_dir := (dir + back.cross(Vector3.UP) * (1.0 if back.cross(Vector3.UP).dot(dir) > 0.0 else -1.0)).normalized()
+		var turn := rise.lerp(mid, 0.3)
+		pts.insert(2, turn)
+		looks.insert(2, turn + side_dir * 200.0 - Vector3(0, 35, 0))
+		paces.insert(2, 0.6)
 	if absf(mid.x - PLAZA.x) > 150.0:  # from far east or west: round by the north first
 		pts.append(swing)
 		looks.append(PLAZA + Vector3(0, 12, 0))
@@ -1539,8 +1561,12 @@ func _update_skating(s: SpeedSkating, delta: float) -> void:
 		_anim(_skater, "ready")
 		_anim(_rival, "ready")
 	elif s.phase == WinterEvent.Phase.RUN:
-		_anim(_skater, "skate" if s.meter < 1.2 else "glide", clampf(0.6 / s.stride_time(), 0.6, 1.8))
-		_anim(_rival, "skate", clampf(s.rival_speed / 9.0, 0.5, 1.6))
+		# strides on the straights, crossovers in the curves; the legs follow the player's pushes
+		if s.meter < 1.5:
+			_stride(_skater, sp, LANES[0], (0.0 if s.next_foot == "right" else 0.5) + 0.5 * clampf(s.meter, 0.0, 1.0), 0.5 / s.stride_time())
+		else:
+			_anim(_skater, "glide")
+		_stride(_rival, rp, LANES[1], -1.0, clampf(s.rival_speed / 15.0, 0.4, 0.85))
 	else:
 		_anim(_skater, "celebrate" if s.result < 42.0 or game.savour() > 0.2 else "glide", lerpf(1.0, 0.5, game.savour()))
 	# the TV camera: beside the track, level with the skater, a little ahead (the intro flight ends right here)
@@ -1548,12 +1574,32 @@ func _update_skating(s: SpeedSkating, delta: float) -> void:
 	var k := game.savour()
 	if k > 0.0:   # round to the front and in close as they straighten up
 		var ahead := -me.basis.z
-		var side := -me.basis.x
+		var side := me.basis.x
 		var turn := lerpf(0.75, 0.35, k)
 		var near := me.origin + (ahead * cos(turn) + side * sin(turn)) * 2.7 + Vector3(0, 1.45, 0)
 		pl[0] = pl[0].lerp(near, k)
 		pl[1] = pl[1].lerp(me.origin + Vector3(0, 1.42, 0) + ahead * 0.1, k)
 	_set_camera(pl[0], pl[1], delta)
+
+
+## A skater's legs: the stride or, where the oval bends, the crossover, at `rate` cycles a second; `want` is where in
+## the cycle the player's push is (0: the left leg has just pushed, 0.5: the right), chased and never jumped to.
+func _stride(n: Node3D, s: float, lane_r: float, want: float, rate: float) -> void:
+	var ap: AnimationPlayer = n.find_child("AnimationPlayer", true, false)
+	var anim := "cross" if oval_bend(s, lane_r) > 0.5 else "skate"
+	var now := ap.current_animation
+	var length := ap.get_animation(anim).length
+	var at := ap.current_animation_position / length if now in ["skate", "cross"] else maxf(want, 0.0)
+	if now != anim:  # the same leg goes on pushing through the change
+		ap.play(anim, 0.45)
+		ap.seek(at * length)
+	var err := fposmod(want - at + 0.5, 1.0) - 0.5 if want >= 0.0 else 0.0
+	ap.speed_scale = length * rate * clampf(1.0 + err * 4.0, 0.4, 2.0)
+
+
+## How fast the landed jumper still slides, for the sound.
+func slide_speed() -> float:
+	return _slide_v if _slide_v >= 0.0 else 26.0
 
 
 ## The jump, shot like television by one camera that never cuts (FrostpeakJumpCam): settled behind the jumper on
@@ -1570,7 +1616,10 @@ func _update_jump(j: SkiJump, delta: float) -> float:
 		SkiJump.Stage.INRUN:
 			lp = _between("jumper", hill.inrun_at(j.along, 0.0, 0.08))
 			lb = Basis(Vector3.BACK, -SkiHill.inrun_angle(j.along)) * Basis(Vector3.UP, PI * 0.5)
-			_anim(_jumper, "tuck" if j.tuck > 0.5 else "idle")
+			if j.phase == WinterEvent.Phase.READY:
+				_anim(_jumper, "sit")
+			else:
+				_anim(_jumper, "off" if j.time < 0.62 else ("tuck" if j.tuck > 0.5 else "idle"))
 			if j.phase == WinterEvent.Phase.READY:
 				# settling in behind the jumper as the countdown runs
 				c.aim("az", 0.32, 0.9)  # a little to the side: the gate's board hides less of the jumper

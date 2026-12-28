@@ -16,6 +16,7 @@ out_dir = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else "."
 os.makedirs(out_dir, exist_ok=True)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from humanoid import *
+from humanoid import _interp, _tangents
 from frostpeak_dress import dress, ski as ski_board
 
 FPS = 30
@@ -171,6 +172,40 @@ def skater_actions(sk):
         k["forearm.L"] = (20 + 25 * max(0, -a), 0, 0)
         k["forearm.R"] = (20 + 25 * max(0, a), 0, 0)
         skate[i + 1] = k
+    # the curve: crossovers, turning left (the ice is skated anticlockwise). The body leans in; the right foot, its
+    # push done out on the right, comes forward over the left and lands on its far side; the left pushes on its outside
+    # edge, under the body and out behind the right leg, then swings back behind it. Same phases as the stride:
+    # 0 is the end of the left push, 0.5 the end of the right. Points: where the blade is (left, forward, up), toes down
+    lean, hx, hz = 32.0, 0.31, 0.56      # degrees, the hips over the ice
+    cross_l = [(0.0, (-0.27, -0.26, 0.0, 14)), (0.1, (-0.25, -0.44, 0.1, 26)), (0.24, (0.0, -0.42, 0.17, 20)), (0.37, (0.2, -0.02, 0.08, 4)),
+               (0.47, (0.22, 0.17, 0.0, 0)), (0.75, (0.02, 0.06, 0.0, 0)), (1.0, (-0.27, -0.26, 0.0, 14))]
+    cross_r = [(0.0, (-0.44, -0.18, 0.0, 14)), (0.11, (-0.42, -0.2, 0.09, 16)), (0.24, (-0.2, 0.2, 0.16, 2)), (0.36, (0.08, 0.36, 0.11, -4)),
+               (0.47, (0.13, 0.3, 0.0, 0)), (0.75, (-0.12, 0.1, 0.0, 0)), (1.0, (-0.44, -0.18, 0.0, 14))]
+    cross = {}
+    for i in range(0, 21):
+        t = i / 20.0
+        k = dict(crouch)
+        rise = 0.015 * math.cos(4 * math.pi * t)          # up a little as each leg straightens
+        for X, s, pts, off in (("L", 1, cross_l, 0.0), ("R", -1, cross_r, 0.5)):
+            fr = [q for q, _ in pts]
+            v = [_interp(fr, [p[j] for _, p in pts], _tangents(fr, [p[j] for _, p in pts], True), (t + off) % 1.0) for j in range(4)]
+            tilt = math.atan2(hx - v[0], hz)              # the blade stands in line with the shank
+            tilt *= 1.0 - 0.4 * smoothstep(0.0, 0.1, v[2])
+            k["ik_foot." + X] = (v[0] + ank * math.sin(tilt), v[1], v[2] + ank * math.cos(tilt) + 0.0022 * max(0.0, v[3]), -v[3], 2)
+            k["foot." + X] = (0, -s * math.degrees(tilt), 0)
+        a = math.cos(2 * math.pi * (t + 0.02))            # +1 as the left leg pushes: the right arm is forward
+        k["turn"] = (0, 0, -lean)
+        k["root"] = (hx - 0.93 * math.sin(math.radians(lean)), 0.0, hz - 0.93 * math.cos(math.radians(lean)) + rise)
+        k["hips"] = (50, 5 * a, 9 - 3 * a)                # the pelvis stays flatter than the body
+        k["spine"] = (15, 2 - 3 * a, 2)
+        k["chest"] = (10, 4 - 4 * a, 1)
+        k["neck"] = (-30, 6, 5)
+        k["head"] = (-30, 10, 7)
+        k["arm.R"] = (4 + 52 * a, -10, 16 + 12 * max(0, -a), 22 * max(0, a))    # the outside arm swings wide
+        k["forearm.R"] = (22 + 26 * max(0, a), 0, 0)
+        k["arm.L"] = (-6 - 24 * a, -10, 8, 10 * max(0, -a))                     # the inside one stays close
+        k["forearm.L"] = (42 + 14 * max(0, -a), 0, 0)
+        cross[i + 1] = k
     glide = {}
     for i in range(0, 21, 5):
         t = i / 20.0
@@ -189,7 +224,7 @@ def skater_actions(sk):
                                     "chest": (8 + 1.5 * br, 0, 0), "arm.L": (30, 0, 10), "forearm.L": (40, 0, 0),
                                     "arm.R": (-45, 0, 14), "forearm.R": (20, 0, 0), "head": (-30, 10, 0)})
     return {"idle": idle(z0), "wave": wave(z0), "celebrate": celebrate(z0), "skate": Anim(skate, loop=True),
-            "glide": Anim(glide, loop=True), "ready": Anim(ready, loop=True)}
+            "cross": Anim(cross, loop=True), "glide": Anim(glide, loop=True), "ready": Anim(ready, loop=True)}
 
 
 def jumper_actions(sk):
@@ -203,6 +238,24 @@ def jumper_actions(sk):
                        "root": (0, -0.06, -0.47 - 0.005 * s), "hips": (70, 0, 0), "spine": (12 + s, 0, 0), "chest": (6, 0, 0),
                        "neck": (-32, 0, 0), "head": (-34, 0, 0), "arm.L": (6, -30, 8), "arm.R": (6, -30, 8),
                        "forearm.L": (6, 0, 0), "forearm.R": (6, 0, 0), "hand.L": (0, 0, 10), "hand.R": (0, 0, 10)}
+    # on the bar at the gate, in the in-run's frame (35 degrees steep, so upright is leaning back): the hips on the
+    # beam behind, the skis in the track ahead, the hands on the beam; then off it, up into a low crouch
+    seat = {"ikw.L": 1.0, "ikw.R": 1.0, "ik_foot.L": (0.13, 0.22, ank, 0, 0), "ik_foot.R": (-0.13, 0.22, ank, 0, 0),
+            "root": (0, -0.29, -0.335), "hips": (-16, 0, 0), "spine": (8, 0, 0), "chest": (8, 0, 0), "neck": (4, 0, 0), "head": (2, 0, 0),
+            "ikh.L": 1.0, "ikh.R": 1.0, "ik_hand.L": (0.36, -0.31, 0.53), "ik_hand.R": (-0.36, -0.31, 0.53),
+            "hand.L": (0, 0, 0), "hand.R": (0, 0, 0), "clavicle.L": (0, 0, 4), "clavicle.R": (0, 0, 4)}
+    sit = {}
+    for i in range(0, 61, 10):
+        br = math.sin(4 * math.pi * i / 60.0)
+        sit[i + 1] = P(seat, **{"chest": (8 + 1.4 * br, 0, 0), "head": (2 - br, 3 * math.sin(2 * math.pi * i / 60.0), 0), "clavicle.L": (0, 0, 4 + br), "clavicle.R": (0, 0, 4 + br)})
+    off = {1: seat,
+           6: P(seat, **{"root": (0, -0.25, -0.32), "hips": (2, 0, 0), "spine": (14, 0, 0), "chest": (10, 0, 0), "neck": (-8, 0, 0), "head": (-10, 0, 0)}),
+           12: P(seat, **{"root": (0, -0.1, -0.33), "hips": (30, 0, 0), "spine": (14, 0, 0), "chest": (8, 0, 0), "neck": (-18, 0, 0), "head": (-20, 0, 0),
+                          "ik_foot.L": (0.11, 0.1, ank, 0, 0), "ik_foot.R": (-0.11, 0.1, ank, 0, 0), "ikh.L": 0.35, "ikh.R": 0.35,
+                          "arm.L": (-34, -10, 16), "arm.R": (-34, -10, 16)}),
+           20: {"ik_foot.L": (0.1, 0.0, ank, 0, 0), "ik_foot.R": (-0.1, 0.0, ank, 0, 0), "ikw.L": 1.0, "ikw.R": 1.0, "root": (0, -0.05, -0.36),
+                "hips": (54, 0, 0), "spine": (12, 0, 0), "chest": (6, 0, 0), "neck": (-28, 0, 0), "head": (-28, 0, 0), "arm.L": (-2, -20, 10),
+                "arm.R": (-2, -20, 10), "forearm.L": (10, 0, 0), "forearm.R": (10, 0, 0), "ikh.L": 0.0, "ikh.R": 0.0}}
     fly = {"ikw.L": 0.0, "ikw.R": 0.0, "hips": (60, 0, 0), "spine": (4, 0, 0), "chest": (2, 0, 0), "neck": (-24, 0, 0),
            "head": (-32, 0, 0), "arm.L": (-16, -40, 16), "arm.R": (-16, -40, 16), "forearm.L": (4, 0, 0), "forearm.R": (4, 0, 0),
            "hand.L": (0, 0, 12), "hand.R": (0, 0, 12), "thigh.L": (0, -8, 6), "thigh.R": (0, -8, 6), "shin.L": (4, 0, 0),
@@ -248,7 +301,8 @@ def jumper_actions(sk):
                  "thigh.L": (16, 0, 12), "shin.L": (28, 0, 0), "thigh.R": (9, 0, 8), "shin.R": (15, 0, 0), "foot.L": (-25, 0, 0),
                  "foot.R": (-25, 0, 0), "ski.L": (-58, 0, -28), "ski.R": (-62, 0, 24), "head": (10, 30, 10)}}
     return {"idle": idle(z0), "wave": wave(z0), "celebrate": celebrate(z0), "tuck": Anim(tuck, loop=True),
-            "flight": Anim(flight, loop=True), "telemark": Anim(tele, loop=True), "fall": Anim(fall)}
+            "flight": Anim(flight, loop=True), "telemark": Anim(tele, loop=True), "fall": Anim(fall),
+            "sit": Anim(sit, loop=True), "off": Anim(off)}
 
 
 def biathlete_actions(sk):
