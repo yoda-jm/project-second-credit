@@ -119,8 +119,7 @@ var _env: Environment
 func _ready() -> void:
 	_rng.seed = 77
 	_flag_shader = load(SH + "flag.gdshader")
-	_snow_mat = ShaderMaterial.new()
-	_snow_mat.shader = load(SH + "snow.gdshader")
+	_snow_mat = FrostPhoto.snow()
 	_ice_mat = ShaderMaterial.new()
 	_ice_mat.shader = load(SH + "ice.gdshader")
 	_build_world()
@@ -375,23 +374,12 @@ func _crowd_overrides(hop: float) -> Dictionary:
 	return _crowd_mats[key]
 
 
-## Conifers, a mix of broad pines and slender spruces, with snow lying on the branches.
+## Snowy spruces: full trees near the camera, their photographs beyond (FrostPhoto).
 func _forest(xforms: Array[Transform3D], seed: int, shadows := false, vis_end := 1400.0) -> void:
-	var tm := ShaderMaterial.new()
-	tm.shader = load(SH + "tree.gdshader")
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed
-	var pines: Array[Transform3D] = []
-	var spruces: Array[Transform3D] = []
-	for x in xforms:
-		(pines if rng.randf() < 0.55 else spruces).append(x)
-	# only the woods lining the hill cast sun shadows (soft, from the low sun); the wide forests cast none
-	_multi("snowy_pine", pines, {"pine_needles": tm}, [], [], vis_end, shadows, _shadow_proxy("pine"))
-	_multi("snowy_spruce", spruces, {"pine_needles": tm}, [], [], vis_end, shadows, _shadow_proxy("spruce"))
+	FrostPhoto.forest(_into, xforms, seed, true, shadows, vis_end)
 
 
-## Shadow stand-ins for the crowds and the woods: a person is a tapered column with a head, a pine or a spruce
-## three stacked cones of its outline. Drawn into the shadow map only, they cost a few dozen triangles apiece.
+## A shadow stand-in for the crowds: a person as a tapered column with a head, a few dozen triangles.
 func _shadow_proxy(kind: String) -> Mesh:
 	var key := "proxy_" + kind
 	if _crowd_mats.has(key):
@@ -400,10 +388,6 @@ func _shadow_proxy(kind: String) -> Mesh:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	# rings of [height, radius], joined into a closed column of 6 sides
 	var rings: Array = [[0.0, 0.16], [0.9, 0.18], [1.45, 0.22], [1.52, 0.1], [1.6, 0.12], [1.82, 0.1], [1.88, 0.0]]
-	if kind == "pine":
-		rings = [[0.0, 0.17], [0.5, 0.17], [0.5, 1.55], [2.2, 0.8], [2.2, 1.2], [3.6, 0.45], [3.6, 0.6], [5.45, 0.0]]
-	elif kind == "spruce":
-		rings = [[0.0, 0.12], [0.7, 0.12], [0.7, 1.1], [3.2, 0.65], [3.2, 0.8], [5.5, 0.32], [5.5, 0.45], [7.3, 0.0]]
 	var sides := 6
 	for r in rings.size() - 1:
 		for i in sides:
@@ -422,39 +406,9 @@ func _shadow_proxy(kind: String) -> Mesh:
 	return mesh
 
 
-## Far woods (mountain flanks, the back of the hill): the same conifers as three stacked cones, a few dozen
-## triangles each, so thousands cost little.
+## Far woods (mountain flanks, the back of the hill): photographs only.
 func _forest_far(xforms: Array[Transform3D]) -> void:
-	if not _crowd_mats.has("far_tree"):
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var tiers := [[0.9, 3.4, 1.9], [2.6, 4.9, 1.45], [4.2, 6.6, 0.95]]  # base height, tip height, radius
-		for t in tiers:
-			for i in 7:
-				var a0: float = TAU * i / 7.0
-				var a1: float = TAU * (i + 1) / 7.0
-				var p0 := Vector3(cos(a0) * t[2], t[0], sin(a0) * t[2])
-				var p1 := Vector3(cos(a1) * t[2], t[0], sin(a1) * t[2])
-				var tip := Vector3(0, t[1], 0)
-				var n := (p1 - p0).cross(tip - p0).normalized()
-				for v in [p0, tip, p1]:
-					st.set_normal(-n if n.y < 0.0 else n)
-					st.add_vertex(v)
-		var tm := ShaderMaterial.new()
-		tm.shader = load(SH + "tree.gdshader")
-		var mesh := st.commit()
-		mesh.surface_set_material(0, tm)
-		_crowd_mats["far_tree"] = mesh
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = _crowd_mats["far_tree"]
-	mm.instance_count = xforms.size()
-	for i in xforms.size():
-		mm.set_instance_transform(i, xforms[i])
-	var inst := MultiMeshInstance3D.new()
-	inst.multimesh = mm
-	inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_into.add_child(inst)
+	FrostPhoto.forest(_into, xforms, 5, false, false)
 
 
 func _flag(pos: Vector3, cols: Array, size := Vector2(2.0, 1.3), yaw := 0.0) -> MeshInstance3D:
@@ -603,8 +557,7 @@ func _scoreboard(pos: Vector3, yaw: float, title: String) -> void:
 # ------------------------------------------------------------------ world
 
 func _build_world() -> void:
-	var sky_mat := ShaderMaterial.new()
-	sky_mat.shader = load(SH + "sky.gdshader")
+	var sky_mat := FrostPhoto.sky()
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
 	sky.radiance_size = Sky.RADIANCE_SIZE_128
@@ -612,19 +565,19 @@ func _build_world() -> void:
 	_env = env
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
-	Look.sky_ambient(env, Color(0.7, 0.75, 0.86), 0.5)
+	Look.sky_ambient(env, Color(0.66, 0.75, 0.92), 0.5)
 	if not Look.compat():  # part sky, part a neutral fill: blue shadows on the snow, but not ink-blue
 		env.ambient_light_color = Color(0.78, 0.8, 0.86)
 		env.ambient_light_sky_contribution = 0.55
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	# graded like a winter broadcast: crisp, a little contrast, cool shadows and warm highlights
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 0.82
+	env.tonemap_exposure = 0.66
 	env.tonemap_white = 6.0
 	env.glow_enabled = true
-	env.glow_intensity = 0.5
-	env.glow_bloom = 0.05
-	env.glow_hdr_threshold = 1.0
+	env.glow_intensity = 0.3
+	env.glow_bloom = 0.0
+	env.glow_hdr_threshold = 1.6
 	# contact shadows where things meet the snow, and light bounced off the sunlit snow into the shade
 	env.ssao_enabled = true
 	env.ssao_radius = 1.4
@@ -636,11 +589,11 @@ func _build_world() -> void:
 	env.ssil_intensity = 0.8
 	env.ssr_enabled = true  # the ice reflects the stand, the floodlights and the skaters
 	env.ssr_max_steps = 48
-	Look.fog(env, Color(0.78, 0.85, 0.95), 0.00028)
+	Look.fog(env, Color(0.7, 0.79, 0.93), 0.00016)
 	env.fog_aerial_perspective = 0.5
 	env.fog_sky_affect = 0.4
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.14
+	env.adjustment_saturation = 1.08
 	env.adjustment_contrast = 1.12
 	env.adjustment_color_correction = _grade()
 	var we := WorldEnvironment.new()
@@ -655,8 +608,8 @@ func _build_world() -> void:
 	_to_sun = Vector3(-cos(el) * cos(az), sin(el), -cos(el) * sin(az)).normalized()
 	_sun = DirectionalLight3D.new()
 	_sun.basis = Basis.looking_at(-_to_sun, Vector3.UP)
-	_sun.light_color = Color(1.0, 0.86, 0.68)
-	_sun.light_energy = 1.9
+	_sun.light_color = Color(1.0, 0.92, 0.82)
+	_sun.light_energy = 2.3
 	_sun.light_angular_distance = 0.9  # a soft penumbra that widens away from the caster: sharp at the feet
 	_sun.shadow_enabled = true
 	_sun.shadow_bias = 0.03
@@ -889,8 +842,7 @@ func _build_oval() -> void:
 			bi += 1
 	# a plowed snow bank outside the boards (not in front of the grandstand)
 	var bank: Array[Vector2] = [Vector2(0.4, -0.05), Vector2(1.0, 0.55), Vector2(2.0, 0.9), Vector2(3.2, 0.65), Vector2(4.4, -0.05)]
-	var bank_mat := ShaderMaterial.new()
-	bank_mat.shader = _snow_mat.shader
+	var bank_mat := FrostPhoto.snow()
 	bank_mat.set_shader_parameter("bump_scale", 0.6)
 	_sweep(BOARDS, bank, bank_mat, 200, func(p: Vector3) -> bool: return not (p.z > 0.0 and absf(p.x) < STRAIGHT * 0.5 + 16.0), 0.8)
 	# the finish arch and the finish line (the race starts on the back straight)

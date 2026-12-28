@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""Packs Frostpeak's photographed surfaces and sky (CC0: Poly Haven, ambientCG).
+Usage: tools/art_frostpeak_textures.py <downloads>   (ph/<asset>/textures, acg/<asset>/<asset>_2K-JPG_*.jpg, h/<sky>/<sky>.hdr)
+Sources and licences: godot/games/frostpeak/art/textures/README.md."""
+import os, sys
+import numpy as np
+from PIL import Image, ImageFilter
+
+SRC = sys.argv[1]
+OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "godot/games/frostpeak/art/textures")
+os.makedirs(OUT, exist_ok=True)
+
+
+def flat(a, r):
+    """Takes out the wide differences of tone, so that a repeated scan does not show as a chequerboard (wraps round)."""
+    n = a.shape[0]
+    t = Image.fromarray(np.clip(np.tile(a, (3, 3)) * 255, 0, 255).astype("uint8")).filter(ImageFilter.GaussianBlur(r))
+    return a / np.maximum(np.asarray(t, float)[n:2 * n, n:2 * n] / 255, 1e-3) * a.mean()
+
+
+# snow: slopes in red and green, hollows (from the height) in blue. The colour is the shader's
+for name, scan in (("snow_fresh", "Snow010A"), ("snow_wind", "Snow007A"), ("snow_packed", "Snow006")):
+    d = os.path.join(SRC, "acg", scan, scan + "_2K-JPG_")
+    n = np.asarray(Image.open(d + "NormalGL.jpg").convert("RGB").resize((1024, 1024), Image.LANCZOS), float) / 255
+    h = np.asarray(Image.open(d + "Displacement.jpg").convert("L").resize((1024, 1024), Image.LANCZOS), float) / 255
+    h = flat(h, 60)
+    lo, hi = np.percentile(h, (1, 99))
+    n[..., :2] -= n[..., :2].mean((0, 1)) - 0.5
+    Image.fromarray((np.clip(np.dstack([n[..., 0], n[..., 1], (h - lo) / (hi - lo)]), 0, 1) * 255).astype("uint8")).save(os.path.join(OUT, name + "_nrm.jpg"), quality=90)
+
+# rock: a pale cracked cliff turned to the grey of limestone, and a darker face
+for name, scan, tint in (("cliff", "marble_cliff_01", (0.52, 0.53, 0.55)), ("crag", "rock_face_03", (0.40, 0.41, 0.43))):
+    d = os.path.join(SRC, "a", scan, "textures", scan)
+    c = np.asarray(Image.open(d + "_diff_2k.jpg").convert("RGB").resize((1024, 1024), Image.LANCZOS), float) / 255
+    g = c @ np.array([0.3, 0.55, 0.15])
+    g = flat(g, 90)
+    c = np.clip((c / c.mean((0, 1)) - 1) * 0.22 + 1, 0, 2) * (g / g.mean())[..., None] * np.array(tint)
+    Image.fromarray((np.clip(c, 0, 1) * 255).astype("uint8")).save(os.path.join(OUT, name + "_col.jpg"), quality=90)
+    Image.open(d + "_nor_gl_2k.jpg").convert("RGB").resize((1024, 1024), Image.LANCZOS).save(os.path.join(OUT, name + "_nrm.jpg"), quality=90)
+
+
+# the sky: its sun turned to the middle of the picture, its disc taken down (the game has its own), the ground left to snow
+def hdr(p):
+    b = open(p, "rb").read(); i = b.index(b"\n\n") + 2; j = b.index(b"\n", i)
+    h, w = int(b[i:j].split()[1]), int(b[i:j].split()[3])
+    d = np.frombuffer(b, np.uint8, offset=j + 1); o = np.zeros((h, w, 4), np.uint8); k = 0
+    for y in range(h):
+        k += 4
+        for c in range(4):
+            x = 0
+            while x < w:
+                n = int(d[k]); k += 1
+                if n > 128:
+                    o[y, x:x + n - 128, c] = d[k]; k += 1; x += n - 128
+                else:
+                    o[y, x:x + n, c] = d[k:k + n]; k += n; x += n
+    return o[..., :3] * np.exp2(o[..., 3:].astype(float) - 136)
+
+
+a = hdr(os.path.join(SRC, "h", "winter_lake_01", "winter_lake_01.hdr"))
+h, w = a.shape[:2]
+lum = a.mean(2)
+top_px = np.argwhere(lum[:h // 2] >= np.percentile(lum[:h // 2], 99.97))
+y, x = np.median(top_px, 0).astype(int)
+print("sky: sun at column %d, %.1f degrees up" % (x, 90 - 180 * y / h))
+a = np.roll(a, w // 2 - x, 1)
+sky = a[: h // 2]
+a = a / np.median(sky.mean(2)) * 0.42
+a = a / (1 + np.maximum(a.max(2, keepdims=True) - 3.0, 0) / 9.0)      # the glare rolls off
+# trees and houses along the shore go: the last clear row above them is drawn down to the horizon
+top = int(h * 0.5 - h * 0.030)
+for r in range(top, h // 2 + 2):
+    a[r] = a[top - 1] * 0.5 + np.roll(a[top - 1], 7, 0) * 0.25 + np.roll(a[top - 1], -7, 0) * 0.25
+row = a[top - 1].mean(0)
+a[h // 2 + 2:] = np.array([0.55, 0.6, 0.68]) * 0.62
+m = np.maximum(a.max(2), 1e-9); e = np.ceil(np.log2(m)); f = np.exp2(-e) * 256
+rgbe = np.dstack([np.clip(a * f[..., None], 0, 255), e + 128]).astype(np.uint8)
+with open(os.path.join(OUT, "sky.hdr"), "wb") as o:
+    o.write(b"#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y %d +X %d\n" % (h, w) + rgbe.tobytes())
+print("horizon", row)
+
+# the spruces' pictures (tools/blender/frostpeak_trees.py, second argument: its <out>)
+if len(sys.argv) > 2:
+    t = os.path.join(sys.argv[2], "tmp")
+    for name in ("spruces", "boughs"):
+        Image.open(os.path.join(t, name + "_col.png")).save(os.path.join(OUT, name + "_col.webp"), quality=88, alpha_quality=90, exact=True, method=6)
+        n = Image.open(os.path.join(t, name + "_nrm.png")).convert("RGB")
+        n.resize((n.width // 2, n.height // 2), Image.LANCZOS).save(os.path.join(OUT, name + "_nrm.jpg"), quality=88)
+    Image.open(os.path.join(SRC, "twig", "bark_diff.jpg")).resize((512, 512), Image.LANCZOS).save(os.path.join(OUT, "bark_col.jpg"), quality=88)

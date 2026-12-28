@@ -150,8 +150,7 @@ func _terrain() -> void:
 	st.generate_normals()
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
-	var m := ShaderMaterial.new()
-	m.shader = v._snow_mat.shader
+	var m := FrostPhoto.snow()
 	m.set_shader_parameter("shade", Color(0.78, 0.84, 0.95))
 	m.set_shader_parameter("sparkle", 1.4)
 	m.set_shader_parameter("mark_tex", _markings())
@@ -651,8 +650,7 @@ func _arena() -> void:
 		fans.append(Transform3D(Basis(Vector3.UP, -PI * 0.5 + rng.randf_range(-0.5, 0.5)), p))
 	v._crowd(fans, 31, 1.0)
 	# terraces for them: steps of packed snow rising away from the barrier
-	var terrace := ShaderMaterial.new()
-	terrace.shader = v._snow_mat.shader
+	var terrace := FrostPhoto.snow()
 	for k in 6:
 		var dx := 4.0 + k * 3.6
 		var tb := v._box(root, Vector3(OUTRUN_STOP + 30.0 + dx, floor_y + (dx + 2.0) * 0.18 * 0.5, 0), Vector3(3.8, (dx + 2.0) * 0.18, 120.0), terrace)

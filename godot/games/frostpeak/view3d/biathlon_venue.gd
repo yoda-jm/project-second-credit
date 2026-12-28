@@ -370,8 +370,7 @@ func _range() -> void:
 				flap.visible = true  # the lanes beside have been shooting too
 			disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# the berm behind the targets, its face dressed with a banner, and low side walls
-	var berm := ShaderMaterial.new()
-	berm.shader = v._snow_mat.shader
+	var berm := FrostPhoto.snow()
 	berm.set_shader_parameter("bump_scale", 0.6)
 	var t0 := plate(-4)
 	var t1 := plate(LANES - 5)
