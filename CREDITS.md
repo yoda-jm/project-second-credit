@@ -55,6 +55,11 @@ Second Credit stands on the work of many people. Everything below is free and op
 - Athletes (the biathlete with rifle and poles too) and venue props are built by `tools/blender/frostpeak_athletes.py`, `frostpeak_models.py` and
   `frostpeak_valley.py` (chalets, hotel, church, gondola, snow-cat, tent); the ice oval, the large hill (one shared
   FIS-style profile for the rules and the picture), the valley and the mountains are built in the game.
+- Athletes and spectators stand on MakeHuman bodies and wear its skins (makehumancommunity.org, CC0) under clothes of our own
+  (`frostpeak_dress.py`, `frostpeak_crowd.py`); the spruces are grown from the twigs of Poly Haven's `fir_tree_01`
+  (`frostpeak_trees.py`); the mountains are weathered by `tools/frostpeak_mountains.py`.
+- Snow is scanned by ambientCG; rock, concrete, sheet metal, slate, planks and the `winter_lake_01` sky come from Poly Haven
+  (all CC0 1.0). The full list is in `godot/games/frostpeak/art/textures/README.md`.
 
 ## Game 6 (Muddy Boots, working title)
 
