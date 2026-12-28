@@ -78,8 +78,9 @@ decisions below are settled unless the owner reopens them.
    (`site/`, deployed by `pages.yml`) exist: refresh `site/` whenever a game changes a lot.
 6. Game 4, **Whisker Alley** (working title, `godot/games/whisker/`): playable. A platformer engine
    (`engine/platform_body.gd`), the alley hub and five rooms (`engine/rooms/`), rigged cat, lady cat and bulldog
-   (`tools/blender/whisker_animals.py`). Photographic look: `view3d/whisker_photo.gd`, `tools/blender/whisker_scans.py` and
-   `whisker_soft.py`; a won room is held for a close-up in slow motion (phase `SAVOUR`). `--room=N` (user argument) starts a capture inside a room. Rules from
+   (`tools/blender/whisker_animals.py`, on CC BY models of real pets prepared by `whisker_bodies.py`; fish, eel, parakeet, mice in
+   `whisker_menagerie.py`; both need `ANIMALS_SRC`, the downloaded models). Photographic look: `view3d/whisker_photo.gd`,
+   `tools/blender/whisker_scans.py` and `whisker_soft.py`; a won room is held for a close-up in slow motion (phase `SAVOUR`). `--room=N` (user argument) starts a capture inside a room. Rules from
    memory: check against the original.
 7. Game 5, **Frostpeak Games** (working title, `godot/games/frostpeak/`): playable with speed skating, the ski jump,
    the biathlon sprint and the four-man bobsled (push start, banked curves, brake, crash card), 1-4 players in hot seat, CPU rivals, podium and medal table, and a practice menu for any

@@ -300,6 +300,8 @@ static func _calm(mesh: Mesh, wearer: MeshInstance3D) -> Mesh:
 			m = m.duplicate()
 			m.emission_energy_multiplier = minf(m.emission_energy_multiplier, 0.9)
 		var arrays := mesh.surface_get_arrays(k)
+		for c in range(Mesh.ARRAY_CUSTOM0, Mesh.ARRAY_CUSTOM3 + 1):   # spare data that would need its format spelled out
+			arrays[c] = null
 		_lighten(mesh, k, arrays)
 		light.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		light.surface_set_material(k, m)

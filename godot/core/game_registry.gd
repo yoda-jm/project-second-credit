@@ -56,7 +56,7 @@ const GAMES: Array[Dictionary] = [
 		"card": "res://core/ui/cards/whisker.png",
 		"accent": Color(0.75, 0.55, 1.0),
 		"dress": "res://games/whisker/view3d/whisker_photo.gd",
-		"lit": 0.25,
+		"lit": 0.16,
 		"props": [["res://games/whisker/art/models/trash_can.glb", "model", 0.3],
 			["res://games/whisker/art/models/pet_ryukin.glb", "model", 0.25],
 			["res://games/whisker/art/models/boot.glb", "model", 0.25],

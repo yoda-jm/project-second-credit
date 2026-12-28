@@ -64,6 +64,10 @@ the script that gives them their scanned surfaces; the launcher loads them on a 
   put on our own skeleton and animations (`whisker_bodies.py`). Its painted coat goes under short, fine fur: long fur hides it.
 - Turning a downloaded model's triangles back into quads must respect its texture seams, or specks of the wrong colour appear.
 - A shader that contains ALPHA is drawn after everything solid: keep fins in a shader of their own, or water hides the fish.
+- Hair shells must not use RIM or BACKLIGHT, nor cast shadows on each other: the tips light up over a dark skin and the animal
+  looks like glass, or white fur turns to grey noise.
+- A dark patch under each paw (`_paw_shadows` in Whisker Alley) does more to set an animal on its floor than one big shadow.
+- Clear glass must be nearly invisible (alpha 0.03): a pale tint becomes a milky veil over all that stands behind it.
 - An eye needs a dark lid, a shadow from it, and a highlight that is always there.
 - The Compatibility renderer draws pieces black past 256 instances with per-piece parameters (`Photo.many` avoids it), and lights
   each object with eight lamps at most, lamps at zero energy included: hide those.

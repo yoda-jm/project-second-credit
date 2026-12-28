@@ -32,6 +32,6 @@ void fragment() {
 	SPECULAR = 0.5;
 	NORMAL_MAP = texture(t_nrm, UV).rgb;
 	METALLIC = sheen * 0.3;
-	RIM = 0.15 + 0.3 * sheen;
+	RIM = 0.3 * sheen;
 	RIM_TINT = 0.5;
 }

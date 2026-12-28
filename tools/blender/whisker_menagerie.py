@@ -174,6 +174,8 @@ if name in ("ryukin", "comet"):                 # the eyes look out sideways: th
             for l in p.loop_indices:
                 c = me.vertices[me.loops[l].vertex_index].co
                 me.uv_layers[0].data[l].uv = (centre[0] + (c.x - m[0]) / r * 0.07, centre[1] + (c.z - m[2]) / r * 0.07)
+for uv in list(o.data.uv_layers)[1:]:           # spare ones from the source
+    o.data.uv_layers.remove(uv)
 o.name = o.data.name = name
 V = np.array([v.co[:] for v in o.data.vertices])
 print("pet", name, len(o.data.polygons), V.min(0).round(3), V.max(0).round(3), [m.name for m in o.data.materials])
