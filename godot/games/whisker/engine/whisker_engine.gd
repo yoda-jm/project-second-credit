@@ -13,10 +13,11 @@ signal event(kind: String, data: Dictionary)  ## "jump", "bounce", "land", "wind
 ## "enter_room", "leave_room", "room_won", "room_failed", "shoe", "shoe_hit", "dog_bark", "death", "phase",
 ## "game_over", and room-specific events (see the rooms)
 
-enum Phase { READY, ALLEY, ROOM, DYING, GAME_OVER }
+enum Phase { READY, ALLEY, ROOM, DYING, GAME_OVER, SAVOUR }  ## SAVOUR: a room is won; a moment to look at it
 enum RoomKind { FISHBOWL, MICE, BIRDCAGE, DOGBOWLS, HEARTS }
 
 const TICK := 1.0 / 60.0
+const SAVOUR_SECONDS := 3.6  ## how long a won room is shown before the cat leaves (skip() ends it)
 const W := 24.0
 const H := 14.0
 const READY_SECONDS := 1.5
@@ -181,8 +182,19 @@ func tick() -> void:
 				_control(TICK, jump_now)
 				room.resolve_walls(self)
 			room.tick(self, TICK)
-			if room.status != 0:
-				_leave_room(room.status > 0)
+			if room.status > 0:
+				_win_room()
+			elif room.status < 0:
+				_leave_room(false)
+		Phase.SAVOUR:
+			phase_left -= TICK
+			if not room.swimming(self):   # the cat lands and stays there
+				cat.vel.x = move_toward(cat.vel.x, 0.0, 12.0 * TICK)
+				cat.step(TICK, platforms(), bounds(), time)
+				room.resolve_walls(self)
+			if phase_left <= 0.0:
+				phase = Phase.ROOM
+				_leave_room(true)
 
 
 func _control(dt: float, jump_now: bool) -> void:
@@ -341,22 +353,32 @@ func _enter_room(i: int, serenade := false) -> void:
 	event.emit("enter_room", {"window": i, "kind": kind})
 
 
+## The room is won: score it, then let the view linger on it.
+func _win_room() -> void:
+	var bonus: int
+	if room.kind == RoomKind.HEARTS:
+		serenades += 1
+		level = 1 + serenades
+		bonus = SCORE_SERENADE + int(room.time_left * 20.0)
+	else:
+		rooms_won += 1
+		bonus = SCORE_ROOM + int(room.time_left * 10.0)
+	score += bonus
+	event.emit("room_won", {"kind": room.kind, "bonus": bonus})
+	_set_phase(Phase.SAVOUR, SAVOUR_SECONDS)
+
+
+## Any key ends the look at a won room.
+func skip() -> void:
+	if phase == Phase.SAVOUR:
+		phase_left = minf(phase_left, TICK)
+
+
 func _leave_room(won: bool) -> void:
 	var w := windows[room_window]
 	var was := room.kind
 	room.cleanup(self)
-	if won and was == RoomKind.HEARTS:
-		serenades += 1
-		level = 1 + serenades
-		var bonus := SCORE_SERENADE + int(room.time_left * 20.0)
-		score += bonus
-		event.emit("room_won", {"kind": was, "bonus": bonus})
-	elif won:
-		rooms_won += 1
-		var bonus := SCORE_ROOM + int(room.time_left * 10.0)
-		score += bonus
-		event.emit("room_won", {"kind": was, "bonus": bonus})
-	else:
+	if not won:
 		event.emit("room_failed", {"kind": was})
 	room = null
 	if won and was != RoomKind.HEARTS and rooms_won % ROOMS_PER_SERENADE == 0 and phase == Phase.ROOM:

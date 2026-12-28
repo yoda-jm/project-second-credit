@@ -41,6 +41,11 @@ var _shake := 0.0
 var _cam_alley := Transform3D()
 var _cam_room := Transform3D()
 var _cam_hearts := Transform3D()
+var _cat_shadow: MeshInstance3D
+var _dog_shadow: MeshInstance3D
+var _savour := 0.0  ## 0 the room's own view .. 1 close to the cat (a room is won)
+var _savour_t := 0.0
+var _savour_from := Vector3.ZERO
 var _catch_t := 0.0
 var _land_t := 0.0
 
@@ -84,9 +89,9 @@ func _build_world() -> void:
 	_env.background_mode = Environment.BG_SKY
 	_env.sky = _sky_night
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_env.ambient_light_color = Color(0.3, 0.35, 0.55)
-	_env.ambient_light_energy = 0.55
-	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	_env.ambient_light_color = Color(0.36, 0.42, 0.6)
+	_env.ambient_light_energy = 1.7 if Look.compat() else 0.8
+	_env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	_env.tonemap_exposure = 1.05
 	_env.glow_enabled = true
 	_env.glow_intensity = 0.6
@@ -98,22 +103,21 @@ func _build_world() -> void:
 	_env.fog_density = 0.004
 	_env.ssr_enabled = true  # the puddles in the alley mirror the lamps (rooms turn it off)
 	_env.ssr_max_steps = 48
-	_env.adjustment_enabled = true
-	_env.adjustment_saturation = 1.2
-	_env.adjustment_contrast = 1.1
 	var we := WorldEnvironment.new()
 	we.environment = _env
 	add_child(we)
 	_moon = DirectionalLight3D.new()
 	_moon.rotation_degrees = Vector3(-38, 28, 0)
 	_moon.light_color = Color(0.65, 0.72, 1.0)
-	_moon.light_energy = 0.8
+	_moon.light_energy = 1.3
 	_moon.shadow_enabled = true
 	_moon.shadow_bias = 0.05
 	_moon.directional_shadow_max_distance = 60.0
 	add_child(_moon)
 	_camera = Camera3D.new()
 	_camera.fov = 36
+	if RenderingServer.get_current_rendering_method() != "gl_compatibility":
+		_camera.attributes = CameraAttributesPractical.new()
 	_camera.current = true
 	add_child(_camera)
 	_cam_alley = _fit(Vector3(E.W * 0.5, E.H * 0.5 - 0.3, 0), Vector2(E.W + 1.0, E.H + 0.5), Vector3(0, 0.12, 1))
@@ -138,19 +142,7 @@ func _scene(name: String) -> Node3D:
 
 
 static func _dress(node: Node) -> void:
-	var swap := {
-		"wood": Pbr.local("planks", Color(0.75, 0.55, 0.38), 0.9),
-		"wood_dark": Pbr.local("planks", Color(0.52, 0.33, 0.21), 1.3),
-		"metal": Pbr.local("metal", Color(0.6, 0.62, 0.66), 1.2, 0.8, 0.6),
-	}
-	for mi in node.find_children("*", "MeshInstance3D", true, false):
-		var m := mi as MeshInstance3D
-		for i in m.mesh.get_surface_count():
-			var mat := m.mesh.surface_get_material(i)
-			if mat and swap.has(mat.resource_name):
-				m.set_surface_override_material(i, swap[mat.resource_name])
-			elif mat is BaseMaterial3D and mat.resource_name.ends_with("_vc"):
-				(mat as BaseMaterial3D).vertex_color_use_as_albedo = true  # fur and clothes painted as vertex colours
+	WhiskerPhoto.dress(node)
 
 
 func _box(parent: Node3D, pos: Vector3, size: Vector3, mat: Material) -> MeshInstance3D:
@@ -164,10 +156,32 @@ func _box(parent: Node3D, pos: Vector3, size: Vector3, mat: Material) -> MeshIns
 	return mi
 
 
+## How far a washing line hangs below its ends at x.
+func _sag(x: float) -> float:
+	var t := clampf((x + 0.3) / (E.W + 0.6), 0.0, 1.0)
+	return 0.12 * 4.0 * t * (1.0 - t)
+
+
+## The dark of contact: flat on the floor under something, or on the wall behind it.
+func _contact(centre: Vector3, size: Vector2, wall := false, strength := 0.6) -> void:
+	var q := MeshInstance3D.new()
+	var m := QuadMesh.new()
+	m.size = size
+	q.mesh = m
+	var s := WhiskerPhoto.own("contact").duplicate() as ShaderMaterial
+	s.set_shader_parameter("strength", strength)
+	q.material_override = s
+	q.position = centre
+	if not wall:
+		q.rotation.x = -PI * 0.5
+	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_room_set.add_child(q)
+
+
 func _build_alley() -> void:
-	var cobbles := Pbr.material("stone_bricks", Color(0.62, 0.6, 0.66), 0.8, 0.0, 0.55)
-	var brick := Pbr.material("stone_bricks", Color(0.82, 0.46, 0.36), 0.45)
-	var dark_wall := Pbr.material("dark_rock", Color(0.3, 0.3, 0.36), 1.0)
+	var cobbles := WhiskerPhoto.material("cobble")
+	var brick := WhiskerPhoto.material("brick")
+	var dark_wall := WhiskerPhoto.material("brick_far")
 	# street, building, the neighbours' walls and a skyline
 	_box(_alley, Vector3(E.W * 0.5, -0.25, -1.0), Vector3(E.W + 30, 0.5, 9.0), cobbles)
 	_box(_alley, Vector3(E.W * 0.5, (ROOF_Y - 0.5) * 0.5, Z_WALL - 0.3), Vector3(E.W + 4, ROOF_Y + 0.5, 0.6), brick)
@@ -190,6 +204,8 @@ func _build_alley() -> void:
 			lit.emission = Color(1.0, 0.75, 0.4)
 			lit.emission_energy_multiplier = rng.randf_range(0.6, 1.6)
 			_box(_alley, Vector3(x + rng.randf_range(-w * 0.35, w * 0.35), rng.randf_range(4.0, h - 1.0), -13.4), Vector3(0.5, 0.7, 0.1), lit)
+			for bar in [Vector3(0.05, 0.7, 0.12), Vector3(0.5, 0.05, 0.12)]:   # its glazing bars
+				_box(_alley, _alley.get_child(_alley.get_child_count() - 1).position if bar.x < 0.1 else _alley.get_child(_alley.get_child_count() - 2).position, bar, WhiskerPhoto.material("dark"))
 	var moon := MeshInstance3D.new()
 	var ms := SphereMesh.new()
 	ms.radius = 1.6
@@ -204,45 +220,53 @@ func _build_alley() -> void:
 	moon.position = Vector3(E.W - 3.0, E.H + 5.0, -20.0)
 	_alley.add_child(moon)
 	# fence panels
-	var boards := Pbr.local("planks", Color(0.72, 0.52, 0.36), 1.0).duplicate() as StandardMaterial3D
-	boards.uv1_scale = Vector3(1.4, 0.22, 1.4)  # the grain runs up the boards, not across them
 	for i in int(E.W / 2.0):
 		var f := _scene("fence")
-		_recolor(f, "wood", boards)
 		f.position = Vector3(1.0 + i * 2.0, 0, Z_FENCE)
+		for mi in f.find_children("*", "MeshInstance3D", true, false):   # no two panels from the same boards
+			(mi as MeshInstance3D).set_instance_shader_parameter("seed", (i + 1.56) / 5.13)
 		_alley.add_child(f)
 	# trash cans
 	for x in E.CAN_X:
 		var c := _scene("trash_can")
 		c.position = Vector3(x, 0, Z_CAN)
+		c.rotation.y = x * 2.3
 		c.set_meta("x", x)
 		_alley.add_child(c)
 	# washing lines between two poles, with the washing that rides them
-	var rope := StandardMaterial3D.new()
-	rope.albedo_color = Color(0.85, 0.82, 0.75)
+	var rope := WhiskerPhoto.material("rope")
 	for i in E.LINE_Y.size():
 		var y: float = E.LINE_Y[i]
+		var cord := SurfaceTool.new()
+		var spans := 40   # a cord hanging a little under its own weight
+		for k in spans:
+			var a := Vector3(-0.3 + (E.W + 0.6) * k / spans, 0, Z_LINE)
+			var b := Vector3(-0.3 + (E.W + 0.6) * (k + 1) / spans, 0, Z_LINE)
+			a.y = y - _sag(a.x)
+			b.y = y - _sag(b.x)
+			var cm := CylinderMesh.new()
+			cm.top_radius = 0.009
+			cm.bottom_radius = 0.009
+			cm.height = a.distance_to(b) + 0.004
+			cm.radial_segments = 8
+			cm.rings = 0
+			cord.append_from(cm, 0, Transform3D(Basis(Vector3.BACK, PI * 0.5 + atan2(b.y - a.y, b.x - a.x)), (a + b) * 0.5))
 		var r := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = 0.025
-		cm.bottom_radius = 0.025
-		cm.height = E.W + 1.0
-		r.mesh = cm
+		r.mesh = cord.commit()
 		r.material_override = rope
-		r.rotation.z = PI * 0.5
-		r.position = Vector3(E.W * 0.5, y, Z_LINE)
 		_alley.add_child(r)
 		for k in 7:
 			var n := _scene(WASHING[(i + k) % WASHING.size()])
+			var dye: Color = [Color(0.8, 0.78, 0.74), Color(0.6, 0.72, 0.85), Color(0.85, 0.76, 0.56), Color(0.5, 0.55, 0.5), Color(0.82, 0.64, 0.56)][(i * 3 + k * 2) % 5]
+			WhiskerPhoto.dye(n, dye)
+			n.scale = Vector3(0.88 + 0.07 * ((k * 5 + i) % 4), 0.86 + 0.08 * ((k * 3 + i) % 4), 1.0)
+			if (k + i) % 2 == 1:
+				n.rotation.y = PI   # seen from behind
 			_alley.add_child(n)
 			_washing.append({"node": n, "line": i, "x": k * (E.W / 7.0) + i * 1.3})
 	for x in [-0.3, E.W + 0.3]:
-		_box(_alley, Vector3(x, (E.LINE_Y[2] + 0.4) * 0.5, Z_LINE), Vector3(0.18, E.LINE_Y[2] + 0.4, 0.18), Pbr.material("planks", Color(0.5, 0.36, 0.24), 2.0))
+		_box(_alley, Vector3(x, (E.LINE_Y[2] + 0.4) * 0.5, Z_LINE), Vector3(0.18, E.LINE_Y[2] + 0.4, 0.18), WhiskerPhoto.material("boards"))
 	# windows with shutters, a dark room behind and a warm light when open
-	var frame_paint := StandardMaterial3D.new()
-	frame_paint.albedo_color = Color(0.8, 0.77, 0.7)
-	frame_paint.roughness = 0.55
-	var shutter_paint := Pbr.local("planks", Color(0.32, 0.55, 0.45), 2.5, 0.0, 0.9)
 	for i in E.WINDOW_X.size() * E.WINDOW_Y.size():
 		var col := i % E.WINDOW_X.size()
 		var row := i / E.WINDOW_X.size()
@@ -259,13 +283,10 @@ func _build_alley() -> void:
 		glow.material_override = gm
 		glow.position = base + Vector3(0, 0.75, 0.012)
 		_alley.add_child(glow)
-		_recolor(node, "window_frame", frame_paint)
 		var left := _scene("shutter")
-		_recolor(left, "shutter", shutter_paint)
 		left.position = base + Vector3(-0.8, 0, 0.05)
 		_alley.add_child(left)
 		var right := _scene("shutter")
-		_recolor(right, "shutter", shutter_paint)
 		right.position = base + Vector3(0.8, 0, 0.05)
 		right.rotation.y = PI
 		_alley.add_child(right)
@@ -275,18 +296,24 @@ func _build_alley() -> void:
 		light.omni_range = 4.0
 		light.light_energy = 0.0
 		_alley.add_child(light)
+		var paint: Color = [Color(0.85, 0.75, 0.75), Color(0.75, 0.72, 0.95), Color(1.15, 0.5, 0.45), Color(1.5, 1.05, 1.15)][(i * 5 + row) % 4]
+		WhiskerPhoto.dye(left, paint)
+		WhiskerPhoto.dye(right, paint)
 		_windows.append({"glow": glow, "light": light, "left": left, "right": right, "open": 0.0})
 	# street lamps
 	for x in [5.2, 18.8]:
 		var l := _scene("lamp")
 		l.position = Vector3(x, 0, Z_STREET + 0.9)
+		for mi in l.find_children("*", "MeshInstance3D", true, false):  # its own light stands beside it: no giant shadow of it
+			(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_alley.add_child(l)
 		var ol := OmniLight3D.new()
-		ol.position = Vector3(x, 3.9, Z_STREET + 0.2)
+		ol.position = Vector3(x, 3.75, Z_STREET + 1.5)
 		ol.light_color = Color(1.0, 0.78, 0.5)
-		ol.light_energy = 2.2
-		ol.omni_range = 9.0
-		ol.shadow_enabled = true
+		ol.light_energy = 16.0
+		ol.omni_range = 11.0
+		ol.omni_attenuation = 1.3
+		ol.shadow_enabled = not Look.compat()
 		_alley.add_child(ol)
 		var cone := MeshInstance3D.new()  # the lamp's light in the damp air
 		var cq := QuadMesh.new()
@@ -295,7 +322,7 @@ func _build_alley() -> void:
 		var cm := ShaderMaterial.new()
 		cm.shader = load("res://games/whisker/shaders/beam.gdshader")
 		cm.set_shader_parameter("tint", Color(1.0, 0.72, 0.4))
-		cm.set_shader_parameter("strength", 0.4)
+		cm.set_shader_parameter("strength", 0.09)
 		cm.set_shader_parameter("spread", 0.85)
 		cone.material_override = cm
 		cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -303,6 +330,7 @@ func _build_alley() -> void:
 		_alley.add_child(cone)
 		var moths := CPUParticles3D.new()
 		moths.amount = 7
+		moths.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # so near the lamp, one moth would darken the street
 		moths.lifetime = 1.4
 		moths.preprocess = 2.0
 		moths.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
@@ -323,6 +351,8 @@ func _build_alley() -> void:
 	add_child(_cat)
 	_cat_anim = _cat.find_child("AnimationPlayer", true, false)
 	_dog = _scene("bulldog")
+	_dog_shadow = _make_shadow(Vector2(0.85, 1.6))
+	_cat_shadow = _make_shadow(Vector2(0.42, 0.75))
 	_dog.scale = Vector3.ONE * 1.3
 	_alley.add_child(_dog)
 	_dog_anim = _dog.find_child("AnimationPlayer", true, false)
@@ -333,7 +363,7 @@ func _build_alley() -> void:
 	for i in 6:
 		var b := _scene("boot")
 		b.visible = false
-		b.scale = Vector3.ONE * 1.4
+		b.scale = Vector3.ONE * 1.3
 		_alley.add_child(b)
 		_shoe_pool.append(b)
 
@@ -341,8 +371,8 @@ func _build_alley() -> void:
 ## Dresses the building: a stone cornice with dentils and a parapet, chimney stacks, drainpipes, soot and rain
 ## streaks on the brick, puddles in the street and the starry sky with the moon's halo behind the roofs.
 func _build_facade() -> void:
-	var stone := Pbr.material("sand", Color(0.85, 0.82, 0.78), 1.2)
-	var brick := Pbr.material("stone_bricks", Color(0.62, 0.36, 0.3), 0.45)
+	var stone := WhiskerPhoto.material("stone")
+	var brick := WhiskerPhoto.material("brick")
 	var w := E.W + 4.0
 	var z := Z_WALL
 	_box(_alley, Vector3(E.W * 0.5, ROOF_Y - 0.95, z + 0.12), Vector3(w, 0.22, 0.24), stone)
@@ -365,7 +395,7 @@ func _build_facade() -> void:
 			pot.material_override = Pbr.material("soil", Color(0.85, 0.5, 0.35), 2.0)
 			pot.position = Vector3(cx - 0.3 + k * 0.6, ROOF_Y + 2.27, z - 1.2)
 			_alley.add_child(pot)
-	var iron := Pbr.material("metal", Color(0.22, 0.24, 0.26), 2.0, 0.7, 0.8)
+	var iron := WhiskerPhoto.material("iron")
 	for px in [1.5, 22.5]:  # drainpipes from the gutter to the street
 		var pipe := MeshInstance3D.new()
 		var cm := CylinderMesh.new()
@@ -391,26 +421,13 @@ func _build_facade() -> void:
 	grime.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	grime.position = Vector3(E.W * 0.5, (ROOF_Y - 1.05) * 0.5, z + 0.004)
 	_alley.add_child(grime)
-	var wet := StandardMaterial3D.new()  # puddles catch the lamps
-	wet.albedo_color = Color(0.04, 0.045, 0.06)
-	wet.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR  # stays opaque, so screen-space reflections apply
-	wet.alpha_scissor_threshold = 0.5
-	wet.roughness = 0.0
-	wet.metallic_specular = 1.0
-	var disc := GradientTexture2D.new()
-	disc.fill = GradientTexture2D.FILL_RADIAL
-	disc.fill_from = Vector2(0.5, 0.5)
-	disc.fill_to = Vector2(1.0, 0.5)
-	var dg := Gradient.new()
-	dg.set_color(0, Color(1, 1, 1, 1))
-	dg.set_color(1, Color(1, 1, 1, 0))
-	dg.add_point(0.7, Color(1, 1, 1, 0.9))
-	disc.gradient = dg
-	wet.albedo_texture = disc
+	var wet := WhiskerPhoto.own("puddle")  # puddles catch the lamps
+	wet.set_shader_parameter("t_cloud", load("res://games/whisker/art/textures/cloud.jpg"))
+	wet.set_shader_parameter("t_stone", load("res://games/whisker/art/textures/cobble_rgh.jpg"))
 	for pd in [Vector3(5.6, 0, 1.6), Vector3(10.2, 0, 1.9), Vector3(18.3, 0, 1.5)]:
 		var pud := MeshInstance3D.new()
 		var pm := PlaneMesh.new()
-		pm.size = Vector2(2.2, 0.9)
+		pm.size = Vector2(2.9, 1.3)
 		pud.mesh = pm
 		pud.material_override = wet
 		pud.position = pd + Vector3(0, 0.006, 0)
@@ -459,8 +476,8 @@ func _enter_room_set(e: WhiskerEngine) -> void:
 	_room_set.position = Vector3.ZERO
 	_room_set.visible = true
 	_reset_room_things(r)
-	_env.ambient_light_color = Color(0.5, 0.42, 0.38)
-	_env.ambient_light_energy = 0.4
+	_env.ambient_light_color = Color(0.6, 0.5, 0.44)
+	_env.ambient_light_energy = 0.75 if Look.compat() else 0.55
 	_env.sky = _sky_room
 	_env.ssr_enabled = false
 	_moon.visible = false
@@ -468,8 +485,8 @@ func _enter_room_set(e: WhiskerEngine) -> void:
 
 ## An eel that is easy to spot: bigger, with crackling sparks and a flickering blue glow.
 func _make_eel() -> Node3D:
-	var n := _scene("eel")
-	n.scale = Vector3.ONE * 2.0
+	var n := _scene("pet_eel")
+	n.scale = Vector3.ONE * 1.7  # its nose stops short of the glass
 	var sparks := CPUParticles3D.new()
 	sparks.amount = 24
 	sparks.lifetime = 0.25
@@ -502,7 +519,7 @@ func _reset_room_things(r: WhiskerRoom) -> void:
 			for pool in ["fish", "eels"]:
 				var need: int = fr.fish.size() if pool == "fish" else fr.eels.size()
 				while t[pool].size() < need:
-					var n := _scene("goldfish") if pool == "fish" else _make_eel()
+					var n := _scene("pet_ryukin") if pool == "fish" else _make_eel()
 					if pool == "fish":
 						n.scale = Vector3.ONE * 1.6
 					_room_set.add_child(n)
@@ -529,11 +546,11 @@ const ROOM_LOOK := [
 	{"paper": Color(0.3, 0.46, 0.5), "curtain": Color(0.45, 0.08, 0.1), "rug": [Color(0.5, 0.13, 0.12), Color(0.12, 0.16, 0.3)], "pendant": 8.0,
 		"decor": [["frame_tall", 4.9, 7.4, 1], ["frame_wide", 14.2, 5.2, 0], ["clock", 11.6, 7.7], ["sconce", 3.9, 5.7], ["sconce", 12.1, 5.7], ["plant", 12.1, 0.0]]},
 	{"paper": Color(0.7, 0.52, 0.3), "curtain": Color(0.12, 0.3, 0.2), "rug": [Color(0.2, 0.3, 0.42), Color(0.5, 0.14, 0.12)], "pendant": 8.0,
-		"decor": [["frame_tall", 3.2, 4.8, 1], ["frame_wide", 12.9, 5.6, 3], ["clock", 15.0, 6.3], ["sconce", 5.3, 6.0], ["sconce", 10.7, 6.0], ["plant", 13.0, 0.0]]},
+		"decor": [["frame_tall", 3.2, 4.8, 1], ["frame_wide", 12.9, 5.6, 3], ["sconce", 5.3, 6.0], ["sconce", 10.7, 6.0], ["plant", 13.0, 0.0]]},
 	{"paper": Color(0.55, 0.37, 0.45), "curtain": Color(0.62, 0.45, 0.14), "rug": [Color(0.18, 0.3, 0.25), Color(0.45, 0.12, 0.2)], "pendant": 8.2,
-		"decor": [["frame_tall", 3.6, 4.7, 2], ["frame_wide", 9.6, 5.8, 0], ["clock", 7.1, 5.8], ["frame_tall", 15.0, 4.7, 1], ["sconce", 13.5, 5.6], ["plant", 5.75, 0.0]]},
+		"decor": [["frame_tall", 3.6, 4.7, 2], ["frame_wide", 9.6, 5.8, 1], ["frame_tall", 15.0, 4.7, 3], ["sconce", 13.5, 5.6], ["plant", 5.75, 0.0]]},
 	{"paper": Color(0.44, 0.52, 0.36), "curtain": Color(0.42, 0.1, 0.16), "rug": [Color(0.55, 0.35, 0.15), Color(0.15, 0.22, 0.35)], "pendant": 8.7,
-		"decor": [["frame_tall", 3.4, 5.1, 2], ["frame_wide", 13.6, 5.3, 0], ["clock", 6.4, 6.4], ["sconce", 4.6, 6.4], ["sconce", 11.1, 6.2], ["plant", 2.2, 0.0]]},
+		"decor": [["frame_tall", 3.4, 5.1, 2], ["frame_wide", 13.6, 5.3, 2], ["frame_wide", 7.9, 5.9, 3], ["sconce", 4.6, 6.4], ["sconce", 11.1, 6.2], ["plant", 2.2, 0.0]]},
 	{"paper": Color(0.34, 0.13, 0.27), "curtain": Color(0.5, 0.05, 0.12), "rug": [Color(0.45, 0.08, 0.2), Color(0.2, 0.08, 0.2)], "pendant": -1.0,
 		"decor": [["frame_tall", 1.2, 10.4, 2], ["frame_tall", 14.8, 10.4, 1], ["sconce", 3.0, 6.6], ["sconce", 13.0, 6.6], ["plant", 14.8, 0.0]]},
 ]
@@ -551,6 +568,14 @@ func _build_room_set(r: WhiskerRoom) -> Dictionary:
 	var look: Dictionary = ROOM_LOOK[r.kind]
 	var hearts := r.kind == E.RoomKind.HEARTS
 	_build_shell(look, hearts)
+	if not Look.compat():   # the room mirrored in brass, glass and glazed clay
+		var probe := ReflectionProbe.new()
+		probe.size = Vector3(E.W + 4.0, 16.0, 14.0)
+		probe.position = Vector3(E.W * 0.5, 6.5, 3.0)
+		probe.interior = true
+		probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
+		probe.box_projection = true
+		_room_set.add_child(probe)
 	# furniture where the engine's platforms are
 	for p in r.platforms:
 		var k: String = p["kind"]
@@ -560,20 +585,17 @@ func _build_room_set(r: WhiskerRoom) -> Dictionary:
 		if rect.position.y > 0.1:  # a floating shelf: a moulded plank on two brass brackets
 			_floating_shelf(rect)
 			continue
-		var name := k if ResourceLoader.exists(M + k + ".glb") else "cabinet"
-		var n := _scene(name)
-		n.position = Vector3(rect.get_center().x, 0, -0.2)
-		var src := _natural_size(name)
-		n.scale = Vector3(rect.size.x / src.x, rect.end.y / src.y, 1.0)
-		_room_set.add_child(n)
+		_furnish(k, rect)
 	for d in look["decor"]:
 		var n := _scene(d[0])
 		var on_floor: bool = d[2] == 0.0
 		n.position = Vector3(d[1], d[2], -0.75 if on_floor else WALL_Z)
 		if d[0] == "plant":
-			n.scale = Vector3.ONE * 1.3
-		if d.size() > 3:
-			_paint(n, d[3])
+			n.rotation.y = d[1]
+			_contact(Vector3(d[1], 0.02, -0.7), Vector2(1.7, 1.5))
+		elif String(d[0]).begins_with("frame"):
+			WhiskerPhoto.repaint(n, d[3])
+			_contact(Vector3(d[1], d[2] - 0.08, WALL_Z + 0.004), Vector2(1.9, 1.5) if d[0] == "frame_wide" else Vector2(1.7, 2.1), true, 0.5)
 		_room_set.add_child(n)
 		if d[0] == "sconce":
 			var l := OmniLight3D.new()
@@ -590,22 +612,24 @@ func _build_room_set(r: WhiskerRoom) -> Dictionary:
 			var bowl := _scene("bowl")
 			bowl.position = Vector3(FishbowlRoom.BOWL.get_center().x, FishbowlRoom.BOWL.position.y, 0.0)
 			_room_set.add_child(bowl)
+			var keep := _scene("pet_castle")   # a ruined keep, as they sell for fish tanks
+			keep.scale = Vector3.ONE * 0.88
+			keep.position = bowl.position + Vector3(1.95, 0.02, -0.12)
+			keep.rotation.y = 0.35
+			_room_set.add_child(keep)
 			var water := MeshInstance3D.new()
 			var wb := BoxMesh.new()
 			wb.size = Vector3(FishbowlRoom.BOWL.size.x - 0.1, FishbowlRoom.BOWL.size.y - 0.3, 1.5)
 			water.mesh = wb
-			var wm := StandardMaterial3D.new()
-			wm.albedo_color = Color(0.3, 0.62, 0.8, 0.3)
-			wm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			wm.roughness = 0.04
-			wm.metallic_specular = 0.9
-			wm.normal_enabled = true
-			wm.normal_texture = load("res://core/art/textures/water/normal.png")
-			wm.normal_scale = 0.4
-			wm.uv1_triplanar = true
-			wm.uv1_scale = Vector3.ONE * 0.4
-			wm.emission_enabled = true
-			wm.emission = Color(0.05, 0.16, 0.22)
+			var wm := WhiskerPhoto.own("tank_water")
+			wm.set_shader_parameter("t_wave", load("res://core/art/textures/water/normal.png"))
+			wm.set_shader_parameter("top", FishbowlRoom.BOWL.end.y - 0.1)
+			for k in 7:   # ribbon weed along the back
+				var w := _scene("weed")
+				w.position = Vector3(FishbowlRoom.BOWL.position.x + 0.45 + k * 0.62 + 0.13 * sin(k * 5.0), FishbowlRoom.BOWL.position.y + 0.3, -0.35 + 0.15 * sin(k * 3.0))
+				w.rotation.y = k * 2.1
+				w.scale = Vector3.ONE * [1.9, 2.6, 1.5, 2.9, 2.1, 1.4, 1.7][k]
+				_room_set.add_child(w)
 			water.material_override = wm
 			water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			water.position = Vector3(FishbowlRoom.BOWL.get_center().x, FishbowlRoom.BOWL.position.y + wb.size.y * 0.5 + 0.2, 0.0)
@@ -618,7 +642,7 @@ func _build_room_set(r: WhiskerRoom) -> Dictionary:
 			_room_set.add_child(under)
 			var bubbles := CPUParticles3D.new()  # a stream of bubbles from the castle
 			bubbles.amount = 24
-			bubbles.lifetime = 2.6
+			bubbles.lifetime = 1.75   # they burst at the surface
 			bubbles.preprocess = 3.0
 			bubbles.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 			bubbles.emission_sphere_radius = 0.08
@@ -631,24 +655,20 @@ func _build_room_set(r: WhiskerRoom) -> Dictionary:
 			var bs := SphereMesh.new()
 			bs.radius = 0.04
 			bs.height = 0.08
-			bs.radial_segments = 8
-			bs.rings = 4
+			bs.radial_segments = 16
+			bs.rings = 8
 			bubbles.mesh = bs
 			bubbles.scale_amount_min = 0.6
 			bubbles.scale_amount_max = 1.5
-			var bmat := StandardMaterial3D.new()
-			bmat.albedo_color = Color(0.85, 0.95, 1.0, 0.35)
-			bmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			bmat.roughness = 0.0
-			bmat.rim_enabled = true
-			bmat.rim = 1.0
+			var bmat := WhiskerPhoto.own("bubble")
 			bubbles.material_override = bmat
 			_room_set.add_child(bubbles)
 			var fr := r as FishbowlRoom
 			_room_things["fish"] = []
 			for f in fr.fish:
-				var n := _scene("goldfish")
-				n.scale = Vector3.ONE * 1.6
+				var kind := "pet_ryukin" if (_room_things["fish"] as Array).size() % 2 == 0 else "pet_comet"
+				var n := _scene(kind)
+				n.scale = Vector3.ONE * (1.5 if kind == "pet_ryukin" else 1.6)
 				_room_set.add_child(n)
 				_room_things["fish"].append(n)
 			_room_things["eels"] = []
@@ -668,10 +688,13 @@ func _build_room_set(r: WhiskerRoom) -> Dictionary:
 			_room_set.add_child(cage)
 			_room_things["cage"] = cage
 			var top := BirdcageRoom.CAGE.end.y + 0.2
-			var chain := _box(_room_set, Vector3(BirdcageRoom.CAGE.get_center().x, (top + 10.2) * 0.5, 0), Vector3(0.04, 10.2 - top, 0.04), Pbr.material("metal", Color(0.9, 0.75, 0.4), 2.0, 1.0, 0.4))
+			var chain := _box(_room_set, Vector3(BirdcageRoom.CAGE.get_center().x, (top + 10.2) * 0.5, 0), Vector3(0.04, 10.2 - top, 0.04), WhiskerPhoto.material("brass"))
 			_room_things["chain"] = chain
-			var bird := _scene("canary")
-			bird.scale = Vector3.ONE * 1.6
+			var bird := _scene("pet_parakeet")
+			var wings := _scene("canary")   # wings to spread when it flies; the scan keeps its own folded
+			wings.name = "Wings"
+			bird.add_child(wings)
+			bird.scale = Vector3.ONE * 1.4
 			_room_set.add_child(bird)
 			_room_things["bird"] = bird
 		E.RoomKind.DOGBOWLS:
@@ -679,7 +702,7 @@ func _build_room_set(r: WhiskerRoom) -> Dictionary:
 			_room_things["dogs"] = []
 			for i in DogbowlsRoom.BOWL_X.size():
 				var b := _scene("milk_bowl")
-				b.position = Vector3(DogbowlsRoom.BOWL_X[i], 0, 0.6)
+				b.position = Vector3(DogbowlsRoom.BOWL_X[i], 0, 1.0)  # in front; the cat walks between it and the dog
 				b.scale = Vector3.ONE * 1.3
 				_room_set.add_child(b)
 				var milk := MeshInstance3D.new()
@@ -690,10 +713,20 @@ func _build_room_set(r: WhiskerRoom) -> Dictionary:
 				milk.mesh = disc
 				var mm := StandardMaterial3D.new()
 				mm.albedo_color = Color(0.97, 0.96, 0.92)
-				mm.roughness = 0.15
+				mm.roughness = 0.08
+				mm.clearcoat_enabled = true
+				mm.clearcoat_roughness = 0.03
 				mm.subsurf_scatter_enabled = true
 				mm.subsurf_scatter_strength = 0.4
 				milk.material_override = mm
+				var rim := MeshInstance3D.new()   # where it climbs the glaze
+				var tm := TorusMesh.new()
+				tm.inner_radius = 0.385
+				tm.outer_radius = 0.41
+				rim.mesh = tm
+				rim.material_override = mm
+				rim.position.y = 0.011
+				milk.add_child(rim)
 				milk.position = Vector3(0, 0.18, 0)
 				b.add_child(milk)
 				_room_things["bowls"].append({"bowl": b, "milk": milk})
@@ -712,6 +745,8 @@ func _build_room_set(r: WhiskerRoom) -> Dictionary:
 				zz.outline_modulate = Color(0.1, 0.12, 0.25, 0.8)
 				zz.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 				_room_set.add_child(zz)
+				_contact(Vector3(DogbowlsRoom.BOWL_X[i] + DogbowlsRoom.DOG_OFFSET, 0.02, -0.5), Vector2(1.7, 0.95), false, 0.7)
+				_contact(b.position + Vector3(0, 0.022, 0), Vector2(1.35, 1.2), false, 0.75)
 				_room_things["dogs"].append({"node": dog, "anim": dog.find_child("AnimationPlayer", true, false), "zz": zz})
 		E.RoomKind.HEARTS:
 			var hr := r as HeartsRoom
@@ -722,7 +757,7 @@ func _build_room_set(r: WhiskerRoom) -> Dictionary:
 				_room_things["hearts"].append(n)
 			_balcony()
 			var lady := _scene("lady_cat")
-			lady.position = Vector3(hr.lady.x, HeartsRoom.TOP_Y, 0.2)
+			lady.position = Vector3(hr.lady.x, HeartsRoom.TOP_Y + 0.012, 0.2)
 			lady.scale = Vector3.ONE * 1.25
 			lady.rotation.y = -PI * 0.3
 			_room_set.add_child(lady)
@@ -739,8 +774,8 @@ func _build_room_set(r: WhiskerRoom) -> Dictionary:
 				_room_things["arrows"].append(a)
 			var rose := OmniLight3D.new()  # a rosy glow around the lady
 			rose.position = Vector3(8, HeartsRoom.TOP_Y + 1.0, 2.0)
-			rose.light_color = Color(1.0, 0.6, 0.8)
-			rose.light_energy = 2.0
+			rose.light_color = Color(1.0, 0.8, 0.74)
+			rose.light_energy = 1.5
 			rose.omni_range = 8.0
 			_room_set.add_child(rose)
 	var broom := _scene("broom")
@@ -761,19 +796,16 @@ func _build_shell(look: Dictionary, hearts: bool) -> void:
 	var x0 := -9.0 if hearts else -0.8
 	var x1 := 25.0 if hearts else 16.8
 	var paper_col: Color = look["paper"]
-	var paper := _paper(paper_col, false, ceil_y)
+	var paper := WhiskerPhoto.paper(paper_col, false, ceil_y)
 	var holes: Array[Rect2] = [ENTRY_WINDOW]
 	if hearts:
 		holes.append(HEARTS_WINDOW)
 	_wall_with_holes(x0, x1, ceil_y, holes, paper)
-	var floor_mat := Pbr.material("planks", Color(0.62, 0.42, 0.28), 0.55, 0.0, 0.8)
+	var floor_mat := WhiskerPhoto.material("parquet")
 	_box(_room_set, Vector3((x0 + x1) * 0.5, -0.25, 1.5), Vector3(x1 - x0 + 2.0, 0.5, 6.0), floor_mat)
-	var trim := StandardMaterial3D.new()
-	trim.albedo_color = Color(0.9, 0.87, 0.8)
-	trim.roughness = 0.4
-	var ceiling := StandardMaterial3D.new()
-	ceiling.albedo_color = Color(0.85, 0.8, 0.72)
-	ceiling.roughness = 0.9
+	var trim := WhiskerPhoto.material("paint")
+	var ceiling := WhiskerPhoto.material("ceiling")
+	_wainscot(x0, x1, trim)
 	# skirting board with a top bead, cornice and a ceiling
 	_box(_room_set, Vector3((x0 + x1) * 0.5, 0.18, WALL_Z + 0.04), Vector3(x1 - x0, 0.36, 0.08), trim)
 	_rod(Vector3(x0, 0.37, WALL_Z + 0.07), Vector3(x1, 0.37, WALL_Z + 0.07), 0.03, trim)
@@ -782,19 +814,14 @@ func _build_shell(look: Dictionary, hearts: bool) -> void:
 	_rod(Vector3(x0, ceil_y - 0.4, WALL_Z + 0.17), Vector3(x1, ceil_y - 0.4, WALL_Z + 0.17), 0.05, trim)
 	_box(_room_set, Vector3((x0 + x1) * 0.5, ceil_y + 0.1, 2.0), Vector3(x1 - x0 + 2.0, 0.2, 7.0), ceiling)
 	if not hearts:  # side walls: the corners of the room
-		var side := _paper(paper_col.darkened(0.12), true, ceil_y)
+		var side := WhiskerPhoto.paper(paper_col.darkened(0.12), true, ceil_y)
 		for sx in [x0, x1]:
 			var dir: float = 1.0 if sx < 8.0 else -1.0
 			_box(_room_set, Vector3(sx - dir * 0.15, ceil_y * 0.5, 1.8), Vector3(0.3, ceil_y, 6.0), side)
 			_box(_room_set, Vector3(sx + dir * 0.04, 0.18, 1.8), Vector3(0.08, 0.36, 6.0), trim)
 			_box(_room_set, Vector3(sx + dir * 0.12, ceil_y - 0.2, 1.8), Vector3(0.24, 0.4, 6.0), trim)
 	# windows: frame, glass, curtains and the night outside
-	var velvet := StandardMaterial3D.new()
-	velvet.albedo_color = look["curtain"]
-	velvet.roughness = 0.9
-	velvet.rim_enabled = true  # the sheen of velvet
-	velvet.rim = 0.6
-	velvet.rim_tint = 0.4
+	var velvet := WhiskerPhoto.velvet(look["curtain"])
 	for i in holes.size():
 		var h: Rect2 = holes[i]
 		var s := h.size.x / 1.8
@@ -847,17 +874,12 @@ func _build_shell(look: Dictionary, hearts: bool) -> void:
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(12.0, 3.0)
 	rug.mesh = pm
-	var rm := ShaderMaterial.new()
-	rm.shader = load("res://games/whisker/shaders/rug.gdshader")
-	rm.set_shader_parameter("field", look["rug"][0])
-	rm.set_shader_parameter("border", look["rug"][1])
-	rm.set_shader_parameter("size", pm.size)
-	rug.material_override = rm
+	rug.material_override = WhiskerPhoto.rug(look["rug"][0], look["rug"][1])
 	rug.position = Vector3(8.0, 0.012, 0.45)
 	_room_set.add_child(rug)
 	if look["pendant"] > 0.0:
-		var p := _scene("pendant")
-		p.position = Vector3(look["pendant"], ceil_y - 1.15, 0.9)
+		var p := _scene("chandelier")
+		p.position = Vector3(look["pendant"], ceil_y - 1.7, 0.9)
 		for mi in p.find_children("*", "MeshInstance3D", true, false):
 			(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_room_set.add_child(p)
@@ -878,16 +900,21 @@ func _panes_texture() -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
-func _paper(col: Color, along_z: bool, ceil_y: float) -> ShaderMaterial:
-	var m := ShaderMaterial.new()
-	m.shader = load("res://games/whisker/shaders/wallpaper.gdshader")
-	m.set_shader_parameter("base", col)
-	m.set_shader_parameter("stripe", col.lightened(0.12))
-	m.set_shader_parameter("motif", col.darkened(0.28))
-	m.set_shader_parameter("wainscot", Color(0.9, 0.87, 0.8))
-	m.set_shader_parameter("along_z", along_z)
-	m.set_shader_parameter("ceiling", ceil_y)
-	return m
+## Painted panelling round the foot of the walls: boards, raised fields in mitred mouldings, a dado rail.
+func _wainscot(x0: float, x1: float, paint: Material) -> void:
+	var top := 1.55
+	_box(_room_set, Vector3((x0 + x1) * 0.5, top * 0.5, WALL_Z + 0.012), Vector3(x1 - x0, top, 0.024), paint)
+	_box(_room_set, Vector3((x0 + x1) * 0.5, top + 0.03, WALL_Z + 0.05), Vector3(x1 - x0, 0.06, 0.1), paint)
+	_rod(Vector3(x0, top - 0.02, WALL_Z + 0.04), Vector3(x1, top - 0.02, WALL_Z + 0.04), 0.03, paint)
+	var n := int((x1 - x0) / 1.35)
+	var w := (x1 - x0) / n
+	for i in n:
+		var c := x0 + (i + 0.5) * w
+		var a := c - w * 0.5 + 0.14
+		var b := c + w * 0.5 - 0.14
+		for e in [[Vector2(a, 0.52), Vector2(b, 0.52)], [Vector2(a, 1.38), Vector2(b, 1.38)], [Vector2(a, 0.52), Vector2(a, 1.38)], [Vector2(b, 0.52), Vector2(b, 1.38)]]:
+			_rod(Vector3(e[0].x, e[0].y, WALL_Z + 0.03), Vector3(e[1].x, e[1].y, WALL_Z + 0.03), 0.022, paint)
+		_box(_room_set, Vector3(c, 0.95, WALL_Z + 0.03), Vector3(w - 0.46, 0.68, 0.028), paint)
 
 
 ## The back wall from x0 to x1, with rectangular openings (which must not overlap in x).
@@ -941,18 +968,11 @@ func _recolor(node: Node, mat_name: String, mat: Material) -> void:
 				m.set_surface_override_material(i, mat)
 
 
-func _paint(frame: Node3D, style: int) -> void:
-	var m := ShaderMaterial.new()
-	m.shader = load("res://games/whisker/shaders/painting.gdshader")
-	m.set_shader_parameter("style", style)
-	_recolor(frame, "canvas", m)
-
-
 func _floating_shelf(rect: Rect2) -> void:
-	var wood := Pbr.material("planks", Color(0.5, 0.32, 0.2), 2.0)
+	var wood := WhiskerPhoto.material("dark")
 	_box(_room_set, Vector3(rect.get_center().x, rect.end.y - 0.1, -0.6), Vector3(rect.size.x, 0.2, 1.0), wood)
 	_box(_room_set, Vector3(rect.get_center().x, rect.end.y - 0.24, -0.62), Vector3(rect.size.x - 0.12, 0.08, 0.9), wood)
-	var brass := Pbr.material("metal", Color(0.95, 0.72, 0.38), 2.0, 1.0, 0.45)
+	var brass := WhiskerPhoto.material("brass")
 	for sx in [-0.33, 0.33]:
 		var x: float = rect.get_center().x + sx * rect.size.x
 		_box(_room_set, Vector3(x, rect.end.y - 0.55, WALL_Z + 0.03), Vector3(0.08, 0.7, 0.06), brass)
@@ -990,29 +1010,37 @@ func _mouse_hole(x: float) -> void:
 
 ## The lady cat's balcony at the top of the heart tower: a stone slab on corbels, a balustrade behind her.
 func _balcony() -> void:
-	var stone := StandardMaterial3D.new()  # pale pink marble
-	stone.albedo_color = Color(0.95, 0.86, 0.86)
-	stone.roughness = 0.35
-	stone.normal_enabled = true
-	stone.normal_texture = load("res://core/art/textures/rock/normal.jpg")
-	stone.normal_scale = 0.3
-	stone.uv1_triplanar = true
+	var stone := WhiskerPhoto.material("stone")
 	var y := HeartsRoom.TOP_Y
 	_box(_room_set, Vector3(8.0, y - 0.2, 0), Vector3(2.8, 0.4, 1.3), stone)
 	_box(_room_set, Vector3(8.0, y - 0.03, 0), Vector3(3.0, 0.08, 1.45), stone)
 	for sx in [-1.1, -0.4, 0.4, 1.1]:
 		_box(_room_set, Vector3(8.0 + sx, y - 0.62, -0.1), Vector3(0.28, 0.5, 0.9), stone)  # corbels
 	_box(_room_set, Vector3(8.0, y + 0.95, -0.55), Vector3(3.0, 0.12, 0.3), stone)
+	# turned balusters: one profile (height, radius) spun on a lathe
+	var turned := SurfaceTool.new()
+	turned.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var profile := [[0.0, 0.1], [0.055, 0.1], [0.06, 0.07], [0.09, 0.052], [0.13, 0.072], [0.19, 0.084], [0.26, 0.085], [0.34, 0.077], [0.44, 0.06], [0.54, 0.045],
+		[0.63, 0.037], [0.67, 0.038], [0.69, 0.056], [0.715, 0.06], [0.74, 0.054], [0.75, 0.046], [0.79, 0.048], [0.8, 0.088], [0.92, 0.09]]
+	for k in profile.size() - 1:
+		var hard: bool = k in [0, 1, 11, 14, 16, 17]   # an arris: its two sides do not share their shading
+		turned.set_smooth_group(k if hard else -1)
+		for n in 40:
+			var ring := func(p: Array, m: int) -> Vector3: return Vector3(cos(TAU * m / 40.0) * p[1], p[0], sin(TAU * m / 40.0) * p[1])
+			var a: Vector3 = ring.call(profile[k], n)
+			var b: Vector3 = ring.call(profile[k], n + 1)
+			var c: Vector3 = ring.call(profile[k + 1], n)
+			var d: Vector3 = ring.call(profile[k + 1], n + 1)
+			for v: Vector3 in [a, b, c, b, d, c]:
+				turned.add_vertex(v)
+	turned.index()
+	turned.generate_normals()
+	var baluster := turned.commit()
 	for i in 9:
 		var b := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = 0.07
-		cm.bottom_radius = 0.1
-		cm.height = 0.85
-		cm.radial_segments = 12
-		b.mesh = cm
+		b.mesh = baluster
 		b.material_override = stone
-		b.position = Vector3(6.75 + i * 0.31, y + 0.45, -0.55)
+		b.position = Vector3(6.75 + i * 0.31, y, -0.55)
 		_room_set.add_child(b)
 
 
@@ -1033,7 +1061,7 @@ func _light_room(look: Dictionary, hearts: bool) -> void:
 	var fill := OmniLight3D.new()
 	fill.position = Vector3(8, 6.0 if not hearts else 9.0, 7.0)
 	fill.light_color = Color(1.0, 0.86, 0.7)
-	fill.light_energy = 1.1 if not hearts else 1.6
+	fill.light_energy = 1.7 if not hearts else 2.6
 	fill.omni_range = 22.0
 	fill.omni_attenuation = 0.6
 	_room_set.add_child(fill)
@@ -1079,7 +1107,7 @@ func _light_room(look: Dictionary, hearts: bool) -> void:
 	motes.initial_velocity_min = 0.02
 	motes.initial_velocity_max = 0.1
 	var q := QuadMesh.new()
-	q.size = Vector2(0.035, 0.035)
+	q.size = Vector2(0.016, 0.016)
 	motes.mesh = q
 	motes.material_override = Fx.material("glow", Color(1.0, 0.9, 0.72, 0.45))
 	var ramp := Gradient.new()
@@ -1091,16 +1119,51 @@ func _light_room(look: Dictionary, hearts: bool) -> void:
 	_room_set.add_child(motes)
 
 
-func _natural_size(name: String) -> Vector2:
-	match name:
-		"chair": return Vector2(1.4, 1.8)
-		"cabinet": return Vector2(1.6, 3.4)
-		"dresser": return Vector2(1.6, 2.4)
-		"table": return Vector2(7.2, 1.0)
-		"stool": return Vector2(1.6, 1.4)
-		"shelf": return Vector2(1.5, 2.8)
-		"bookcase": return Vector2(1.4, 3.0)
-	return Vector2(1.0, 1.0)
+## The scanned piece that suits a platform, its top (a chair's seat) exactly where the cat stands.
+func _furnish(kind: String, rect: Rect2) -> void:
+	var w := rect.size.x
+	var h := rect.end.y
+	var name := kind
+	match kind:
+		"dresser": name = "dresser" if w > 2.0 else "nightstand"
+		"cabinet": name = "cabinet" if h > 3.0 else "nightstand"
+		"shelf": name = "bookcase"
+		"table": name = "bench" if w > 5.0 else "console"
+	var size: Vector2 = {"chair": Vector2(1.5, 1.8), "cabinet": Vector2(1.7, 3.4), "dresser": Vector2(2.4, 2.4), "nightstand": Vector2(1.65, 2.4), "bookcase": Vector2(1.5, 3.0),
+		"console": Vector2(2.6, 1.5), "bench": Vector2(3.6, 1.0), "stool": Vector2(1.6, 1.4)}[name]
+	var count := 2 if name == "bench" else 1
+	for i in count:
+		var n := _scene(name)
+		var k := Vector3(w / count / size.x, h / size.y, 1.0)
+		if name == "chair":
+			k = Vector3.ONE * k.y
+		else:
+			k.z = clampf(k.x, 0.8, 1.1)
+		n.scale = k
+		n.position = Vector3(rect.position.x + w * (i + 0.5) / count, 0, -0.3)
+		_room_set.add_child(n)
+		_contact(Vector3(n.position.x, 0.02, -0.25), Vector2(w / count * 1.35, 1.9))
+		_contact(Vector3(n.position.x + 0.1, h * 0.5 - 0.05, WALL_Z + 0.055), Vector2(w / count * 1.4, h * 1.25), true, 0.4)
+		if name == "bookcase":
+			_fill_shelves(n)
+
+
+## Books and vases on the bookcase's boards.
+func _fill_shelves(case: Node3D) -> void:
+	var y := [0.15, 0.57, 1.0, 1.42, 1.86]
+	for i in y.size():
+		var what: String = ["books", "books", "vase", "books", "books"][i]
+		var n := _scene(what)
+		n.scale = Vector3.ONE * (0.84 if what == "books" else 0.6)
+		n.position = Vector3([-0.2, 0.18, -0.3, 0.1, -0.16][i], y[i], 0.02)
+		if what == "books":
+			WhiskerPhoto.dye(n, [Color(0.75, 0.35, 0.3), Color(0.45, 0.65, 0.95), Color.WHITE, Color(0.55, 0.85, 0.6), Color(1.0, 0.85, 0.7)][i])
+		case.add_child(n)
+		if what == "vase":
+			var b := _scene("brass_vase")
+			b.scale = Vector3.ONE * 0.6
+			b.position = Vector3(0.28, y[i], 0.05)
+			case.add_child(b)
 
 
 func _leave_room_set() -> void:
@@ -1109,8 +1172,8 @@ func _leave_room_set() -> void:
 		_room_set = null
 	_room_things = {}
 	_alley.visible = true
-	_env.ambient_light_color = Color(0.3, 0.35, 0.55)
-	_env.ambient_light_energy = 0.55
+	_env.ambient_light_color = Color(0.36, 0.42, 0.6)
+	_env.ambient_light_energy = 1.7 if Look.compat() else 0.8
 	_env.sky = _sky_night
 	_env.ssr_enabled = true
 	_moon.visible = true
@@ -1158,7 +1221,7 @@ func _on_event(kind: String, d: Dictionary) -> void:
 			_fx.dust(Vector3(d["pos"].x, 0.2, 0.2), 14)
 			_shake = 0.4
 		"room_won":
-			_fx.confetti(Vector3(8, 6, 1))
+			_savour_from = _cat.position
 
 
 func _room_cam(e: WhiskerEngine) -> Transform3D:
@@ -1181,6 +1244,9 @@ func _process(delta: float) -> void:
 	var e := game.engine
 	if e == null:
 		return
+	var real := delta
+	delta *= game.pace()
+	_cat_anim.speed_scale = game.pace()
 	_time += delta
 	_catch_t = maxf(0.0, _catch_t - delta)
 	_land_t = maxf(0.0, _land_t - delta)
@@ -1191,9 +1257,56 @@ func _process(delta: float) -> void:
 		_update_alley(e, delta)
 	_shake = maxf(0.0, _shake - delta * 2.0)
 	var base := _room_cam(e) if _room_set else _cam_alley
+	base = _savour_cam(e, base, real)
 	var s := _shake * _shake * (0.3 if Settings.camera_shake else 0.0)
 	var sway := Vector3(sin(_time * 0.2) * 0.05, sin(_time * 0.15) * 0.03, 0)  # barely: fine textures shimmer when the view moves
 	_camera.transform = Transform3D(base.basis, base.origin + sway + Vector3(sin(_time * 60.0), sin(_time * 53.0), 0) * s)
+
+
+## A room is won: the camera leaves its place, comes down to the cat and drifts round it, with the room soft behind.
+func _savour_cam(e: WhiskerEngine, base: Transform3D, delta: float) -> Transform3D:
+	var on := e.phase == E.Phase.SAVOUR and _room_set != null
+	if on:
+		_savour = move_toward(_savour, 1.0, delta / 1.5)
+		_savour_t += delta
+	else:
+		_savour = 0.0
+		_savour_t = 0.0
+	_camera.fov = 36.0
+	var lens := _camera.attributes as CameraAttributesPractical
+	if lens:
+		lens.dof_blur_far_enabled = on
+	if not on:
+		return base
+	_savour_from = _savour_from.lerp(_cat.position, 1.0 - exp(-delta * 9.0))
+	var hearts := e.room.kind == E.RoomKind.HEARTS
+	var c := _savour_from + Vector3(0.0, 0.42, 0.0)
+	var far := 3.2
+	match e.room.kind:
+		E.RoomKind.HEARTS:
+			c = c.lerp((_room_things["lady"] as Node3D).position + Vector3(0, 0.4, 0), 0.5)
+			far = 3.3
+		E.RoomKind.DOGBOWLS:
+			c += Vector3(0.45, -0.05, 0.0)
+			far = 3.5
+		E.RoomKind.FISHBOWL:
+			far = 3.6
+	var turn: float = lerpf(0.62, 0.28, smoothstep(0.0, 4.5, _savour_t)) * (-1.0 if e.room.kind == E.RoomKind.DOGBOWLS else e.facing)
+	var eye := c + Vector3(sin(turn) * far, 0.12 + (0.0 if hearts else 0.1), cos(turn) * far)
+	if e.room.kind == E.RoomKind.FISHBOWL:   # from the side: seen from ahead its paws hide its face
+		turn = lerpf(0.3, 0.0, smoothstep(0.0, 4.5, _savour_t)) * e.facing
+		eye = c + Vector3(sin(turn) * far, 0.05, cos(turn) * far)
+	if e.room.kind == E.RoomKind.DOGBOWLS:
+		eye.y += 1.15   # over the bowl
+	eye.y = maxf(eye.y, 0.35)
+	var close := Transform3D(Basis(), eye).looking_at(c, Vector3.UP)
+	if lens:
+		lens.dof_blur_far_distance = far + 0.7
+		lens.dof_blur_far_transition = 2.5
+		lens.dof_blur_amount = 0.05 * _savour
+	var k := smoothstep(0.0, 1.0, _savour)
+	_camera.fov = lerpf(36.0, 25.0 if not hearts else 28.0, k)   # a longer lens: the cat fills the picture
+	return Transform3D(Basis(base.basis.get_rotation_quaternion().slerp(close.basis.get_rotation_quaternion(), k)), base.origin.lerp(close.origin, k))
 
 
 func _layer_z(e: WhiskerEngine) -> float:
@@ -1213,11 +1326,64 @@ func _layer_z(e: WhiskerEngine) -> float:
 	return _cat_z
 
 
+## The dark under an animal's feet, a hand's breadth round it.
+func _make_shadow(size: Vector2) -> MeshInstance3D:
+	var q := MeshInstance3D.new()
+	var m := QuadMesh.new()
+	m.size = size
+	q.mesh = m
+	var s := WhiskerPhoto.own("contact").duplicate() as ShaderMaterial
+	s.set_shader_parameter("strength", 0.75)
+	s.set_shader_parameter("soft", 0.5)
+	q.material_override = s
+	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(q)
+	return q
+
+
+func _ground_shadow(q: MeshInstance3D, at: Vector3, on: bool, turn: float) -> void:
+	q.visible = on
+	q.position = at + Vector3(0, 0.005, 0)
+	q.basis = Basis(Vector3.UP, turn) * Basis(Vector3.RIGHT, -PI * 0.5)
+
+
+## A small dark patch under each paw, fading as the paw lifts: it is what sets an animal down on its floor.
+func _paw_shadows(animal: Node3D, ground: float, on := true) -> void:
+	if not animal.has_meta("paws"):
+		var made: Array[MeshInstance3D] = []
+		for bone in ["paw_fL", "paw_fR", "paw_bL", "paw_bR"]:
+			var q := _make_shadow(Vector2(0.17, 0.17))
+			q.reparent(animal)
+			q.top_level = true
+			q.set_meta("bone", bone)
+			made.append(q)
+		animal.set_meta("paws", made)
+	var sk := animal.find_child("Skeleton3D", true, false) as Skeleton3D
+	for q: MeshInstance3D in animal.get_meta("paws"):
+		var i := sk.find_bone(q.get_meta("bone")) if sk else -1
+		q.visible = on and i >= 0
+		if not q.visible:
+			continue
+		var p := sk.global_transform * sk.get_bone_global_pose(i).origin
+		var lift := clampf((p.y - ground - 0.04) / 0.14, 0.0, 1.0)
+		q.global_transform = Transform3D(Basis(Vector3.RIGHT, -PI * 0.5).scaled(Vector3.ONE * (1.0 + lift) * animal.scale.x), Vector3(p.x, ground + 0.006, p.z))
+		(q.material_override as ShaderMaterial).set_shader_parameter("strength", 0.8 * (1.0 - lift) * (1.0 - lift))
+
+
 func _update_cat(e: WhiskerEngine, delta: float) -> void:
 	_cat_z = lerpf(_cat_z, _layer_z(e), 1.0 - exp(-delta * 6.0))
 	var swimming: bool = e.room != null and e.room.swimming(e)
 	_cat.position = Vector3(e.cat.pos.x, e.cat.pos.y, _cat_z)
-	var yaw := PI * 0.5 * e.facing
+	var yaw := PI * 0.5 * e.facing * (0.5 if e.phase == E.Phase.SAVOUR else 1.0)   # it looks round at us
+	_ground_shadow(_cat_shadow, Vector3(_cat.position.x, e.cat.pos.y, _cat_z), e.cat.on_ground and not swimming and e.phase != E.Phase.GAME_OVER, _cat.rotation.y)
+	_paw_shadows(_cat, e.cat.pos.y, _cat_shadow.visible)
+	if e.phase == E.Phase.SAVOUR and e.room.kind == E.RoomKind.HEARTS and _room_things.has("lady"):
+		var side := -1.0 if e.cat.pos.x <= (_room_things["lady"] as Node3D).position.x else 1.0   # they sit face to face
+		var lady: Node3D = _room_things["lady"]
+		_cat.position.x = lerpf(e.cat.pos.x, lady.position.x + side * 0.97, smoothstep(0.0, 0.8, _savour_t))
+		_cat.position.z = lady.position.z
+		yaw = -PI * 0.5 * side
+		lady.rotation.y = lerp_angle(lady.rotation.y, PI * 0.5 * side, 1.0 - exp(-delta * 5.0))
 	_cat.rotation.y = lerp_angle(_cat.rotation.y, yaw, 1.0 - exp(-delta * 14.0))
 	var state := "idle"
 	var speed := 1.0
@@ -1253,16 +1419,19 @@ func _update_alley(e: WhiskerEngine, delta: float) -> void:
 		m.set_shader_parameter("flicker", 1.0 + 0.06 * sin(_time * 7.0 + i))
 		m.set_shader_parameter("paper", ROOM_LOOK[e.windows[i]["room"]]["paper"])
 		(w["light"] as OmniLight3D).light_energy = k * 1.2
+		(w["light"] as OmniLight3D).visible = k > 0.0   # the Compatibility renderer lights a wall with eight lamps at most
 	# the washing rides its line
 	for wsh in _washing:
 		var line: int = wsh["line"]
 		wsh["x"] = fposmod(wsh["x"] + E.LINE_SPEED[line] * delta, E.W + 1.0)
 		var n: Node3D = wsh["node"]
-		n.position = Vector3(wsh["x"] - 0.5, E.LINE_Y[line] - 0.02, Z_LINE - 0.15)
+		n.position = Vector3(wsh["x"] - 0.5, E.LINE_Y[line] - 0.02 - _sag(wsh["x"] - 0.5), Z_LINE)
 		n.rotation.z = sin(_time * 2.0 + wsh["x"]) * 0.06
 	# the dog
 	var d := e.dog
 	_dog.position = Vector3(d["x"], 0, Z_STREET - 0.1)
+	_ground_shadow(_dog_shadow, _dog.position, true, _dog.rotation.y)
+	_paw_shadows(_dog, _dog.position.y)
 	_dog.rotation.y = lerp_angle(_dog.rotation.y, PI * 0.5 * d["dir"], 1.0 - exp(-delta * 10.0))
 	var ds := "run" if d["chasing"] and d["alert"] <= 0.0 else ("bark" if d["chasing"] else "walk")
 	if _dog_anim.current_animation != ds:
@@ -1290,16 +1459,20 @@ func _update_room(e: WhiskerEngine, delta: float) -> void:
 				n.visible = i < fr.fish.size()
 				if n.visible:
 					var f: Dictionary = fr.fish[i]
-					n.position = Vector3(f["pos"].x, f["pos"].y, 0.1)
-					n.rotation.y = 0.0 if f["vel"].x < 0.0 else PI
-					n.rotation.z = sin(_time * 12.0 + i) * 0.15
+					# a tail's length inside the glass, whatever the rules allow; the body sways as it swims
+					var room := FishbowlRoom.BOWL.grow(-0.75)
+					n.position = Vector3(clampf(f["pos"].x, room.position.x, room.end.x), f["pos"].y, 0.1 - 0.5 * _savour)   # behind the cat in its close-up
+					if e.phase == E.Phase.SAVOUR and f["pos"].distance_to(e.cat.pos) < 1.1:
+						n.visible = false
+					n.rotation.y = (0.0 if f["vel"].x < 0.0 else PI) + sin(_time * 7.0 + i * 2.0) * 0.16
+					n.rotation.z = sin(_time * 1.7 + i) * 0.06
 			var eels: Array = _room_things.get("eels", [])
 			for i in eels.size():
 				if i < fr.eels.size():
 					var n: Node3D = eels[i]
 					n.position = Vector3(fr.eels[i]["pos"].x, fr.eels[i]["pos"].y, 0.1)
 					n.rotation.y = PI if cos(fr.eels[i]["phase"]) * fr.eels[i]["dir"] > 0 else 0.0
-					n.rotation.x = sin(_time * 9.0) * 0.3
+					n.rotation.x = sin(_time * 2.0) * 0.12
 					var glow := n.get_node_or_null("Glow") as OmniLight3D
 					if glow:
 						glow.light_energy = 1.0 + 1.2 * absf(sin(_time * 23.0 + i * 3.0) * sin(_time * 7.0))  # crackling
@@ -1310,8 +1483,8 @@ func _update_room(e: WhiskerEngine, delta: float) -> void:
 			for m in mr.mice:
 				alive[m["id"]] = true
 				if not nodes.has(m["id"]):
-					var n := _scene("mouse")
-					n.scale = Vector3.ONE * 2.0
+					var n := _scene("pet_mouse")
+					n.scale = Vector3.ONE * 2.8
 					_room_set.add_child(n)
 					nodes[m["id"]] = n
 				var mn: Node3D = nodes[m["id"]]
@@ -1331,7 +1504,17 @@ func _update_room(e: WhiskerEngine, delta: float) -> void:
 			var bird: Node3D = _room_things["bird"]
 			bird.visible = r.status == 0
 			bird.position = Vector3(br.bird["pos"].x, br.bird["pos"].y, 0.3)
-			bird.rotation.z = sin(_time * 25.0) * (0.3 if br.bird["free"] else 0.05)
+			var free: bool = br.bird["free"]
+			if not free:   # its feet on the perch
+				bird.position = Vector3(br.bird["pos"].x, br.cage_y + 0.43 + 0.172 * bird.scale.y, 0.0)
+			bird.rotation.z = sin(_time * 3.0) * 0.06
+			(bird.get_node("Wings") as Node3D).visible = free
+			for side in [1.0, -1.0]:   # folded on the perch; spread and beating in flight
+				var wing := bird.find_child("WingL*" if side > 0.0 else "WingR*", true, false) as Node3D
+				if wing:
+					var beat := sin(_time * 26.0) * 0.75
+					var want := Vector3((PI * 0.5 + beat) * -side, 0.0, 0.0) if free else Vector3.ZERO
+					wing.rotation = want if free else wing.rotation.lerp(want, 1.0 - exp(-delta * 8.0))
 		E.RoomKind.DOGBOWLS:
 			var dr := r as DogbowlsRoom
 			for i in dr.bowls.size():
@@ -1343,12 +1526,13 @@ func _update_room(e: WhiskerEngine, delta: float) -> void:
 				var dd: Dictionary = _room_things["dogs"][i]
 				var dog: Node3D = dd["node"]
 				var awake: bool = dr.dogs[i]["awake"] > 0.0
-				dog.position = Vector3(dr.dogs[i]["x"], 0, 0.3)
+				dog.position = Vector3(dr.dogs[i]["x"], 0, -0.5)
 				dog.rotation.y = lerp_angle(dog.rotation.y, PI * 0.5 * dr.dogs[i]["dir"] if awake else -PI * 0.5, 1.0 - exp(-delta * 8.0))
 				var st := "run" if awake else "idle"
 				var anim: AnimationPlayer = dd["anim"]
 				if anim.current_animation != st:
 					anim.play(st, 0.2, 1.0 if awake else 0.3)
+				_paw_shadows(dog, 0.0)
 				dog.scale = Vector3(1.3, 1.3 * (1.0 if awake else 0.9 + 0.03 * sin(_time * 2.0 + i)), 1.3)  # snoring
 				var zz: Label3D = dd["zz"]
 				zz.visible = not awake
@@ -1359,6 +1543,7 @@ func _update_room(e: WhiskerEngine, delta: float) -> void:
 				zz.scale = Vector3.ONE * (0.625 + zt * 0.625)
 		E.RoomKind.HEARTS:
 			var hr := r as HeartsRoom
+			_paw_shadows(_room_things["lady"], HeartsRoom.TOP_Y)
 			for i in hr.hearts.size():
 				var n: Node3D = _room_things["hearts"][i]
 				var rect: Rect2 = hr.hearts[i]["rect"]

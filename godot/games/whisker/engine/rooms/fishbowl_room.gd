@@ -101,7 +101,7 @@ func tick(e: WhiskerEngine, dt: float) -> void:
 		i += 1
 	for eel in eels:
 		eel["phase"] += dt * 1.3
-		eel["pos"].x = BOWL.get_center().x + sin(eel["phase"]) * (BOWL.size.x * 0.4) * eel["dir"]
+		eel["pos"].x = BOWL.get_center().x + sin(eel["phase"]) * (BOWL.size.x * 0.3) * eel["dir"]
 		eel["pos"].y = clampf(eel["pos"].y + sin(eel["phase"] * 2.3) * dt * 0.8, inner.position.y, inner.end.y - 0.4)
 		if _in_water and eel["pos"].distance_to(c) < 0.6:
 			e.event.emit("zap", {"pos": eel["pos"]})

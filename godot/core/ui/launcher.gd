@@ -300,6 +300,8 @@ static func _calm(mesh: Mesh, wearer: MeshInstance3D) -> Mesh:
 			m = m.duplicate()
 			m.emission_energy_multiplier = minf(m.emission_energy_multiplier, 0.9)
 		var arrays := mesh.surface_get_arrays(k)
+		for c in range(Mesh.ARRAY_CUSTOM0, Mesh.ARRAY_CUSTOM3 + 1):   # spare data that would need its format spelled out
+			arrays[c] = null
 		_lighten(mesh, k, arrays)
 		light.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		light.surface_set_material(k, m)
@@ -374,7 +376,7 @@ func _multimesh(path: String, count: int, mat: Material) -> Array:
 func _process(delta: float) -> void:
 	_time += delta
 	_dress_next()
-	_lit = move_toward(_lit, 1.0 if GameRegistry.GAMES[_selected].has("dress") and _has_props(_selected) else 0.0, delta * 2.0)
+	_lit = move_toward(_lit, float(GameRegistry.GAMES[_selected].get("lit", 1.0)) if GameRegistry.GAMES[_selected].has("dress") and _has_props(_selected) else 0.0, delta * 2.0)
 	_light.light_energy = lerpf(0.7, 2.5, _lit)
 	_rim.light_energy = lerpf(3.0, 5.0, _lit)
 	_env.ambient_light_energy = lerpf(0.6, 1.0, _lit)

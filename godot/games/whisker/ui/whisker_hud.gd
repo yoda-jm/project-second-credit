@@ -100,7 +100,8 @@ func _draw() -> void:
 	# banner
 	if _banner != "" and _banner_t < _banner_len:
 		var a := clampf(minf(_banner_t * 5.0, (_banner_len - _banner_t) * 4.0), 0.0, 1.0)
-		HudKit.banner(self, vp, vp.y * 0.44, _banner, _banner_sub, _banner_col, a, 1.0 + 0.25 * exp(-_banner_t * 8.0))
+		HudKit.banner(self, vp, vp.y * (0.78 if e.phase == P.SAVOUR else 0.44),  # clear of the close-up
+			 _banner, _banner_sub, _banner_col, a, 1.0 + 0.25 * exp(-_banner_t * 8.0))
 	# hints
 	if game.demo:
 		var msg := "DEMO  -  PRESS ANY KEY TO PLAY"

@@ -31,7 +31,7 @@ func _process(delta: float) -> void:
 		if demo and game_over_time > 6.0:
 			start(_seed + 1)
 		return
-	_acc = minf(_acc + delta, 0.25)
+	_acc = minf(_acc + delta * pace(), 0.25)
 	while _acc >= WhiskerEngine.TICK:
 		_acc -= WhiskerEngine.TICK
 		if demo:
@@ -40,6 +40,18 @@ func _process(delta: float) -> void:
 			engine.input_x = int(Input.get_axis("ui_left", "ui_right"))
 			engine.input_y = int(Input.get_axis("ui_down", "ui_up"))
 		engine.tick()
+
+
+## Seconds since the room was won.
+func savour_time() -> float:
+	return WhiskerEngine.SAVOUR_SECONDS - engine.phase_left if engine.phase == P.SAVOUR else 0.0
+
+
+## How fast time runs: the catch that wins a room is seen in slow motion.
+func pace() -> float:
+	if engine == null or engine.phase != P.SAVOUR:
+		return 1.0
+	return lerpf(0.35, 1.0, smoothstep(0.3, 0.9, savour_time()))
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -53,7 +65,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	var jump: bool = event.is_action("ui_accept") or event.is_action("ui_up") \
 		or (event is InputEventKey and event.keycode in [KEY_SPACE, KEY_Z, KEY_W]) \
 		or (event is InputEventJoypadButton and event.button_index == JOY_BUTTON_A)
-	if jump:
+	if engine.phase == P.SAVOUR and savour_time() > 0.5:  # (not the very press that won the room)
+		engine.skip()
+	elif jump:
 		engine.jump()
 	if engine.phase == P.GAME_OVER and event.is_action("ui_accept") and game_over_time > 1.0:
 		start()

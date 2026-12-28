@@ -90,7 +90,8 @@ def paint_vc(o, fn, material):
     mw, m3 = o.matrix_world, o.matrix_world.to_3x3()
     flat = []
     for v in o.data.vertices:
-        flat += (*fn(mw @ v.co, (m3 @ v.normal).normalized()), 1.0)
+        c = tuple(fn(mw @ v.co, (m3 @ v.normal).normalized()))
+        flat += c if len(c) == 4 else (*c, 1.0)  # a fourth value is the fur's length, for the views that grow fur
     ca.data.foreach_set("color", flat)  # one bulk write: element-wise writes are very slow
     return o
 
@@ -327,6 +328,27 @@ def collar(skin, centre, tilt, minor, bone, material, snug=0.35, segs=48):
     return _tag(active(), bone, material), rad, R
 
 
+def fit_ring(o, skin, centre, R, rad, out):
+    """Lets a collar follow the neck: each part of the ring sits at the skin's own distance, plus `out`."""
+    c = Vector(centre)
+    n = 72
+    ds = []
+    for k in range(n):
+        a = 2 * math.pi * k / n
+        hit, _ = surface(skin, c, R @ Vector((math.cos(a), math.sin(a), 0)))
+        ds.append(min((hit - c).length, rad * 1.25) if hit is not None else rad)
+    ds = [sum(ds[(k + j) % n] for j in range(-5, 6)) / 11 for k in range(n)]
+    mw, inv = o.matrix_world.copy(), o.matrix_world.inverted()
+    Ri = R.inverted()
+    for v in o.data.vertices:
+        p = Ri @ (mw @ v.co - c)
+        u = (math.atan2(p.y, p.x) / (2 * math.pi) * n) % n
+        i = int(u)
+        d = ds[i % n] + (ds[(i + 1) % n] - ds[i % n]) * (u - i) + out
+        q = Vector((p.x, p.y, 0)).normalized()
+        v.co = inv @ (c + R @ (q * (d + math.hypot(p.x, p.y) - rad) + Vector((0, 0, p.z))))
+
+
 def paint(o, rules):
     """rules: [(material, predicate(centre, normal) -> bool)], first match wins; rules[0] is the default."""
     o.data.materials.clear()
@@ -444,6 +466,7 @@ class Rig:
             b.bone.use_deform = b.name not in self.nodeform
         self._rest3 = {b.name: b.bone.matrix_local.to_3x3() for b in self.pb}
         self._prevq = {}
+        self.scale_pose = {}  # {bone: how much of its rotations this body takes}
         self.ik_bones = []  # (bone, constraint name, tag)
 
     def ik(self, bone, target, chain, hinge=(), copy_rot=None, stiff=None, tag=None):
@@ -488,12 +511,26 @@ class Rig:
             elif k[0] == "%":
                 self.pb[k[1:]].scale = v
             else:
+                v = tuple(a * self.scale_pose.get(k, 1.0) for a in v)
                 B = self._rest3[k]
                 R = Euler([math.radians(a) for a in v], "XYZ").to_matrix()
                 self.pb[k].rotation_quaternion = (B.inverted() @ R @ B).to_quaternion()
         w = pose.get("ik", 1.0)
         for bone, cname, tag in self.ik_bones:
             self.pb[bone].constraints[cname].influence = w.get(tag, 1.0) if isinstance(w, dict) else w
+
+    def aim(self, pose, bone, direction):
+        """Turns a bone so that it points along `direction` (armature space), whatever its parents do in this pose."""
+        def turn(b):
+            v = pose.get(b.name)
+            v = tuple(a * self.scale_pose.get(b.name, 1.0) for a in v) if v else (0, 0, 0)
+            R = Euler([math.radians(a) for a in v], "XYZ").to_matrix()
+            return turn(b.parent) @ R if b.parent else R
+        b = self.pb[bone]
+        up = turn(b.parent) if b.parent else Matrix.Identity(3)
+        rest = (b.bone.tail_local - b.bone.head_local).normalized()
+        e = rest.rotation_difference(up.inverted() @ Vector(direction).normalized()).to_euler("XYZ")
+        pose[bone] = tuple(math.degrees(a) for a in e)
 
     def head_of(self, pose, bone):
         """Where `bone`'s head sits (armature space) in the given pose, before IK: to plant feet under joints."""
@@ -662,7 +699,7 @@ def assemble(name, body, rig, parts):
     body.matrix_parent_inverse = Matrix.Identity(4)
     for b in rig.pb:  # the rigid bones deform their parts
         b.bone.use_deform = True
-    for uv in list(body.data.uv_layers):  # untextured: no UVs to carry
+    for uv in [] if body.get("keep_uv") else list(body.data.uv_layers):  # untextured: no UVs to carry
         body.data.uv_layers.remove(uv)
     return body
 
