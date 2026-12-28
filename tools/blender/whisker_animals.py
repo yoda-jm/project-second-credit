@@ -15,6 +15,7 @@ from mathutils import Vector, Euler
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import creature_kit as K
+import whisker_bodies as B
 from creature_kit import mat, sphere, cone, rod, tube, Blob, fuse, paint, Rig, smooth01, ss, mix
 
 out_dir = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else "."
@@ -281,209 +282,145 @@ def tail_names(P):
 
 
 # ====================================================================== the cats
-CAT = {
-    "root_len": 0.1,
-    "cog": Vector((0, 0.02, 0.275)), "rump": Vector((0, 0.15, 0.27)), "mid": Vector((0, -0.075, 0.285)),
-    "withers": Vector((0, -0.15, 0.3)), "skull": Vector((0, -0.215, 0.375)), "snout": Vector((0, -0.34, 0.425)),
-    "jaw": Vector((0, -0.25, 0.385)), "chin": Vector((0, -0.33, 0.375)),
-    "ear0": Vector((0.055, -0.245, 0.49)), "ear1": Vector((0.078, -0.25, 0.575)),
-    "eye": Vector((0.044, -0.34, 0.44)),
-    "scap": Vector((0.045, -0.1, 0.33)), "shoulder": Vector((0.062, -0.15, 0.21)),
-    "elbow": Vector((0.066, -0.108, 0.125)), "wrist": Vector((0.064, -0.13, 0.03)), "ftoe": Vector((0.064, -0.172, 0.012)),
-    "hip": Vector((0.062, 0.125, 0.26)), "knee": Vector((0.07, 0.06, 0.15)), "hock": Vector((0.07, 0.14, 0.07)),
-    "ankle": Vector((0.068, 0.115, 0.022)), "btoe": Vector((0.068, 0.075, 0.012)),
-    "tail": [Vector(p) for p in ((0, 0.17, 0.3), (0, 0.225, 0.32), (0, 0.268, 0.37), (0, 0.284, 0.435), (0, 0.28, 0.5),
-                                  (0, 0.262, 0.56), (0, 0.232, 0.6), (0, 0.198, 0.615))],
+CAT = {   # joints measured on the model's own body (before whisker_bodies.SCALE)
+    "root_len": 0.09,
+    "cog": Vector((0, -0.04, 0.25)), "rump": Vector((0, 0.105, 0.265)), "mid": Vector((0, -0.13, 0.262)),
+    "withers": Vector((0, -0.215, 0.275)), "skull": Vector((0, -0.272, 0.312)), "snout": Vector((0, -0.37, 0.315)),
+    "jaw": Vector((0, -0.318, 0.292)), "chin": Vector((0, -0.365, 0.277)),
+    "ear0": Vector((0.04, -0.3, 0.362)), "ear1": Vector((0.057, -0.32, 0.399)),
+    "eye": Vector((0.0243, -0.3405, 0.3305)),
+    "scap": Vector((0.035, -0.185, 0.285)), "shoulder": Vector((0.045, -0.235, 0.19)),
+    "elbow": Vector((0.043, -0.187, 0.14)), "wrist": Vector((0.034, -0.21, 0.035)), "ftoe": Vector((0.034, -0.243, 0.01)),
+    "hip": Vector((0.04, 0.075, 0.23)), "knee": Vector((0.048, 0.022, 0.145)), "hock": Vector((0.038, 0.138, 0.102)),
+    "ankle": Vector((0.035, 0.126, 0.026)), "btoe": Vector((0.035, 0.09, 0.01)),
+    "tail": [Vector(p) for p in ((0, 0.13, 0.276), (0, 0.177, 0.293), (0, 0.213, 0.335), (0, 0.227, 0.391), (0, 0.223, 0.446),
+                                  (0, 0.208, 0.497), (0, 0.183, 0.531), (0, 0.154, 0.544))],
 }
+TAIL_OLD = [Vector(p) for p in ((0, 0.13, 0.276), (0, 0.17, 0.262), (0, 0.21, 0.236), (0, 0.25, 0.2), (0, 0.29, 0.166),
+                                (0, 0.33, 0.137), (0, 0.375, 0.108))]
 
 
-def build_cat(name, fur_c, stripe_c, eye_c, tabby=True, torn=True, bow=False, lady=False):
+def closed_eye(c, r, look, colour):
+    """What shows when the eye shuts (the eyeball flattens): the lids, met in a dark line."""
+    look = Vector(look).normalized()
+    o = sphere(r, tuple(c), "head", K.vc_mat("skin", 0.45), segs=32, rings=24)
+    up = Vector((0, 0, 1))
+    K.paint_vc(o, lambda co, n: mix(colour, (0.02, 0.013, 0.01), math.exp(-(((co - c).z / r + 0.3 - 0.35 * ((co - c).x / r) ** 2) / 0.09) ** 2)), K.vc_mat("skin", 0.45))
+    return o
+
+
+def leather(skin, inside, colour):
+    """The bare, damp skin of the nose: its own material."""
+    skin.data.materials.append(K.vc_mat("nose", 0.3))
+    n = len(skin.data.materials) - 1
+    ca = skin.data.color_attributes["Col"]
+    for p in skin.data.polygons:
+        if inside(p.center):
+            p.material_index = n
+            for v in p.vertices:
+                ca.data[v].color = (*colour, 0.0)
+
+
+def jaw_weights(skin, amount):
+    """The chin follows the jaw bone; amount(co) is how much."""
+    names = {g.index: g.name for g in skin.vertex_groups}
+    j = skin.vertex_groups["jaw"]
+    for v in skin.data.vertices:
+        a = amount(v.co)
+        if a > 0.01:
+            for g in list(v.groups):
+                skin.vertex_groups[names[g.group]].add([v.index], g.weight * (1 - a), "REPLACE")
+            j.add([v.index], a, "REPLACE")
+
+
+def build_cat(name, eye_c, bow=False, lady=False):
     K.clear_scene()
     K.MATS.clear()
-    P = dict(CAT)
-    fur = mat(name + "_fur", tuple(x * 0.93 for x in fur_c), 0.85, sheen=0.4)  # the ears: shaded like the fur
-    dark = mat(name + "_stripes", stripe_c, 0.85, sheen=0.3)
-    cream = mat(name + "_cream", (0.98, 0.92, 0.82) if not lady else (1.0, 0.98, 0.97), 0.85, sheen=0.4)
-    pink = mat("cat_pink", (0.95, 0.52, 0.58), 0.45)
-    eye = mat(name + "_eye", eye_c, 0.08, coat=1.0, emit=0.35)
-    pupil = mat("cat_pupil", (0.01, 0.01, 0.01), 0.05, coat=1.0)
-    shine = mat("cat_shine", (1, 1, 1), 0.1, emit=1.5)
+    skin = B.load("cat")
+    B.bend(skin, TAIL_OLD, CAT["tail"], lambda c: ss(c.y, 0.128, 0.15) * (1.0 if c.y > 0.165 else ss(c.z, 0.19, 0.215)), thin=0.8 if not lady else 1.0)
+    B.refine(skin)
+    P = B.rescale(skin, CAT)
+    k = B.SCALE
     whisk = mat("cat_whisker", (0.96, 0.95, 0.9), 0.4)
-    mouth = mat("cat_mouth", (0.35, 0.08, 0.1), 0.6)
+    fur_m = K.vc_mat(name + "_fur", 0.85, sheen=0.5)
+    eye = P["eye"]
+    nose = K.surface(skin, (0, -1, 0.312 * k), (0, 1, 0))[0]
 
-    # ---------------------------------------------------------------- the body: torso, neck and head blobs
-    body = Blob(name + "_torso", res=0.006)
-    body.ell((0, -0.105, 0.265), 0.08, 0.105, 0.094, rot=(-8, 0, 0))  # chest
-    body.ell((0, 0.0, 0.278), 0.082, 0.13, 0.084, rot=(-3, 0, 0))  # ribs and loin: a gentle arch
-    body.ell((0, 0.115, 0.268), 0.078, 0.088, 0.084, rot=(10, 0, 0))  # rump
-    body.ell((0, 0.02, 0.236), 0.062, 0.1, 0.046)  # belly, tucked up behind
-    body.ell((0, 0.185, 0.29), 0.034, 0.045, 0.034, rot=(-30, 0, 0))  # the root of the tail
-    head = Blob(name + "_head", res=0.005)
-    head.ell((0, -0.262, 0.43), 0.09, 0.088, 0.078)  # skull
-    head.ell((0, -0.275, 0.455), 0.072, 0.074, 0.056)  # brow and crown
-    for s in (-1, 1):
-        head.ell((0.046 * s, -0.292, 0.402), 0.048, 0.05, 0.044)  # cheeks
-        head.ell((0.018 * s, -0.362, 0.396), 0.022, 0.028, 0.02)  # whisker pads
-    head.ell((0, -0.346, 0.419), 0.021, 0.045, 0.021, rot=(-20, 0, 0))
-    head.ell((0, -0.338, 0.382), 0.026, 0.034, 0.016)  # the chin  # bridge of the nose
-    neck = tube([(0, -0.1, 0.28), (0, -0.165, 0.32), (0, -0.215, 0.375), (0, -0.245, 0.41)], [0.074, 0.066, 0.06, 0.058], "neck")
-    limbs = []
-    for sx in (1, -1):
-        m = lambda v: (v[0] * sx, v[1], v[2])
-        limbs.append(Blob("scapula", res=0.006).ell(m((0.055, -0.115, 0.27)), 0.034, 0.05, 0.075, rot=(-24, 0, 0)))
-        for px, py, pz, rr in ((0.064, -0.176, 0.013, 0.0125), (0.068, 0.068, 0.012, 0.0125)):  # toes
-            for t in (-1.5, -0.5, 0.5, 1.5):
-                limbs.append(Blob("toe", res=0.003).ell(m((px + t * 0.0155, py - 0.006 + 0.007 * abs(t), pz)), rr * 0.68, rr * 1.35, rr))
-        # front leg: shoulder buried in the chest, elbow tucked in, slim forearm, a round paw
-        limbs.append(tube([m((0.05, -0.12, 0.27)), m((0.062, -0.15, 0.21)), m((0.066, -0.108, 0.125)),
-                           m((0.065, -0.12, 0.075)), m((0.064, -0.132, 0.034))], [0.045, 0.038, 0.026, 0.02, 0.018], "fleg"))
-        limbs.append(Blob("fpaw", res=0.004).ell(m((0.064, -0.148, 0.02)), 0.027, 0.034, 0.018))
-        # hind leg: a big haunch, the long shin and the hock
-        limbs.append(Blob("haunch", res=0.006).ell(m((0.058, 0.1, 0.215)), 0.05, 0.075, 0.088, rot=(24, 0, 0)))
-        limbs.append(tube([m((0.055, 0.1, 0.24)), m((0.07, 0.06, 0.15)), m((0.071, 0.105, 0.105)), m((0.07, 0.14, 0.07)),
-                           m((0.069, 0.117, 0.026))], [0.046, 0.032, 0.022, 0.016, 0.016], "bleg"))
-        limbs.append(Blob("bpaw", res=0.004).ell(m((0.068, 0.098, 0.019)), 0.026, 0.036, 0.017))
-    tail = tube(P["tail"], [0.026, 0.02, 0.0165, 0.0145, 0.013, 0.0115, 0.0095, 0.006] if not lady else
-                [0.03, 0.026, 0.026, 0.027, 0.027, 0.025, 0.021, 0.012], "tail")
-
-    def is_tail(c):
-        return ss(c.y, 0.17, 0.19) * ss(c.z, 0.28, 0.3)
-
-    def cream_amount(c, n):
-        paws = ss(c.z, 0.048, 0.03) * (1 - is_tail(c))
-        belly = ss(-n.z, 0.3, 0.6) * ss(c.z, 0.26, 0.225) * ss(abs(c.y + 0.01), 0.13, 0.09)
-        bib = ss(-c.y, 0.13, 0.17) * ss(c.z, 0.355, 0.31) * ss(-n.y, 0.0, 0.3) * ss(abs(c.x), 0.075, 0.045) * ss(-c.y, 0.31, 0.29)
-        muzzle = ss(-c.y, 0.31, 0.325) * ss(c.z, 0.425, 0.41)
-        chin = ss(-c.y, 0.25, 0.28) * ss(c.z, 0.39, 0.37)
-        inner_leg = ss(abs(c.x), 0.055, 0.04) * ss(c.z, 0.2, 0.15)
-        return max(paws, belly, bib, muzzle, chin, 0.7 * inner_leg)
-
-    def stripe_amount(c, n):
-        if not tabby:
-            return 0.0
-        tail = is_tail(c)
-        if tail > 0.5:
-            return max(ss(c.z, 0.57, 0.6), ss(S(TAU * (c.z * 11.0 + c.y * 2)), 0.15, 0.55))  # rings and a dark tip
-        back = ss(c.y, -0.15, -0.12) * ss(c.y, 0.2, 0.17) * ss(c.z, 0.22, 0.26) * ss(n.z, -0.45, -0.2)
-        band = S(TAU * (c.y * 9.0 + 0.25 * S(c.z * 30 + c.y * 10) + 0.15)) + 0.9 * max(0.0, c.z - 0.3)
-        st = back * ss(band, 0.3, 0.6)
-        spine = ss(c.z, 0.345, 0.37) * ss(abs(c.x), 0.03, 0.015) * ss(c.y, -0.15, -0.1) * ss(c.y, 0.2, 0.15)  # a dark line down the spine
-        legs = ss(abs(c.x), 0.045, 0.055) * ss(c.z, 0.08, 0.1) * ss(c.z, 0.22, 0.2) * ss(S(TAU * c.z * 11.0 + 1.0), 0.45, 0.8)
-        m_mark = ss(-c.y, 0.22, 0.24) * ss(c.z, 0.465, 0.48) * ss(abs(c.x), 0.06, 0.05) * ss(S(TAU * (c.x * 30.0 + 0.25)), 0.2, 0.55)
-        cheek = ss(-c.y, 0.22, 0.24) * ss(abs(c.x), 0.08, 0.09) * ss(c.z, 0.4, 0.41) * ss(c.z, 0.465, 0.455) * ss(S(TAU * c.z * 36.0), 0.25, 0.6)
-        return max(st, spine * 0.8, legs, m_mark, cheek)
-
-    base_c, deep_c, cream_c = fur_c, stripe_c, ((0.98, 0.92, 0.82) if not lady else (1.0, 0.985, 0.975))
-    cream_c = tuple(x * 0.72 for x in cream_c)      # white fur is no brighter than paper
-    base_c = tuple(x * (0.8 if not lady else 0.72) for x in base_c)
+    def length(c, n):
+        """How long the hair is, 0..1: the face, the ears and the legs are close, the chest, the belly and the tail full."""
+        y, z, x = c.y / k, c.z / k, abs(c.x) / k
+        tail = ss(y, 0.14, 0.17) * ss(z, 0.2, 0.24)
+        l = 0.6 + 0.4 * max(tail, ss(-n.z, 0.2, 0.7) * ss(z, 0.13, 0.16), ss(-n.y, 0.2, 0.7) * ss(-y, 0.2, 0.24) * ss(z, 0.29, 0.26))
+        l = min(l, mix((1.0,), (0.2,), ss(-y, 0.255, 0.31) * ss(z, 0.262, 0.28))[0])
+        l = min(l, mix((1.0,), (0.1,), ss(-y, 0.345, 0.362) * ss(z, 0.262, 0.28))[0])
+        l *= mix((1.0,), (0.42,), ss(z, 0.15, 0.09) * (1 - tail))[0]
+        l *= mix((1.0,), (0.4,), ss(z, 0.035, 0.02) * (1 - tail))[0]
+        l *= mix((1.0,), (0.12,), ss(z, 0.364, 0.376) * ss(x, 0.022, 0.03) * ss(-y, 0.24, 0.27))[0]                # the ears
+        l *= mix((1.0,), (0.15,), ss(z, 0.355, 0.365) * ss(x, 0.03, 0.036) * ss(-n.y, 0.35, 0.7) * ss(-y, 0.24, 0.27))[0]   # inside them
+        e = min((c - Vector((eye.x * s, c.y, eye.z))).length for s in (-1, 1)) / k if y < -0.31 else 1.0
+        l *= ss(e, 0.0105, 0.02)
+        return l * ss((c - nose).length / k, 0.0065, 0.011)
 
     def colour(c, n):
-        shade = 0.9 + 0.1 * ss(n.z, -0.6, 0.6)  # a touch darker underneath, like the fur's own shadow
-        col = mix(base_c, deep_c, stripe_amount(c, n))
-        if lady:
-            col = mix(col, (0.86, 0.84, 0.86), 0.5 * is_tail(c) * ss(c.z, 0.5, 0.62) + 0.25 * ss(c.z, 0.33, 0.37) * ss(abs(c.x), 0.05, 0.02))
-        col = mix(col, cream_c, cream_amount(c, n))
-        e = min((c - Vector((P["eye"].x * s, c.y, P["eye"].z))).length for s in (-1, 1)) if c.y < -0.28 else 1.0
-        long = 0.62 + 0.38 * max(is_tail(c), ss(-n.y, 0.1, 0.6) * ss(c.z, 0.2, 0.25) * ss(-c.y, 0.1, 0.16), ss(-n.z, 0.2, 0.6) * ss(c.z, 0.2, 0.24))
-        fur_len = long * mix((1.0,), (0.32,), ss(-c.y, 0.235, 0.3) * ss(c.z, 0.3, 0.34))[0]     # the face
-        fur_len = min(fur_len, 0.02 + 0.98 * ss(e, 0.036, 0.062), mix((1.0,), (0.12,), ss(-c.y, 0.33, 0.36) * ss(c.z, 0.3, 0.34))[0])
-        fur_len *= mix((1.0,), (0.1,), ss(c.z, 0.1, 0.035) * (1 - is_tail(c)))[0]          # the paws
-        if c.y < -0.33 and 0.37 < c.z < 0.41:      # the split lip and the line of the mouth
-            x = abs(c.x)
-            line = max(math.exp(-(x / 0.0035) ** 2) * ss(c.z, 0.384, 0.388), math.exp(-((c.z - (0.386 - 0.35 * x + 9.0 * x * x)) / 0.0032) ** 2) * ss(x, 0.034, 0.026))
-            shade *= 1 - 0.75 * line
-            fur_len *= 1 - 0.8 * line
-        return (*(x * shade for x in col), fur_len)
+        shade = 0.9 + 0.1 * ss(n.z, -0.6, 0.6)
+        return (shade, shade, shade, length(c, n))
 
-    skin = fuse([body, head, neck, tail] + limbs, name, voxel=0.003, smooth=2, faces=17000)
-
-    def planes(c, n):
-        """The planes of a cat's head and the hollows between its muscles."""
-        x, d = abs(c.x), 0.0
-        g = lambda *q: math.exp(-sum((v / w) ** 2 for v, w in q))
-        if c.y < -0.19 and c.z > 0.33:
-            d -= 0.009 * g((c.z - 0.505, 0.018), (x, 0.05))                                      # a flat crown
-            d -= 0.011 * g((c.z - 0.452, 0.016), (x, 0.022)) * ss(-c.y, 0.3, 0.33)               # the stop, above the nose
-            d += 0.006 * g((c.z - 0.476, 0.01), (x - 0.034, 0.02)) * ss(-c.y, 0.28, 0.32)        # brows
-            d -= 0.009 * g((c.z - P["eye"].z, 0.02), (x - P["eye"].x, 0.02)) * ss(-c.y, 0.28, 0.31)   # sockets
-            d += 0.012 * g((c.z - 0.392, 0.02), (x - 0.075, 0.025), (c.y + 0.25, 0.04))          # ruff of the cheeks
-            d -= 0.007 * g((c.z - 0.415, 0.014), (x - 0.045, 0.013)) * ss(-c.y, 0.31, 0.33)      # muzzle set off from the cheek
-            d -= 0.004 * g((x, 0.0045), (c.z - 0.392, 0.014)) * ss(-c.y, 0.34, 0.36)             # the cleft of the lip
-        elif c.y > -0.2:
-            side = ss(x, 0.035, 0.055)
-            d += 0.006 * side * g((c.y + 0.09 + 0.5 * (c.z - 0.3), 0.02), (c.z - 0.3, 0.05))     # the shoulder blade's edge
-            d -= 0.009 * side * g((c.y + 0.045, 0.026), (c.z - 0.25, 0.05))                      # behind the elbow
-            d -= 0.012 * side * g((c.y - 0.045, 0.024), (c.z - 0.225, 0.04))                     # the flank, before the thigh
-            d += 0.005 * side * g((c.y - 0.1, 0.035), (c.z - 0.23, 0.04))                        # the thigh
-        return d
-
-    carve_skin(skin, planes)
-    K.paint_vc(skin, colour, K.vc_mat(name + "_fur", 0.85, sheen=0.5))
-
-    # ---------------------------------------------------------------- rigid parts, placed on the surface
+    K.paint_vc(skin, colour, fur_m)
+    leather(skin, lambda c: (c - nose).length / k < 0.0085 and c.z / k > 0.304, (0.55, 0.24, 0.2) if not lady else (0.62, 0.3, 0.28))
     parts = []
-    face_y = lambda x, z: K.surface(skin, (x, -1, z), (0, 1, 0))[0].y
-    eyez = P["eye"].z
-    eyey = face_y(P["eye"].x, eyez) + 0.013
-    P["eye"] = Vector((P["eye"].x, eyey, eyez))
+    for s in (-1, 1):  # nostrils
+        h = K.surface(skin, (0.0034 * k * s, -1, 0.3085 * k), (0, 1, 0))[0]
+        parts.append(sphere(0.0017 * k, h + Vector((0, 0.0004, 0)), "head", mat("nostril", (0.02, 0.006, 0.005), 0.8), (1.3, 0.7, 0.75), rot=(0, 25 * s, 0)))
+    rim = (0.03, 0.02, 0.018)
+    skin_m = K.vc_mat("skin", 0.45)
     for s, side in ((1, "L"), (-1, "R")):
-        ex, ey, ez = P["eye"].x * s, P["eye"].y, P["eye"].z
-        look = (0.34 * s, -1, 0.04)
-        vcfur = K.vc_mat(name + "_fur", 0.85, sheen=0.5)
-        back = Vector((-0.003 * s, 0.004, 0))
-        ec = Vector((ex, ey, ez)) + back
-        parts.append(eyeball(ec, 0.0295, look, "eye_" + side, eye_c, 0.3 if not lady else 0.75, iris_r=0.93))
-        rim = (0.03, 0.02, 0.018)
-        skin_m = K.vc_mat("skin", 0.45)
-        lidc = (*(x * 0.8 for x in fur_c), 0.03)
-        parts.append(lid(ec, 0.0312, look, "head", skin_m, 31 if not lady else 38, tilt=14 * s, colour=rim))
-        parts.append(lid(ec, 0.0312, look, "head", skin_m, 37, tilt=14 * s, lower=True, colour=rim))
-        parts.append(lid(ec, 0.0332, look, "head", vcfur, 48 if not lady else 54, tilt=14 * s, colour=lidc))
-        parts.append(lid(ec, 0.0332, look, "head", vcfur, 54, tilt=14 * s, lower=True, colour=(*mix(fur_c, cream_c, 0.6), 0.03)))
-        top = K.surface(skin, (P["ear0"].x * s, P["ear0"].y, 1.0), (0, 0, -1))[0]
-        e0 = Vector((P["ear0"].x * s, P["ear0"].y, top.z - 0.016))
-        P["ear0"] = Vector((P["ear0"].x, P["ear0"].y, e0.z))
-        P["ear1"] = Vector((P["ear1"].x, P["ear1"].y, e0.z + 0.085))
-        parts += pinna(e0, e0 + Vector((0.026 * s, 0.004, 0.098)), 0.036, (0.35 * s, -1, 0.1), "ear_" + side, vcfur, skin_m,
-                       (*(x * 0.8 for x in fur_c), 0.3), (0.5, 0.21, 0.18), notch=0.75 if torn and s == 1 else 0.0)
-        for k in range(16):  # long pale hairs inside the ear
-            h0 = e0 + Vector((0.004 * s + 0.0025 * (k - 7.5), -0.012, 0.016 + 0.005 * (k % 4)))
-            parts.append(rod(0.0006, h0, h0 + Vector((0.012 * s + 0.0022 * (k - 7.5), -0.012, 0.026 + 0.007 * (k * 5 % 4))), "ear_" + side, whisk, 0.0003, 4, caps=False))
-        # whiskers from the pads
-        pad = K.surface(skin, (0.03 * s, -1, 0.398), (0, 1, 0))[0]
-        for k in (-1, 0, 1):
-            parts.append(rod(0.0011, pad + Vector((0, 0.006, 0.007 * k)), pad + Vector((0.13 * s, 0.02 - 0.012 * k, 0.012 + 0.028 * k)),
-                             "head", whisk, 0.0003, 5, caps=False))
-    nose = K.surface(skin, (0, -1, 0.414), (0, 1, 0))[0]
-    parts.append(sphere(0.0125, nose + Vector((0, 0.002, 0.002)), "head", pink, (1.3, 0.8, 0.75)))
-    lip = K.surface(skin, (0, -1, 0.385), (0, 1, 0))[0]
-    parts.append(sphere(0.02, lip + Vector((0, 0.03, -0.004)), "head", mouth, (1.1, 1.0, 0.8)))  # inside the mouth
-    chin = sphere(0.02, lip + Vector((0, 0.018, -0.012)), "jaw", cream, (0.95, 1.1, 0.55))
-    K.paint_vc(chin, lambda co, n: (*cream_c, 0.06), K.vc_mat(name + "_fur", 0.85, sheen=0.5))
-    parts.append(chin)
-    P["chin"] = lip + Vector((0, 0.005, -0.012))
+        look = (0.24 * s, -1, 0.03)
+        ec = Vector((eye.x * s, eye.y, eye.z))
+        r = 0.0136 * k
+        parts.append(eyeball(ec, r, look, "eye_" + side, eye_c, 0.32 if not lady else 0.7, iris_r=0.95))
+        parts.append(closed_eye(ec, r * 0.93, look, (0.42, 0.2, 0.08) if not lady else (0.62, 0.56, 0.5)))
+        parts.append(lid(ec, r * 1.04, look, "head", skin_m, 29 if not lady else 36, tilt=18 * s, colour=rim))
+        parts.append(lid(ec, r * 1.04, look, "head", skin_m, 31, tilt=18 * s, lower=True, colour=rim))
+        for j in range(14):  # the long pale hairs inside the ear, from its inner edge
+            u = j / 13
+            h0 = Vector(((0.031 + 0.012 * u) * s, -0.312 - 0.004 * S(j * 2.4), 0.358 + 0.016 * u)) * k
+            h0 = K.surface(skin, h0 + Vector((0, -0.1, 0)), (0, 1, 0))[0] or h0
+            parts.append(tube([h0, h0 + Vector((0.006 * s, -0.006, 0.008)), h0 + Vector((0.013 * s + 0.004 * S(j * 5.1), -0.006, 0.016 + 0.005 * S(j * 3.7)))],
+                              [0.0003, 0.0002, 0.0001], "hair", res=2, bevel_res=1))
+            parts[-1]["bone"] = "ear_" + side
+            parts[-1].data.materials.clear()
+            parts[-1].data.materials.append(whisk)
+        for row in range(3):  # whiskers: arcs from the pads, in rows
+            for j in range(1, 4):
+                p0 = K.surface(skin, (0.0135 * k * s + 0.0035 * j * s, -1, (0.297 + 0.0042 * row) * k), (0, 1, 0))[0]
+                L = (0.062 - 0.009 * abs(j - 2)) * k
+                a = math.radians(-16 + 15 * row + 4 * j)
+                d = Vector((s * C(a) * 0.93, -0.12 + 0.13 * j, S(a)))
+                parts.append(tube([p0 + Vector((0, 0.002, 0)), p0 + d * L * 0.5 + Vector((0, 0, 0.002)), p0 + d * L + Vector((0, 0.012, -0.010))],
+                                  [0.00042, 0.0003, 0.0001], "whisker", res=4, bevel_res=1))
+                parts[-1]["bone"] = "head"
+                parts[-1].data.materials.clear()
+                parts[-1].data.materials.append(whisk)
     if bow:
-        ribbon = mat("bow", (1.0, 0.3, 0.55), 0.35, coat=0.6)
-        bt = K.surface(skin, (0.05, -0.27, 1.0), (0, 0, -1))[0]
-        for s in (-1, 1):
-            parts.append(sphere(0.032, bt + Vector((0.032 * s, 0, 0.012 - 0.006 * s)), "head", ribbon, (1.45, 0.55, 0.9),
-                                rot=(0, 25 * s, 0)))
-        parts.append(sphere(0.015, bt + Vector((0, -0.004, 0.012)), "head", ribbon))
         collar = mat("lady_collar", (0.95, 0.3, 0.55), 0.35, coat=0.6)
         gold = mat("lady_bell", (1.0, 0.78, 0.3), 0.2, coat=0.8)
-        ring, rad, R = K.collar(skin, (0, -0.19, 0.345), 42, 0.009, "neck", collar, snug=0.8)
-        shave(skin, (0, -0.19, 0.345), R, rad, 0.012)
+        cc = Vector((0, -0.252, 0.287)) * k
+        ring, rad, R = K.collar(skin, cc, 48, 0.006, "neck", collar, snug=0.7)
+        shave(skin, cc, R, rad, 0.009)
         parts.append(ring)
-        parts.append(sphere(0.014, Vector((0, -0.19, 0.345)) + R @ Vector((0, -rad - 0.01, 0)), "neck", gold))
+        parts.append(sphere(0.0105, cc + R @ Vector((0, -rad - 0.008, 0)), "neck", gold))
 
     rig = make_quad_rig(name, P)
+    rig.scale_pose = {"jaw": 0.55}
     ex = side_exclude(rig)
     for t in tail_names(P):
-        ex[t] = lambda co: co.y < 0.15
+        ex[t] = lambda co: co.y < 0.11 * k
     for b in ("head", "neck"):
-        ex[b] = lambda co: co.y > -0.08
-    ex["pelvis"] = lambda co: co.y < -0.08
-    K.skin(skin, rig, smooth_iter=4, exclude=ex)
+        ex[b] = lambda co: co.y > -0.15 * k
+    ex["pelvis"] = lambda co: co.y < -0.1 * k
+    K.skin(skin, rig, smooth_iter=3, exclude=ex)
+    jaw_weights(skin, lambda c: ss(c.z / k, 0.2875, 0.2835) * ss(-c.y / k, 0.315, 0.345))
+    skin["keep_uv"] = 1
     body = K.assemble(name, skin, rig, parts)
     cat_actions(rig, P, lady)
     K.export(name, rig, body, out_dir)
@@ -616,9 +553,9 @@ def cat_actions(rig, P, lady):
         return p
 
     # ---------------------------------------------------------------- sitting (the lady's idle, and a plain sit)
-    def sit_pose(p, t, pitch=-36):
+    def sit_pose(p, t, pitch=-44):
         br = S(TAU * 2 * t)
-        seat(p, P, pitch, (P["hip"].y - 0.02, 0.1 + 0.0015 * br))
+        seat(p, P, pitch, (P["hip"].y - 0.03, 0.082 + 0.0015 * br))
         p["pelvis"] = (8, 0, 0)
         p["spine1"] = (-2 + br, 0, 0)
         p["spine2"] = (-3 + br, 0, 0)
@@ -629,16 +566,14 @@ def cat_actions(rig, P, lady):
             p["shoulder_f" + s] = (-4, 0, 0)
             sh = rig.head_of(p, "upper_f" + s)
             q.plant(p, "f" + s, fwd=sh.y - 0.012 - rig.rest_head("paw_f" + s).y, up=0.0, side=-0.008 * sx)
-            q.plant(p, "b" + s, fwd=-0.1, up=0.0, pitch=0, side=0.02 * sx)
-        tail_pose(p, tails, t, sway=0, lift=0, curl=0)
+            # the hind legs folded: the thigh forward and up, the shin down, the hock flat on the ground
+            for b, d in (("upper", (0.28 * sx, -0.8, 0.55)), ("lower", (0.04 * sx, 0.3, -0.95)), ("foot", (0.05 * sx, -1, -0.04)), ("paw", (0.05 * sx, -1, -0.1))):
+                rig.aim(p, f"{b}_b{s}", d)
+        p["ik"] = {"bL": 0.0, "bR": 0.0}
         # the tail wrapped round the feet, its tip tapping
-        p["tail0"] = (95, 0, 30)
-        p["tail1"] = (25, 0, 35)
-        p["tail2"] = (8, 0, 40 + 3 * S(TAU * t))
-        p["tail3"] = (0, 0, 38 + 4 * S(TAU * t - 0.5))
-        p["tail4"] = (0, 0, 30 + 6 * S(TAU * t - 1.0))
-        p["tail5"] = (-10 - 8 * S(TAU * 2 * t - 1.5), 0, 14 + 10 * S(TAU * t - 1.5))
-        p["tail6"] = (-10 - 14 * S(TAU * 2 * t - 2.0) - 30 * math.exp(-((t - 0.7) * 25) ** 2), 0, 10 + 14 * S(TAU * t - 2.0))
+        tap = S(TAU * 2 * t - 1.5) + 2.0 * math.exp(-((t - 0.7) * 25) ** 2)
+        for b, d in zip(tails, ((0.25, 0.75, -0.62), (0.75, 0.6, -0.12), (1, 0.05, 0), (0.75, -0.7, 0), (0.25, -1, 0), (-0.2, -1, 0.03 + 0.05 * tap), (-0.55, -0.85, 0.08 + 0.14 * tap))):
+            rig.aim(p, b, d)
         return p
 
     def sit(t):
@@ -673,7 +608,7 @@ def cat_actions(rig, P, lady):
             p["%eye_" + s] = (1, 1, 0.12)
             p["ear_" + s] = (-10, 0, 0)
         # one paw on the heart
-        p["ik"] = {"fL": 0.0}
+        p["ik"] = {"fL": 0.0, "bL": 0.0, "bR": 0.0}
         p["shoulder_fL"] = (-35, 0, 0)
         p["upper_fL"] = (-60, 0, -12)
         p["lower_fL"] = (-70, 0, -20)
@@ -753,8 +688,8 @@ def cat_actions(rig, P, lady):
         p["ik"] = 0.0
         for s, ph in (("L", 0.0), ("R", 0.5)):
             a = TAU * (t + ph)
-            p["shoulder_f" + s] = (-25 + 15 * S(a), 0, 0)
-            p["upper_f" + s] = (-40 + 35 * S(a), 0, 0)
+            p["shoulder_f" + s] = (-12 + 10 * S(a), 0, 0)
+            p["upper_f" + s] = (-22 + 26 * S(a), 0, 0)   # paws reach forward, below the chin
             p["lower_f" + s] = (-40 - 30 * C(a), 0, 0)
             p["paw_f" + s] = (30 + 20 * C(a), 0, 0)
             p["upper_b" + s] = (10 - 30 * S(a + 1.2), 0, 0)
@@ -877,172 +812,80 @@ def cat_actions(rig, P, lady):
 
 
 # ====================================================================== the bulldog
-DOG = {
-    "root_len": 0.15,
-    "cog": Vector((0, -0.02, 0.4)), "rump": Vector((0, 0.19, 0.43)), "mid": Vector((0, -0.14, 0.41)),
-    "withers": Vector((0, -0.27, 0.45)), "skull": Vector((0, -0.37, 0.53)), "snout": Vector((0, -0.64, 0.6)),
-    "jaw": Vector((0, -0.46, 0.5)), "chin": Vector((0, -0.68, 0.45)),
-    "ear0": Vector((0.15, -0.43, 0.72)), "ear1": Vector((0.22, -0.45, 0.74)),
-    "eye": Vector((0.1, -0.6, 0.645)),
-    "scap": Vector((0.13, -0.2, 0.5)), "shoulder": Vector((0.17, -0.29, 0.34)),
-    "elbow": Vector((0.225, -0.24, 0.21)), "wrist": Vector((0.18, -0.28, 0.062)), "ftoe": Vector((0.2, -0.35, 0.02)),
-    "hip": Vector((0.1, 0.17, 0.42)), "knee": Vector((0.12, 0.09, 0.25)), "hock": Vector((0.12, 0.21, 0.12)),
-    "ankle": Vector((0.12, 0.19, 0.035)), "btoe": Vector((0.12, 0.13, 0.02)),
-    "tail": [Vector(p) for p in ((0, 0.26, 0.49), (0, 0.31, 0.53), (0, 0.34, 0.5))],
+DOG = {   # joints measured on the model's own body (before whisker_bodies.SCALE)
+    "root_len": 0.14,
+    "cog": Vector((0, 0.1, 0.39)), "rump": Vector((0, 0.32, 0.43)), "mid": Vector((0, -0.02, 0.41)),
+    "withers": Vector((0, -0.14, 0.45)), "skull": Vector((0, -0.235, 0.5)), "snout": Vector((0, -0.48, 0.5)),
+    "jaw": Vector((0, -0.34, 0.45)), "chin": Vector((0, -0.47, 0.4)),
+    "ear0": Vector((0.1, -0.225, 0.61)), "ear1": Vector((0.155, -0.235, 0.6)),
+    "eye": Vector((0.0855, -0.3725, 0.556)),
+    "scap": Vector((0.13, -0.08, 0.46)), "shoulder": Vector((0.17, -0.165, 0.32)),
+    "elbow": Vector((0.187, -0.085, 0.21)), "wrist": Vector((0.183, -0.125, 0.06)), "ftoe": Vector((0.187, -0.2, 0.02)),
+    "hip": Vector((0.11, 0.31, 0.4)), "knee": Vector((0.155, 0.285, 0.24)), "hock": Vector((0.165, 0.357, 0.105)),
+    "ankle": Vector((0.17, 0.337, 0.035)), "btoe": Vector((0.172, 0.29, 0.015)),
+    "tail": [Vector(p) for p in ((0, 0.405, 0.51), (0, 0.44, 0.515), (0, 0.468, 0.45))],
 }
 
 
 def build_bulldog():
     K.clear_scene()
     K.MATS.clear()
-    P = dict(DOG)
-    fawn, white_c, mask_c = (0.5, 0.25, 0.1), (0.85, 0.8, 0.7), (0.22, 0.14, 0.1)
-    mask = mat("dog_mask", mask_c, 0.75, sheen=0.3)
-    coat = mat("dog_coat", fawn, 0.8, sheen=0.3)
-    black = mat("dog_nose", (0.03, 0.03, 0.03), 0.25, coat=0.8)
+    skin = B.load("dog")
+    B.refine(skin, faces=24000)
+    P = B.rescale(skin, DOG)
+    k = B.SCALE
     collar_m = mat("dog_collar", (0.25, 0.03, 0.02), 0.5)
     stud = mat("dog_studs", (0.6, 0.6, 0.58), 0.25, coat=0.6)
-    tooth = mat("dog_teeth", (1, 0.97, 0.9), 0.3)
-    eye_m = mat("dog_eye", (0.14, 0.07, 0.03), 0.05, coat=1.0)
-    eye_white = mat("dog_eye_white", (0.95, 0.93, 0.88), 0.2, coat=0.6)
-    shine = mat("dog_shine", (1, 1, 1), 0.1, emit=1.2)
-    mouth = mat("dog_mouth", (0.3, 0.07, 0.08), 0.6)
-    tongue = mat("dog_tongue", (0.9, 0.4, 0.45), 0.4)
+    eye = P["eye"]
 
-    body = Blob("dog_torso", res=0.01)
-    body.ell((0, -0.21, 0.37), 0.21, 0.17, 0.2, rot=(-10, 0, 0))  # deep, wide chest slung low
-    body.ell((0, -0.04, 0.4), 0.16, 0.17, 0.15, rot=(-4, 0, 0))  # a short barrel
-    body.ell((0, 0.14, 0.43), 0.12, 0.11, 0.12, rot=(12, 0, 0))  # narrow hips, a little higher: the roach back
-    for s in (-1, 1):
-        body.ell((0.155 * s, -0.22, 0.4), 0.07, 0.085, 0.14, rot=(-22, 0, 0))  # shoulder blades
-        body.ell((0.165 * s, -0.27, 0.3), 0.065, 0.07, 0.085, rot=(20, 0, 0))  # the upper arm
-    head = Blob("dog_head", res=0.008)
-    head.ell((0, -0.46, 0.63), 0.185, 0.15, 0.125)  # a big wide skull, flat on top
-    for s in (-1, 1):
-        head.ell((0.15 * s, -0.49, 0.57), 0.085, 0.1, 0.1)  # cheeks
-        head.ell((0.075 * s, -0.635, 0.535), 0.07, 0.07, 0.06)  # the pads of the muzzle
-        head.ell((0.105 * s, -0.6, 0.475), 0.05, 0.07, 0.075, rot=(0, 10 * s, 0))  # hanging flews
-    head.ell((0, -0.595, 0.585), 0.1, 0.075, 0.06)  # short, pushed-in muzzle
-    for s in (-1, 1):
-        head.ell((0.085 * s, -0.565, 0.705), 0.07, 0.055, 0.036, rot=(0, -10 * s, 0))  # heavy brows
-    head.ell((0, -0.6, 0.445), 0.085, 0.075, 0.035)  # the undershot jaw
-    neck = tube([(0, -0.22, 0.44), (0, -0.3, 0.5), (0, -0.4, 0.56)], [0.175, 0.17, 0.155], "neck")
-    limbs = []
-    for sx in (1, -1):
-        m = lambda v: (v[0] * sx, v[1], v[2])
-        # bowed front legs set wide: elbows out, paws turned a touch outwards
-        limbs.append(tube([m((0.14, -0.24, 0.4)), m((0.17, -0.29, 0.33)), m((0.225, -0.24, 0.21)), m((0.2, -0.265, 0.12)),
-                           m((0.18, -0.28, 0.065))], [0.092, 0.086, 0.062, 0.05, 0.046], "fleg"))
-        limbs.append(Blob("fpaw", res=0.006).ell(m((0.195, -0.31, 0.035)), 0.06, 0.07, 0.036, rot=(0, 0, -18 * sx)))
-        limbs.append(Blob("haunch", res=0.008).ell(m((0.095, 0.15, 0.33)), 0.07, 0.1, 0.12, rot=(22, 0, 0)))
-        limbs.append(tube([m((0.09, 0.15, 0.42)), m((0.115, 0.13, 0.33)), m((0.12, 0.09, 0.25)), m((0.12, 0.15, 0.18)),
-                           m((0.12, 0.21, 0.12)), m((0.12, 0.19, 0.05))], [0.09, 0.088, 0.056, 0.04, 0.036, 0.036], "bleg"))
-        limbs.append(Blob("bpaw", res=0.006).ell(m((0.12, 0.172, 0.03)), 0.05, 0.065, 0.032))
-        for px, py in ((0.21, -0.362), (0.12, 0.117)):  # knuckled toes
-            for t in (-1.5, -0.5, 0.5, 1.5):
-                limbs.append(Blob("toe", res=0.005).ell(m((px + t * 0.027, py + 0.014 * abs(t), 0.026)), 0.0165, 0.026, 0.025))
-    tail = tube(P["tail"], [0.04, 0.027, 0.011], "tail")
+    def length(c, n):
+        y, z = c.y / k, c.z / k
+        l = mix((1.0,), (0.45,), ss(-y, 0.25, 0.4))[0]
+        l *= mix((1.0,), (0.5,), ss(z, 0.2, 0.1))[0]
+        e = min((c - Vector((eye.x * s, c.y, eye.z))).length for s in (-1, 1)) / k if y < -0.33 else 1.0
+        l *= ss(e, 0.018, 0.04)
+        l *= 1 - ss(-y, 0.445, 0.46) * ss(z, 0.485, 0.497) * ss(z, 0.55, 0.54) * ss(abs(c.x) / k, 0.045, 0.034)       # the nose
+        return l * (1 - 0.8 * ss(z, 0.03, 0.015))
 
-    def folds(c, n):
-        """How deep the skin is creased here: brow, nose roll, lips, neck and the hollows between the muscles."""
-        d, x = 0.0, abs(c.x)
-        if c.y < -0.42:
-            f = ss(-c.y, 0.48, 0.55)
-            d += 0.012 * f * ss(x, 0.15, 0.09) * groove(c.z - (0.735 - 0.35 * x), 0.009)            # frown lines
-            d += 0.012 * f * ss(x, 0.05, 0.0) * ss(c.z, 0.66, 0.69) * groove(c.x, 0.012)             # the furrow between the eyes
-            d += 0.016 * f * ss(x, 0.17, 0.12) * groove(c.z - (0.655 - 1.1 * max(0.0, x - 0.045)), 0.011)  # the roll over the nose
-            d += 0.013 * f * ss(x, 0.02, 0.05) * groove(x - (0.135 - 0.25 * (c.z - 0.5)), 0.012) * ss(c.z, 0.64, 0.6)  # cheek against muzzle
-            d += 0.012 * ss(-c.y, 0.62, 0.66) * ss(c.z, 0.6, 0.57) * groove(c.x, 0.007)              # the split lip
-            d += 0.014 * ss(-c.y, 0.55, 0.6) * ss(x, 0.09, 0.07) * groove(c.z - (0.482 - 0.5 * x), 0.009)  # the mouth
-        if -0.45 < c.y < -0.2 and c.z > 0.4:                                                         # loose skin round the neck
-            d += 0.011 * ss(-c.y, 0.2, 0.26) * ss(-c.y, 0.45, 0.4) * groove(((c.y + 0.6 * (c.z - 0.5)) * 1.0 + 0.36 + 0.012 * S(c.x * 22)) % 0.075 - 0.0375, 0.011)
-        if c.y > -0.3 and x > 0.07:
-            d += 0.009 * ss(c.z, 0.22, 0.3) * ss(c.z, 0.52, 0.46) * groove(c.y + 0.115 + 0.35 * (c.z - 0.38), 0.022)   # behind the shoulder
-            d += 0.008 * ss(c.z, 0.24, 0.3) * ss(c.z, 0.5, 0.44) * groove(c.y - 0.065 + 0.3 * (c.z - 0.38), 0.022)    # before the thigh
-            d += 0.003 * ss(c.y, -0.1, -0.07) * ss(c.y, 0.06, 0.02) * S(c.y * 190) * ss(c.z, 0.48, 0.42)               # ribs
-        return d
-
-    def white_amount(c, n):
-        socks = ss(c.z, 0.1, 0.065)
-        chest = ss(-c.y, 0.27, 0.33) * ss(c.z, 0.52, 0.45) * ss(-n.y, -0.1, 0.25) * ss(abs(c.x), 0.16, 0.1)
-        belly = ss(-n.z, 0.3, 0.6) * ss(c.z, 0.34, 0.28)
-        blaze = ss(abs(c.x), 0.05 + 0.08 * ss(c.z, 0.64, 0.58), 0.03 + 0.08 * ss(c.z, 0.64, 0.58)) * ss(-c.y, 0.5, 0.56) * ss(c.z, 0.78, 0.74) * ss(c.z, 0.5, 0.53)
-        return max(socks, chest, belly, blaze)
-
-    def mask_amount(c, n):
-        muzzle = ss(-c.y, 0.56, 0.6) * ss(c.z, 0.64, 0.6) * (1 - ss(abs(c.x), 0.03, 0.02) * ss(c.z, 0.56, 0.6))
-        return muzzle
-
-    def colour(c, n):
-        shade = 0.88 + 0.12 * ss(n.z, -0.6, 0.6)
-        col = mix(fawn, (0.62, 0.38, 0.21), 0.5 * ss(c.z, 0.5, 0.6) * ss(n.z, 0.2, 0.8))  # a darker saddle
-        col = mix(col, white_c, white_amount(c, n))
-        col = mix(col, mask_c, mask_amount(c, n))
-        shade *= 1.0 + 30.0 * min(0.0, folds(c, n))      # the bottoms of the folds are dark and bare
-        e = min((c - Vector((P["eye"].x * s, c.y, P["eye"].z))).length for s in (-1, 1)) if c.y < -0.45 else 1.0
-        return (*(x * shade for x in col), min(0.1 + 0.9 * ss(e, 0.035, 0.07), mix((1.0,), (0.45,), ss(-c.y, 0.5, 0.6))[0]))
-
-    skin = fuse([body, head, neck, tail] + limbs, "bulldog", voxel=0.005, smooth=1, faces=22000)
-    carve_skin(skin, folds)
-    K.paint_vc(skin, colour, K.vc_mat("dog_coat", 0.85, sheen=0.4))
-
+    K.paint_vc(skin, lambda c, n: (*((0.88 + 0.12 * ss(n.z, -0.6, 0.6),) * 3), length(c, n)), K.vc_mat("dog_coat", 0.85, sheen=0.4))
+    leather(skin, lambda c: c.y / k < -0.452 and 0.492 < c.z / k < 0.545 and abs(c.x) / k < 0.024 + 0.35 * (c.z / k - 0.492), (0.022, 0.02, 0.02))
     parts = []
-    front = lambda x, z: K.surface(skin, (x, -2, z), (0, 1, 0))[0]
-    ey = front(P["eye"].x, P["eye"].z).y + 0.012
-    P["eye"] = Vector((P["eye"].x, ey, P["eye"].z))
-    for s, side in ((1, "L"), (-1, "R")):
-        ex, ez = P["eye"].x * s, P["eye"].z
-        look = (0.3 * s, -1, 0.0)
-        vcfur, skin_m = K.vc_mat("dog_coat", 0.85, sheen=0.4), K.vc_mat("skin", 0.45)
-        ec = Vector((ex, ey + 0.012, ez))
-        parts.append(eyeball(ec, 0.031, look, "eye_" + side, (0.24, 0.11, 0.035), 1.0, iris_r=0.72))
-        parts.append(lid(ec, 0.033, look, "head", skin_m, 26, tilt=-12 * s, colour=(0.03, 0.02, 0.018)))
-        parts.append(lid(ec, 0.033, look, "head", skin_m, 24, tilt=-12 * s, lower=True, colour=(0.2, 0.05, 0.045)))
-        parts.append(lid(ec, 0.037, look, "head", vcfur, 32, tilt=-12 * s, colour=(*(x * 0.7 for x in fawn), 0.15)))
-        parts.append(lid(ec, 0.037, look, "head", vcfur, 38, tilt=-12 * s, lower=True, colour=(*(x * 0.55 for x in fawn), 0.15)))
-        # rose ears: small folded flaps at the back corners of the skull
-        top = K.surface(skin, (P["ear0"].x * s, P["ear0"].y, 2), (0, 0, -1))[0]
-        P["ear0"] = Vector((P["ear0"].x, P["ear0"].y, top.z - 0.02))
-        P["ear1"] = Vector((P["ear1"].x, P["ear1"].y + 0.02, top.z + 0.02))
-        e0 = Vector((P["ear0"].x * s, P["ear0"].y, top.z - 0.02))
-        parts += pinna(e0, e0 + Vector((0.075 * s, 0.03, 0.085)), 0.05, (0.5 * s, -1, -0.1), "ear_" + side, vcfur, skin_m,
-                       (*mix(fawn, mask_c, 0.5), 0.8), (0.4, 0.2, 0.14), fold=140, cup=0.25, thick=0.014)
-    nose = front(0, 0.61)
-    parts.append(sphere(0.05, nose + Vector((0, 0.012, 0)), "head", black, (1.35, 0.7, 0.75)))
     for s in (-1, 1):  # nostrils
-        parts.append(sphere(0.012, nose + Vector((0.025 * s, -0.018, -0.005)), "head", mat("dog_nostril", (0.004, 0.004, 0.004), 0.9), (1.2, 0.6, 0.8)))
-    lip = front(0, 0.49)
-    parts.append(sphere(0.07, lip + Vector((0, 0.06, 0.01)), "head", mouth, (1.3, 1.0, 0.7)))  # inside the mouth
-    # the lower jaw: an underbite, with a row of small teeth, two canines and a tongue
-    jaw = Blob("jaw", res=0.005).ell(tuple(lip + Vector((0, 0.035, -0.035))), 0.1, 0.055, 0.035, rot=(-6, 0, 0))
-    jm = jaw.mesh("jaw", smooth=1)
-    K.paint_vc(jm, lambda co, n: (*mask_c, 0.5), K.vc_mat("dog_coat", 0.85, sheen=0.4))
-    jm["bone"] = "jaw"
-    parts.append(jm)
-    P["chin"] = lip + Vector((0, 0.0, -0.04))
-    parts.append(sphere(0.05, lip + Vector((0, 0.05, -0.012)), "jaw", tongue, (1.1, 1.0, 0.35)))
-    for k in range(-2, 3):
-        parts.append(sphere(0.011, lip + Vector((0.022 * k, 0.0 + 0.004 * abs(k), -0.01)), "jaw", tooth, (1, 0.7, 1.3)))
-    for s in (-1, 1):
-        parts.append(cone(0.013, 0.003, 0.045, lip + Vector((0.065 * s, 0.01, 0.005)), "jaw", tooth, rot=(-10, 0, 0)))
-    # the studded collar, fitted to the neck
-    ring, rad, R = K.collar(skin, (0, -0.31, 0.49), 56, 0.024, "neck", collar_m, snug=0.75)
-    shave(skin, (0, -0.31, 0.49), R, rad, 0.03)
+        h = K.surface(skin, (0.0145 * k * s, -2, 0.512 * k), (0, 1, 0))[0]
+        parts.append(sphere(0.0075 * k, h + Vector((0, 0.0025, 0)), "head", mat("nostril", (0.002, 0.002, 0.002), 0.9), (1.25, 0.7, 0.8), rot=(0, 30 * s, 0)))
+    skin_m = K.vc_mat("skin", 0.45)
+    for s, side in ((1, "L"), (-1, "R")):
+        look = (0.42 * s, -1, 0.0)
+        ec = Vector((eye.x * s, eye.y, eye.z))
+        r = 0.0195 * k
+        parts.append(eyeball(ec, r, look, "eye_" + side, (0.24, 0.11, 0.035), 1.0, iris_r=0.74))
+        parts.append(closed_eye(ec, r * 0.93, look, (0.3, 0.17, 0.08)))
+        parts.append(lid(ec, r * 1.05, look, "head", skin_m, 30, tilt=-12 * s, colour=(0.03, 0.02, 0.018)))
+        parts.append(lid(ec, r * 1.05, look, "head", skin_m, 30, tilt=-12 * s, lower=True, colour=(0.12, 0.04, 0.035)))
+    cc = Vector((0, -0.165, 0.47)) * k
+    ring, rad, R = K.collar(skin, cc, 62, 0.015, "neck", collar_m, snug=0.6)
+    K.fit_ring(ring, skin, cc, R, rad, 0.006)
+    shave(skin, cc, R, rad, 0.026)
     parts.append(ring)
-    for k in range(12):
-        a = TAU * k / 12
+    for i in range(14):
+        a = TAU * i / 14
         v = R @ Vector((C(a), S(a), 0))
-        parts.append(cone(0.014, 0.003, 0.026, Vector((0, -0.31, 0.49)) + v * (rad + 0.022), "neck", stud,
+        hit = K.surface(skin, cc, v)[0]
+        d = (hit - cc).length if hit is not None else rad
+        parts.append(cone(0.009, 0.0025, 0.017, cc + v * (min(d, rad * 1.25) + 0.021), "neck", stud,
                           rot=tuple(math.degrees(x) for x in Vector((0, 0, 1)).rotation_difference(v).to_euler())))
 
     rig = make_quad_rig("bulldog", P)
+    rig.scale_pose = {"jaw": 0.6}
     ex = side_exclude(rig)
     for t in tail_names(P):
-        ex[t] = lambda co: co.y < 0.2
+        ex[t] = lambda co: co.y < 0.38 * k
     for b in ("head", "neck"):
-        ex[b] = lambda co: co.y > -0.2
-    ex["pelvis"] = lambda co: co.y < -0.14
+        ex[b] = lambda co: co.y > -0.05 * k
+    ex["pelvis"] = lambda co: co.y < 0.0
     K.skin(skin, rig, smooth_iter=4, exclude=ex)
+    jaw_weights(skin, lambda c: ss(c.z / k, 0.457, 0.445) * ss(-c.y / k, 0.36, 0.42) * ss(abs(c.x) / k, 0.062, 0.035))
+    skin["keep_uv"] = 1
     body = K.assemble("bulldog", skin, rig, parts)
     dog_actions(rig, P)
     K.export("bulldog", rig, body, out_dir)
@@ -1201,8 +1044,8 @@ def dog_actions(rig, P):
 
 # ======================================================================
 if only is None or "cat" in only:
-    build_cat("cat", (0.88, 0.47, 0.16), (0.5, 0.2, 0.06), (0.46, 0.56, 0.1))
+    build_cat("cat", (0.36, 0.36, 0.1))
 if only is None or "lady_cat" in only:
-    build_cat("lady_cat", (0.97, 0.96, 0.95), (0.8, 0.8, 0.84), (0.3, 0.6, 1.0), tabby=False, torn=False, bow=True, lady=True)
+    build_cat("lady_cat", (0.26, 0.46, 0.68), bow=True, lady=True)
 if only is None or "bulldog" in only:
     build_bulldog()

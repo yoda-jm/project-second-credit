@@ -252,8 +252,9 @@ static func _scan(pic: String) -> StandardMaterial3D:
 
 
 ## Fur over a skinned body: shells drawn as next passes, so they follow its skeleton. length in the model's metres.
-static func fur(length: float, density: float, leg_top := 0.17, clump := 0.7, root := 0.45) -> Material:
-	var key := "fur %f %f" % [length, density]
+## coat: a picture of the coat (art/textures), its warm parts multiplied by dye and taken to white by bleach.
+static func fur(length: float, density: float, leg_top := 0.17, clump := 0.7, root := 0.45, coat := "", dye_col := Color.WHITE, bleach := 0.0) -> Material:
+	var key := "fur %f %f %s %f" % [length, density, coat, bleach]
 	if _cache.has(key):
 		return _cache[key]
 	var next: ShaderMaterial = null
@@ -268,10 +269,53 @@ static func fur(length: float, density: float, leg_top := 0.17, clump := 0.7, ro
 		m.set_shader_parameter("clump", clump)
 		m.set_shader_parameter("root", root)
 		m.set_shader_parameter("t_strand", load(T + "strands.png"))
+		if coat != "":
+			m.set_shader_parameter("coated", 1.0)
+			m.set_shader_parameter("t_coat", load(T + coat))
+			m.set_shader_parameter("dye", Vector3(dye_col.r, dye_col.g, dye_col.b))
+			m.set_shader_parameter("bleach", bleach)
 		m.next_pass = next
 		next = m
 	_cache[key] = next
 	return next
+
+
+## The scanned and modelled small animals (tools/blender/whisker_menagerie.py): pet_<animal>[_fins|_eyes|_2].
+static func pet(name: String) -> Material:
+	if _cache.has(name):
+		return _cache[name]
+	var m: Material
+	if name in ["pet_mouse_2", "pet_mouse_3"]:   # its eyes and its whiskers have no picture
+		m = StandardMaterial3D.new()
+		m.albedo_color = Color(0.012, 0.01, 0.01) if name == "pet_mouse_2" else Color(0.75, 0.72, 0.68)
+		m.roughness = 0.12 if name == "pet_mouse_2" else 0.6
+	else:
+		m = ShaderMaterial.new()
+		m.shader = load(SH + ("pet_fin.gdshader" if name.ends_with("_fins") else "pet.gdshader"))
+		m.render_priority = 2 if name.ends_with("_fins") else 0
+		var animal := name.split("_")[1]
+		var pic := T + (name if name == "pet_eel_2" else "pet_" + animal)
+		m.set_shader_parameter("t_col", load(pic + ("_col.png" if animal == "ryukin" else "_col.jpg")))
+		if animal in ["ryukin", "comet"]:
+			m.set_shader_parameter("t_nrm", load(pic + "_nrm.jpg"))
+			m.set_shader_parameter("swim", 0.1)
+			m.set_shader_parameter("speed", 6.0 if animal == "ryukin" else 9.0)
+			m.set_shader_parameter("rough", 0.05 if name.ends_with("_eyes") else 0.28)
+			m.set_shader_parameter("sheen", 0.0 if name.ends_with("_eyes") else 0.8)
+			m.set_shader_parameter("dye", Vector3(0.95, 0.72, 0.55))
+		elif animal == "eel":
+			m.set_shader_parameter("swim", 0.085)
+			m.set_shader_parameter("waves", 8.0)
+			m.set_shader_parameter("rough", 0.22)
+			m.set_shader_parameter("dye", Vector3(1.5, 1.4, 1.2))
+		elif animal == "castle":
+			m.set_shader_parameter("rough", 0.85)
+			m.set_shader_parameter("dye", Vector3(0.85, 0.95, 0.8))
+		else:
+			m.set_shader_parameter("rough", 0.75)
+			m.set_shader_parameter("dye", Vector3(0.72, 0.92, 0.5) if animal == "parakeet" else Vector3(1.15, 1.0, 0.85))
+	_cache[name] = m
+	return m
 
 
 static func dress(root: Node, id := "") -> void:
@@ -285,10 +329,14 @@ static func dress(root: Node, id := "") -> void:
 			var name := src.resource_name
 			if name.begins_with("scan_"):
 				mi.set_surface_override_material(i, _scan(name))
-			elif name in ["cat_fur_vc", "lady_cat_fur_vc"]:
-				mi.set_surface_override_material(i, fur(0.016 if name == "cat_fur_vc" else 0.021, 15.0, 0.17, 0.8 if name == "cat_fur_vc" else 0.5, 0.62 if name == "cat_fur_vc" else 0.78))
+			elif name.begins_with("pet_"):
+				mi.set_surface_override_material(i, pet(name))
+			elif name == "cat_fur_vc":
+				mi.set_surface_override_material(i, fur(0.0085, 34.0, 0.14, 0.35, 0.8, "cat_coat.jpg", Color(1.45, 1.05, 0.66)))
+			elif name == "lady_cat_fur_vc":
+				mi.set_surface_override_material(i, fur(0.012, 32.0, 0.14, 0.35, 0.86, "cat_coat.jpg", Color.WHITE, 1.0))
 			elif name == "dog_coat_vc":
-				mi.set_surface_override_material(i, fur(0.0045, 15.0, 0.27, 0.12, 0.8))
+				mi.set_surface_override_material(i, fur(0.0032, 26.0, 0.27, 0.1, 0.92, "dog_coat.jpg", Color(0.95, 0.76, 0.6)))
 			elif name.begins_with("cheese"):
 				mi.set_surface_override_material(i, cheese(name))
 			elif name == "fish_vc":
@@ -339,11 +387,17 @@ static func dress(root: Node, id := "") -> void:
 				mi.set_surface_override_material(i, m)
 			elif name == "eye_vc":
 				mi.set_surface_override_material(i, own("eye"))
-			elif name == "skin_vc":
+			elif name in ["skin_vc", "nose_vc"]:
 				var m := StandardMaterial3D.new()
 				m.vertex_color_use_as_albedo = true
-				m.roughness = 0.5
+				m.roughness = 0.5 if name == "skin_vc" else 0.34
 				m.metallic_specular = 0.4
+				if name == "nose_vc":
+					m.normal_enabled = true
+					m.normal_texture = load(T + "plaster_nrm.jpg")
+					m.normal_scale = 0.5
+					m.uv1_triplanar = true
+					m.uv1_scale = Vector3.ONE * 9.0
 				m.cull_mode = BaseMaterial3D.CULL_DISABLED
 				mi.set_surface_override_material(i, m)
 			elif src is BaseMaterial3D and name.ends_with("_vc"):

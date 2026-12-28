@@ -244,9 +244,9 @@ def weed():
         t = rnd.uniform(0.7, 1.15)
         def leaf(u, v):
             tw = ph + v * 2.4
-            ww = w * (S(math.pi * min(1, 0.12 + v * 0.88)) ** 0.5) * (u - 0.5) * 2 * (1 + 0.12 * S(v * 40))
+            ww = w * min(1.0, 0.45 + 2.2 * v) * (1 - v ** 2.2) * (u - 0.5) * 2 * (1 + 0.12 * S(v * 40))
             return (x0 + C(a) * lean * v * v + ww * C(tw) + 0.03 * S(v * 7 + ph), y0 + S(a) * lean * v * v * 0.6 + ww * S(tw) + 0.01 * S(u * 6), v * h)
-        grid(leaf, 4, 22, "leaf", "weed_vc", lambda u, v: (0.03 * t + 0.05 * v, (0.12 + 0.13 * v) * t, 0.02 + 0.015 * v), uvscale=(1, 6))
+        grid(leaf, 4, 30, "leaf", "weed_vc", lambda u, v: (0.03 * t + 0.05 * v, (0.12 + 0.13 * v) * t, 0.02 + 0.015 * v), uvscale=(1, 6))
     export("weed")
 
 

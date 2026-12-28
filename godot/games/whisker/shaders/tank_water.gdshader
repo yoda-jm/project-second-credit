@@ -36,8 +36,11 @@ void fragment() {
 	vec3 pass = exp(-thick * vec3(0.62, 0.16, 0.2));
 	vec3 col = seen * pass + deep * (1.0 - exp(-thick * 0.32)) * (1.15 - 0.6 * below);
 	col += seen * vec3(0.75, 1.0, 0.95) * caustic(vec2(hit.x, hit.z * 1.5 + hit.y * 0.7)) * (1.0 - below * 0.6) * smoothstep(0.75, 1.15, thick) * step(thick, 1.65) * 1.3;   // on the bottom and the back, not on the fish
+	float lip = top - 0.06 + n.x * 0.05 - wp.y;                    // the surface seen edge on: a bright line, a dark one under it
+	col = mix(col, vec3(0.62, 0.8, 0.78), smoothstep(0.022, 0.008, abs(lip)) * (0.25 + 0.5 * texture(t_wave, vec2(wp.x * 0.13 + TIME * 0.01, 0.4)).r));
+	col *= 1.0 - 0.35 * smoothstep(0.05, 0.0, abs(lip - 0.07));
 	ALBEDO = vec3(0.0);
 	EMISSION = col;
 	ROUGHNESS = 0.08;
-	SPECULAR = 0.35;
+	SPECULAR = 0.12;
 }

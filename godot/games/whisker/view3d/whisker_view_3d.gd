@@ -241,8 +241,8 @@ func _build_alley() -> void:
 			a.y = y - _sag(a.x)
 			b.y = y - _sag(b.x)
 			var cm := CylinderMesh.new()
-			cm.top_radius = 0.014
-			cm.bottom_radius = 0.014
+			cm.top_radius = 0.009
+			cm.bottom_radius = 0.009
 			cm.height = a.distance_to(b) + 0.004
 			cm.radial_segments = 8
 			cm.rings = 0
@@ -481,7 +481,7 @@ func _enter_room_set(e: WhiskerEngine) -> void:
 
 ## An eel that is easy to spot: bigger, with crackling sparks and a flickering blue glow.
 func _make_eel() -> Node3D:
-	var n := _scene("eel")
+	var n := _scene("pet_eel")
 	n.scale = Vector3.ONE * 1.7  # its nose stops short of the glass
 	var sparks := CPUParticles3D.new()
 	sparks.amount = 24
@@ -515,7 +515,7 @@ func _reset_room_things(r: WhiskerRoom) -> void:
 			for pool in ["fish", "eels"]:
 				var need: int = fr.fish.size() if pool == "fish" else fr.eels.size()
 				while t[pool].size() < need:
-					var n := _scene("goldfish") if pool == "fish" else _make_eel()
+					var n := _scene("pet_ryukin") if pool == "fish" else _make_eel()
 					if pool == "fish":
 						n.scale = Vector3.ONE * 1.6
 					_room_set.add_child(n)
@@ -600,6 +600,11 @@ func _build_room_set(r: WhiskerRoom) -> Dictionary:
 			var bowl := _scene("bowl")
 			bowl.position = Vector3(FishbowlRoom.BOWL.get_center().x, FishbowlRoom.BOWL.position.y, 0.0)
 			_room_set.add_child(bowl)
+			var keep := _scene("pet_castle")   # a ruined keep, as they sell for fish tanks
+			keep.scale = Vector3.ONE * 0.88
+			keep.position = bowl.position + Vector3(1.95, 0.02, -0.12)
+			keep.rotation.y = 0.35
+			_room_set.add_child(keep)
 			var water := MeshInstance3D.new()
 			var wb := BoxMesh.new()
 			wb.size = Vector3(FishbowlRoom.BOWL.size.x - 0.1, FishbowlRoom.BOWL.size.y - 0.3, 1.5)
@@ -625,7 +630,7 @@ func _build_room_set(r: WhiskerRoom) -> Dictionary:
 			_room_set.add_child(under)
 			var bubbles := CPUParticles3D.new()  # a stream of bubbles from the castle
 			bubbles.amount = 24
-			bubbles.lifetime = 2.6
+			bubbles.lifetime = 1.75   # they burst at the surface
 			bubbles.preprocess = 3.0
 			bubbles.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 			bubbles.emission_sphere_radius = 0.08
@@ -654,8 +659,9 @@ func _build_room_set(r: WhiskerRoom) -> Dictionary:
 			var fr := r as FishbowlRoom
 			_room_things["fish"] = []
 			for f in fr.fish:
-				var n := _scene("goldfish")
-				n.scale = Vector3.ONE * 1.6
+				var kind := "pet_ryukin" if (_room_things["fish"] as Array).size() % 2 == 0 else "pet_comet"
+				var n := _scene(kind)
+				n.scale = Vector3.ONE * (1.5 if kind == "pet_ryukin" else 1.6)
 				_room_set.add_child(n)
 				_room_things["fish"].append(n)
 			_room_things["eels"] = []
@@ -677,8 +683,14 @@ func _build_room_set(r: WhiskerRoom) -> Dictionary:
 			var top := BirdcageRoom.CAGE.end.y + 0.2
 			var chain := _box(_room_set, Vector3(BirdcageRoom.CAGE.get_center().x, (top + 10.2) * 0.5, 0), Vector3(0.04, 10.2 - top, 0.04), WhiskerPhoto.material("brass"))
 			_room_things["chain"] = chain
-			var bird := _scene("canary")
-			bird.scale = Vector3.ONE * 1.6
+			var bird := _scene("pet_parakeet")
+			var wings := _scene("canary")   # wings to spread when it flies; the scan keeps its own folded
+			for w in wings.find_children("*", "MeshInstance3D", true, false):
+				if not (w.name as String).begins_with("Wing"):
+					(w as MeshInstance3D).mesh = null
+			wings.name = "Wings"
+			bird.add_child(wings)
+			bird.scale = Vector3.ONE * 1.4
 			_room_set.add_child(bird)
 			_room_things["bird"] = bird
 		E.RoomKind.DOGBOWLS:
@@ -1256,6 +1268,9 @@ func _savour_cam(e: WhiskerEngine, base: Transform3D, delta: float) -> Transform
 			far = 3.6
 	var turn: float = lerpf(0.62, 0.28, smoothstep(0.0, 4.5, _savour_t)) * (-1.0 if e.room.kind == E.RoomKind.DOGBOWLS else e.facing)
 	var eye := c + Vector3(sin(turn) * far, 0.12 + (0.0 if hearts else 0.1), cos(turn) * far)
+	if e.room.kind == E.RoomKind.FISHBOWL:   # from the side: seen from ahead its paws hide its face
+		turn = lerpf(0.3, 0.0, smoothstep(0.0, 4.5, _savour_t)) * e.facing
+		eye = c + Vector3(sin(turn) * far, 0.05, cos(turn) * far)
 	if e.room.kind == E.RoomKind.DOGBOWLS:
 		eye.y += 1.15   # over the bowl
 	eye.y = maxf(eye.y, 0.35)
@@ -1407,7 +1422,7 @@ func _update_room(e: WhiskerEngine, delta: float) -> void:
 					var n: Node3D = eels[i]
 					n.position = Vector3(fr.eels[i]["pos"].x, fr.eels[i]["pos"].y, 0.1)
 					n.rotation.y = PI if cos(fr.eels[i]["phase"]) * fr.eels[i]["dir"] > 0 else 0.0
-					n.rotation.x = sin(_time * 9.0) * 0.3
+					n.rotation.x = sin(_time * 2.0) * 0.12
 					var glow := n.get_node_or_null("Glow") as OmniLight3D
 					if glow:
 						glow.light_energy = 1.0 + 1.2 * absf(sin(_time * 23.0 + i * 3.0) * sin(_time * 7.0))  # crackling
@@ -1418,7 +1433,7 @@ func _update_room(e: WhiskerEngine, delta: float) -> void:
 			for m in mr.mice:
 				alive[m["id"]] = true
 				if not nodes.has(m["id"]):
-					var n := _scene("mouse")
+					var n := _scene("pet_mouse")
 					n.scale = Vector3.ONE * 2.8
 					_room_set.add_child(n)
 					nodes[m["id"]] = n
@@ -1443,6 +1458,7 @@ func _update_room(e: WhiskerEngine, delta: float) -> void:
 			if not free:   # its feet on the perch
 				bird.position = Vector3(br.bird["pos"].x, br.cage_y + 0.43 + 0.172 * bird.scale.y, 0.0)
 			bird.rotation.z = sin(_time * 3.0) * 0.06
+			(bird.get_node("Wings") as Node3D).visible = free
 			for side in [1.0, -1.0]:   # folded on the perch; spread and beating in flight
 				var wing := bird.find_child("WingL*" if side > 0.0 else "WingR*", true, false) as Node3D
 				if wing:

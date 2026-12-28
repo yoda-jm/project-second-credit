@@ -238,7 +238,7 @@ def window():
 
 
 def bowl():
-    """The fish tank: glass, a rim, coloured pebbles, weed and a toy castle (the water is drawn by the game)."""
+    """The fish tank: glass, a rim, coloured pebbles (water, weed and the castle are added by the game)."""
     glass = mat("glass", (0.8, 0.95, 1.0), 0.05, alpha=0.18)
     rim = mat("glass_rim", (0.2, 0.22, 0.25), 0.35, 0.6)
     sand = mat("gravel", (0.78, 0.66, 0.48), 0.9)
@@ -253,19 +253,6 @@ def bowl():
         y = rnd.uniform(-0.65, 0.65)
         parts.append(sphere(rnd.uniform(0.06, 0.11), (x, y, 0.36), pebble[rnd.randrange(len(pebble))], (1.2, 1.0, 0.6), 8, 5,
                             (0, 0, rnd.uniform(0, 3))))
-    stone = mat("toy_castle", (0.86, 0.78, 0.66), 0.75)
-    roof = mat("toy_roof", (0.75, 0.25, 0.2), 0.5, coat=0.4)
-    dark = mat("toy_door", (0.08, 0.06, 0.05), 0.9)
-    cx = 2.0
-    parts.append(box((0.9, 0.6, 0.7), (cx, 0.25, 0.7), stone, bevel=0.02))
-    for k in range(4):
-        parts.append(box((0.14, 0.6, 0.12), (cx - 0.36 + k * 0.24, 0.25, 1.11), stone, bevel=0.01))
-    for tx, th in ((cx - 0.5, 1.25), (cx + 0.5, 1.0)):
-        parts.append(cyl(0.2, th, (tx, 0.25, 0.35 + th / 2), stone, verts=16))
-        parts.append(cyl(0.26, 0.42, (tx, 0.25, 0.35 + th + 0.21), roof, r2=0.0, verts=16))
-    parts.append(cyl(0.14, 0.1, (cx, -0.06, 0.55), dark, rot=(math.pi / 2, 0, 0), verts=16))
-    parts.append(box((0.28, 0.1, 0.2), (cx, -0.06, 0.45), dark))
-    parts.append(box((0.12, 0.1, 0.16), (cx + 0.2, -0.06, 0.85), dark))
     export(parts, "bowl")
 
 
@@ -310,12 +297,12 @@ def cheese():
             if not fits(x, z, r):
                 continue
             placed.append((x, z, r))
-            cutters.append(sphere(r, (x, -1.0 + r * rnd.uniform(-0.1, 0.35), z), hole, segs=24, rings=14))
+            cutters.append(sphere(r, (x, -1.0 + r * rnd.uniform(-0.1, 0.35), z), hole, segs=56, rings=30))
         for sx in (-1, 1):  # a few on the cut ends, and bites out of the edges
             for i in range(3):
                 r = rnd.uniform(0.12, 0.28)
-                cutters.append(sphere(r, (sx * (w / 2 + r * 0.2), rnd.uniform(-0.8, 0.5), rnd.uniform(z0 + 0.3, z0 + h - 0.3)), hole, segs=20, rings=12))
-        cutters.append(sphere(0.3, (-w / 2 + 0.6, -1.05, z0 + h - 0.05), hole, segs=24, rings=14))
+                cutters.append(sphere(r, (sx * (w / 2 + r * 0.2), rnd.uniform(-0.8, 0.5), rnd.uniform(z0 + 0.3, z0 + h - 0.3)), hole, segs=44, rings=24))
+        cutters.append(sphere(0.3, (-w / 2 + 0.6, -1.05, z0 + h - 0.05), hole, segs=56, rings=30))
         for c in cutters:  # gas bubbles: never quite round, never quite smooth
             seed = rnd.uniform(0, 99)
             size = max(c.dimensions)
