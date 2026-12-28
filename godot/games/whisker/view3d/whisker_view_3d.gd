@@ -204,6 +204,8 @@ func _build_alley() -> void:
 			lit.emission = Color(1.0, 0.75, 0.4)
 			lit.emission_energy_multiplier = rng.randf_range(0.6, 1.6)
 			_box(_alley, Vector3(x + rng.randf_range(-w * 0.35, w * 0.35), rng.randf_range(4.0, h - 1.0), -13.4), Vector3(0.5, 0.7, 0.1), lit)
+			for bar in [Vector3(0.05, 0.7, 0.12), Vector3(0.5, 0.05, 0.12)]:   # its glazing bars
+				_box(_alley, _alley.get_child(_alley.get_child_count() - 1).position if bar.x < 0.1 else _alley.get_child(_alley.get_child_count() - 2).position, bar, WhiskerPhoto.material("dark"))
 	var moon := MeshInstance3D.new()
 	var ms := SphereMesh.new()
 	ms.radius = 1.6
@@ -221,6 +223,8 @@ func _build_alley() -> void:
 	for i in int(E.W / 2.0):
 		var f := _scene("fence")
 		f.position = Vector3(1.0 + i * 2.0, 0, Z_FENCE)
+		for mi in f.find_children("*", "MeshInstance3D", true, false):   # no two panels from the same boards
+			(mi as MeshInstance3D).set_instance_shader_parameter("seed", (i + 1.56) / 5.13)
 		_alley.add_child(f)
 	# trash cans
 	for x in E.CAN_X:
@@ -292,7 +296,7 @@ func _build_alley() -> void:
 		light.omni_range = 4.0
 		light.light_energy = 0.0
 		_alley.add_child(light)
-		var paint: Color = [Color.WHITE, Color(0.75, 0.9, 1.35), Color(1.5, 0.75, 0.6), Color(1.25, 1.1, 0.95)][(i * 5 + row) % 4]
+		var paint: Color = [Color(0.85, 0.75, 0.75), Color(0.75, 0.72, 0.95), Color(1.15, 0.5, 0.45), Color(1.5, 1.05, 1.15)][(i * 5 + row) % 4]
 		WhiskerPhoto.dye(left, paint)
 		WhiskerPhoto.dye(right, paint)
 		_windows.append({"glow": glow, "light": light, "left": left, "right": right, "open": 0.0})
@@ -473,7 +477,7 @@ func _enter_room_set(e: WhiskerEngine) -> void:
 	_room_set.visible = true
 	_reset_room_things(r)
 	_env.ambient_light_color = Color(0.6, 0.5, 0.44)
-	_env.ambient_light_energy = 0.75
+	_env.ambient_light_energy = 0.75 if Look.compat() else 0.55
 	_env.sky = _sky_room
 	_env.ssr_enabled = false
 	_moon.visible = false
@@ -651,17 +655,12 @@ func _build_room_set(r: WhiskerRoom) -> Dictionary:
 			var bs := SphereMesh.new()
 			bs.radius = 0.04
 			bs.height = 0.08
-			bs.radial_segments = 8
-			bs.rings = 4
+			bs.radial_segments = 16
+			bs.rings = 8
 			bubbles.mesh = bs
 			bubbles.scale_amount_min = 0.6
 			bubbles.scale_amount_max = 1.5
-			var bmat := StandardMaterial3D.new()
-			bmat.albedo_color = Color(0.85, 0.95, 1.0, 0.35)
-			bmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			bmat.roughness = 0.0
-			bmat.rim_enabled = true
-			bmat.rim = 1.0
+			var bmat := WhiskerPhoto.own("bubble")
 			bubbles.material_override = bmat
 			_room_set.add_child(bubbles)
 			var fr := r as FishbowlRoom

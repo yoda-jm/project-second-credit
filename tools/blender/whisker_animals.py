@@ -97,7 +97,7 @@ def eyeball(c, r, look, bone, iris, slit, white=(0.75, 0.72, 0.66), iris_r=0.86)
     return o
 
 
-def lid(c, r, look, bone, material, cover, tilt=0.0, lower=False, colour=None):
+def lid(c, r, look, bone, material, cover, tilt=0.0, lower=False, colour=None, back=120):
     """The eyelid: a shell just outside the eye, from its top down to `cover` (0 shut .. 1 wide open), its rim rounded."""
     look = Vector(look).normalized()
     side = Vector((0, 0, 1)).cross(look).normalized()
@@ -106,7 +106,7 @@ def lid(c, r, look, bone, material, cover, tilt=0.0, lower=False, colour=None):
     side = up.cross(look)
     N, M = 22, 8
     vs, fs = [], []
-    a0, a1 = math.radians(120), math.radians(cover)
+    a0, a1 = math.radians(back), math.radians(cover)
     for j in range(M + 3):
         k = min(j / M, 1.0)
         a = a0 + (a1 - a0) * k                  # the angle above the line of sight
@@ -284,7 +284,8 @@ def build_cat(name, eye_c, bow=False, lady=False):
 
     def colour(c, n):
         shade = 0.9 + 0.1 * ss(n.z, -0.6, 0.6)
-        return (shade, shade, shade, length(c, n))
+        ear = ss(c.z / k, 0.352, 0.362) * ss(-n.y, 0.3, 0.7) * ss(abs(c.x) / k, 0.026, 0.034) * 0.6   # thin pink skin inside them
+        return (shade, shade * (1 - 0.4 * ear), shade * (1 - 0.42 * ear), length(c, n))
 
     K.paint_vc(skin, colour, fur_m)
     leather(skin, lambda c: (c - nose).length / k < 0.0085 and c.z / k > 0.304, (0.55, 0.24, 0.2) if not lady else (0.62, 0.3, 0.28))
@@ -297,11 +298,11 @@ def build_cat(name, eye_c, bow=False, lady=False):
     for s, side in ((1, "L"), (-1, "R")):
         look = (0.24 * s, -1, 0.03)
         ec = Vector((eye.x * s, eye.y, eye.z))
-        r = (0.0136 if not lady else 0.015) * k
+        r = (0.0136 if not lady else 0.0139) * k
         parts.append(eyeball(ec, r, look, "eye_" + side, eye_c, 0.32 if not lady else 0.7, iris_r=0.95))
-        parts.append(closed_eye(ec, r * 0.93, look, (0.42, 0.2, 0.08) if not lady else (0.62, 0.56, 0.5)))
-        parts.append(lid(ec, r * 1.04, look, "head", skin_m, 29 if not lady else 36, tilt=18 * s, colour=rim))
-        parts.append(lid(ec, r * 1.04, look, "head", skin_m, 31, tilt=18 * s, lower=True, colour=rim))
+        parts.append(closed_eye(ec, r * (0.93 if not lady else 0.92), look, (0.42, 0.2, 0.08) if not lady else (0.62, 0.56, 0.5)))
+        parts.append(lid(ec, r * 1.04, look, "head", skin_m, 29 if not lady else 38, tilt=18 * s, colour=rim, back=120 if not lady else 52))
+        parts.append(lid(ec, r * 1.04, look, "head", skin_m, 31 if not lady else 40, tilt=18 * s, lower=True, colour=rim, back=120 if not lady else 52))
         for row in range(3):  # whiskers: arcs from the pads, in rows
             for j in range(1, 4):
                 p0 = K.surface(skin, (0.0135 * k * s + 0.0035 * j * s, -1, (0.297 + 0.0042 * row) * k), (0, 1, 0))[0]
@@ -488,9 +489,9 @@ def cat_actions(rig, P, lady):
             for b, d in (("upper", (0.34 * sx, -0.75, 0.6)), ("lower", (0.04 * sx, 0.62, -0.78)), ("foot", (0.05 * sx, -1, -0.04)), ("paw", (0.05 * sx, -1, -0.1))):
                 rig.aim(p, f"{b}_b{s}", d)
         p["ik"] = {"bL": 0.0, "bR": 0.0}
-        # the tail wrapped round the feet, its tip tapping
+        # the tail laid out behind her, its tip tapping
         tap = S(TAU * 2 * t - 1.5) + 2.0 * math.exp(-((t - 0.7) * 25) ** 2)
-        for b, d in zip(tails, ((0.25, 0.75, -0.62), (0.75, 0.6, -0.12), (1, 0.05, 0), (0.75, -0.7, 0), (0.25, -1, 0), (-0.2, -1, 0.03 + 0.05 * tap), (-0.55, -0.85, 0.08 + 0.14 * tap))):
+        for b, d in zip(tails, ((0.1, 0.8, -0.6), (0.25, 1, -0.12), (0.4, 1, 0), (0.5, 0.9, 0), (0.45, 1, 0.02), (0.2, 1, 0.12 + 0.05 * tap), (-0.1, 1, 0.3 + 0.2 * tap))):
             rig.aim(p, b, d)
         return p
 

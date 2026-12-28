@@ -9,7 +9,7 @@ broom are scans (whisker_scans.py); the washing, hearts, weed and spread wings c
 from whisker_soft.py, the animals from whisker_animals.py and whisker_menagerie.py.
 """
 import bpy, bmesh, math, os, sys, random
-from mathutils import Vector, noise
+from mathutils import Quaternion, Vector, noise
 
 out_dir = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else "."
 os.makedirs(out_dir, exist_ok=True)
@@ -223,18 +223,48 @@ def window():
     parts.append(box((2.0, 0.3, 0.07), (0, -0.14, -0.12), frame))  # sill
     parts.append(box((1.4, 0.24, 0.22), (0, -0.2, -0.28), box_m, bevel=0.02))
     rnd = random.Random(7)
-    for i in range(9):
-        x = -0.6 + i * 0.15
-        stem = mat("flower_stem", (0.2, 0.5, 0.15), 0.7)
-        c = mat("flower_%d" % (i % 3), [(0.95, 0.3, 0.4), (1.0, 0.85, 0.2), (0.7, 0.4, 0.95)][i % 3], 0.5)
-        h = rnd.uniform(0.1, 0.22)
-        parts.append(tube([(x, -0.2, -0.17), (x, -0.22, -0.17 + h)], 0.01, stem))
-        parts.append(sphere(0.045, (x, -0.22, -0.15 + h), c, (1, 1, 0.7), 10, 6))
+    leaf = [mat("flower_leaf_%d" % i, c, 0.7) for i, c in enumerate([(0.05, 0.12, 0.03), (0.08, 0.17, 0.05)])]
+    petal = [mat("flower_red", (0.5, 0.03, 0.03), 0.7), mat("flower_pink", (0.6, 0.2, 0.25), 0.7)]
+    for m in leaf + petal:
+        m.use_backface_culling = False
+    verts, faces, mats = [], [], []
+
+    def card(c, r, up, k):
+        """A small round leaf or petal, folded along its middle."""
+        n = (Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 0.4), up))).normalized()
+        a = n.orthogonal().normalized()
+        a.rotate(Quaternion(n, rnd.uniform(0, 6.28)))
+        b = n.cross(a)
+        o = len(verts)
+        verts.extend([c - a * r, c - a * r * 0.4 + b * r * 0.8 + n * r * 0.3, c + a * r * 0.5 + b * r * 0.7 + n * r * 0.3, c + a * r,
+                      c + a * r * 0.5 - b * r * 0.7 + n * r * 0.3, c - a * r * 0.4 - b * r * 0.8 + n * r * 0.3])
+        faces.extend([(o, o + 3, o + 2, o + 1), (o, o + 5, o + 4, o + 3)])
+        mats.extend([k, k])
+
+    for i in range(150):                                # geraniums: a mound of leaves, some hanging over the box
+        x = rnd.uniform(-0.68, 0.68)
+        d = rnd.random()
+        card(Vector((x, -0.2 - 0.17 * d, -0.13 + (0.13 + 0.05 * math.sin(x * 9)) * math.sqrt(1 - d * d) - 0.1 * d ** 4)), rnd.uniform(0.03, 0.05), 1.0, rnd.randrange(2))
+    for i in range(11):                                 # and heads of flowers above them
+        c = Vector((rnd.uniform(-0.62, 0.62), -0.24 + rnd.uniform(-0.1, 0.05), rnd.uniform(-0.01, 0.1)))
+        for j in range(12):
+            card(c + Vector([rnd.gauss(0, 0.016) for _ in range(3)]), 0.017, 0.4, 2 + (i % 3 == 0))
+    me = bpy.data.meshes.new("geraniums")
+    me.from_pydata(verts, [], faces)
+    for m in leaf + petal:
+        me.materials.append(m)
+    me.polygons.foreach_set("material_index", mats)
+    o = bpy.data.objects.new("geraniums", me)
+    bpy.context.scene.collection.objects.link(o)
+    parts.append(o)
     export(parts, "window")
-    shutter = mat("shutter", (0.12, 0.3, 0.2), 0.6)
-    parts = [box((0.8, 0.05, 1.5), (0.4, 0, 0.75), shutter, bevel=0.01)]
-    for k in range(9):
-        parts.append(box((0.7, 0.07, 0.05), (0.4, -0.03, 0.12 + k * 0.155), shutter, rot=(0.4, 0, 0), bevel=0.005))
+    shutter = mat("shutter", (0.12, 0.3, 0.2), 0.6)     # a louvred leaf: stiles, rails, two banks of slats
+    parts = [box((0.07, 0.045, 1.5), (x, 0, 0.75), shutter, bevel=0.004) for x in (0.035, 0.765)]
+    parts += [box((0.66, 0.045, 0.09), (0.4, 0, z), shutter, bevel=0.004) for z in (0.045, 0.75, 1.455)]
+    parts.append(box((0.66, 0.004, 1.4), (0.4, 0.018, 0.75), shutter))
+    for z0 in (0.125, 0.83):
+        for k in range(9):
+            parts.append(box((0.66, 0.085, 0.01), (0.4, -0.004, z0 + k * 0.069), shutter, rot=(0.75, 0, 0)))
     export(parts, "shutter")  # hinged at x = 0
 
 
@@ -247,13 +277,17 @@ def bowl():
     parts.append(box((6.1, 1.7, 0.12), (0, 0, 0.06), rim, bevel=0.03))
     parts.append(box((5.9, 1.5, 0.22), (0, 0, 0.23), sand, bevel=0.05))
     rnd = random.Random(3)
-    pebble = [mat("pebble_%d" % i, c, 0.35, coat=0.6) for i, c in enumerate(
-        [(0.85, 0.3, 0.3), (0.3, 0.5, 0.85), (0.95, 0.85, 0.4), (0.4, 0.75, 0.45), (0.92, 0.9, 0.86), (0.35, 0.3, 0.3)])]
-    for i in range(110):
-        x = rnd.uniform(-2.8, 2.8)
-        y = rnd.uniform(-0.65, 0.65)
-        parts.append(sphere(rnd.uniform(0.06, 0.11), (x, y, 0.36), pebble[rnd.randrange(len(pebble))], (1.2, 1.0, 0.6), 8, 5,
-                            (0, 0, rnd.uniform(0, 3))))
+    pebble = [mat("pebble_%d" % i, c, 0.45) for i, c in enumerate(   # river stones
+        [(0.3, 0.2, 0.13), (0.2, 0.2, 0.2), (0.48, 0.4, 0.28), (0.1, 0.095, 0.09), (0.62, 0.58, 0.5), (0.34, 0.27, 0.22)])]
+    for i in range(330):
+        x, y = rnd.uniform(-2.88, 2.88), rnd.uniform(-0.7, 0.7)
+        r = rnd.uniform(0.025, 0.05) if i % 3 else rnd.uniform(0.06, 0.1)
+        o = sphere(r, (0, 0, 0), pebble[min(5, int(rnd.random() ** 1.3 * 6))], (1.25, 1.0, 0.62), 16, 10)
+        seed = Vector((rnd.uniform(0, 99), 0, 0))
+        for v in o.data.vertices:
+            v.co *= 1 + 0.3 * noise.noise(v.co / r * 0.9 + seed)
+        o.location, o.rotation_euler = (x, y, 0.33 + r * 0.35), (rnd.uniform(-0.3, 0.3), rnd.uniform(-0.3, 0.3), rnd.uniform(0, 6))
+        parts.append(o)
     export(parts, "bowl")
 
 

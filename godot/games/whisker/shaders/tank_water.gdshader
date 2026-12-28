@@ -22,7 +22,7 @@ float caustic(vec2 p) {
 
 void fragment() {
 	vec2 n = texture(t_wave, wp.xy * 0.22 + TIME * vec2(0.01, 0.016)).rg - 0.5;
-	vec2 uv = SCREEN_UV + n * 0.006;
+	vec2 uv = SCREEN_UV + n * 0.012;
 	float raw = texture(t_depth, uv).r;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	vec4 far = INV_PROJECTION_MATRIX * vec4(vec3(uv, raw) * 2.0 - 1.0, 1.0);

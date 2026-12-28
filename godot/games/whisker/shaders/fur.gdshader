@@ -14,6 +14,7 @@ uniform float root = 0.58;                  // how dark it is between the hairs
 uniform float clump = 1.0;                  // how much the coat parts into locks
 uniform float coated = 0.0;                 // 1: the coat is a picture (t_coat), the vertex colours only shade it
 uniform vec3 dye = vec3(1.0);
+uniform float blush = 0.5;
 uniform float bleach = 0.0;                 // how far a coloured coat is taken to white
 uniform sampler2D t_coat : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D t_strand : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -62,11 +63,13 @@ void fragment() {
 	}
 	vec3 c = pow(clamp(tint, vec3(0.001), vec3(1.0)), vec3(1.1));   // (multisampling can carry a colour past its ends)
 	if (coated > 0.5) {
-		vec3 hair = texture(t_coat, UV).rgb;
+		vec3 hair = texture(t_coat, UV + (vec2(slow.r, slow.b) * 0.006 + (s - 0.5) * vec2(0.004, 0.006)) * (1.0 - far)).rgb;   // hairs of one colour run into the next
 		float ginger = smoothstep(0.12, 0.45, (hair.r - hair.b) / max(hair.r, 0.01));
-		hair = mix(min(hair, vec3(0.7)), vec3(0.7, 0.68, 0.64) * (0.85 + 0.35 * dot(hair, vec3(0.33))), bleach * max(ginger, 0.8));
-		c *= hair * mix(vec3(1.28, 1.24, 1.18), dye, ginger * (1.0 - bleach)) * mix(1.0, 0.78, bleach);
+		hair = mix(min(hair, vec3(0.7)), vec3(0.69, 0.68, 0.665) * (0.85 + 0.35 * dot(hair, vec3(0.33))), bleach * max(ginger, 0.8));
+		c *= hair * mix(vec3(1.2, 1.17, 1.12), dye, ginger * (1.0 - bleach)) * mix(1.0, 0.78, bleach);
 	}
+	c *= mix(vec3(1.0), vec3(1.0, 0.76, 0.7), blush * smoothstep(0.35, 0.9, -on.y));      // skin through the thin hair below
+	c *= 1.0 + 0.16 * (s - 0.5) * (1.0 - far);
 	float grey = dot(c, vec3(0.33));
 	c = mix(c, vec3(grey) * vec3(1.05, 1.0, 0.92), 0.22 * (1.0 - locks));
 	ALBEDO = c * (0.86 + 0.22 * locks) * mix(mix(root, 0.85, far), 1.0, sqrt(max(shell, 0.0)));
