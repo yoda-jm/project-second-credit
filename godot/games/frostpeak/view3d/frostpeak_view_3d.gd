@@ -352,8 +352,8 @@ func _flag(pos: Vector3, cols: Array, size := Vector2(2.0, 1.3), yaw := 0.0) -> 
 	var flag := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
 	pm.size = size
-	pm.subdivide_width = 12
-	pm.subdivide_depth = 4
+	pm.subdivide_width = 20
+	pm.subdivide_depth = 6
 	pm.orientation = PlaneMesh.FACE_Z
 	flag.mesh = pm
 	var fm := ShaderMaterial.new()
@@ -502,7 +502,7 @@ func _build_world() -> void:
 	_env = env
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
-	Look.sky_ambient(env, Color(0.66, 0.75, 0.92), 0.5)
+	Look.sky_ambient(env, Color(0.66, 0.75, 0.92), 1.8 if Look.compat() else 0.5)   # (compatibility: no bounced light)
 	if not Look.compat():  # part sky, part a neutral fill: blue shadows on the snow, but not ink-blue
 		env.ambient_light_color = Color(0.78, 0.8, 0.86)
 		env.ambient_light_sky_contribution = 0.55
@@ -531,7 +531,7 @@ func _build_world() -> void:
 	env.fog_sky_affect = 0.4
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 1.08
-	env.adjustment_contrast = 1.12
+	env.adjustment_contrast = 1.0 if Look.compat() else 1.12
 	env.adjustment_color_correction = _grade()
 	var we := WorldEnvironment.new()
 	we.environment = env
@@ -551,7 +551,7 @@ func _build_world() -> void:
 	_sun.light_angular_distance = 0.0  # (a width here speckles the half-shadows)
 	_sun.shadow_enabled = true
 	_sun.shadow_bias = 0.03
-	_sun.shadow_normal_bias = 0.9
+	_sun.shadow_normal_bias = 1.7   # the sun is low: less, and the snow shows the map as a weave
 	_sun.shadow_blur = 1.4
 	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	_sun.directional_shadow_blend_splits = true

@@ -44,7 +44,7 @@ void vertex() {
 	by = cross(bz, bx);
 	size = h * 1.04;
 	vec3 w = mid + bx * VERTEX.x * size * 0.5 * length(MODEL_MATRIX[0].xyz) / k + by * VERTEX.y * size;
-	seen = near_cut > 0.0 && !IN_SHADOW_PASS ? smoothstep(near_cut - 1.5, near_cut + 1.5, dist) : 1.0;
+	seen = near_cut > 0.0 && !IN_SHADOW_PASS ? smoothstep(near_cut - 0.7, near_cut + 0.7, distance(INV_VIEW_MATRIX[3].xyz, o + vec3(0.0, k * 5.5, 0.0))) : 1.0;
 	if (seen <= 0.0) {
 		w = o;
 	}
@@ -64,8 +64,8 @@ void fragment() {
 	float lod = clamp(log2(max(px.x, px.y)) * 0.25, 0.0, 1.0);
 	float cut = mix(0.42, 0.16, lod);
 	float a = c.a;
-	if (seen < 1.0 && fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))) > seen) {
-		a = 0.0;
+	if (seen < 1.0 && fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))) < 1.0 - seen) {    // the pixels the full tree leaves (an alpha of 0 here would be smoothed to a half)
+		discard;
 	}
 	ALPHA = a;
 	ALPHA_SCISSOR_THRESHOLD = cut;

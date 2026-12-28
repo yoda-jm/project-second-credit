@@ -84,7 +84,7 @@ void fragment() {
 		col = mix(col, vec3(0.86), over(v - 0.70 + abs(uv.x - 0.5) * 0.12));
 		col = mix(col, accent.rgb, over(v - 0.745 + abs(uv.x - 0.5) * 0.12));
 		col = mix(col, vec3(0.86), over(0.10 - v));
-		col = mix(col, vec3(0.92), word(vec2(1.0 - (v - 0.44) / 0.24, (uv.x - 0.16) / 0.68)));
+		col = mix(col, vec3(0.92), word(vec2((v - 0.44) / 0.24, (uv.x - 0.16) / 0.68)));
 		col *= mix(1.0, 0.75, over(abs(uv.x - 0.5) - 0.47));
 	}
 	float scratch = smoothstep(0.62, 0.8, d.b);

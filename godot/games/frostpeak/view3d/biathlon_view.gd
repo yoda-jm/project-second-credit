@@ -109,7 +109,7 @@ func _init(view: FrostpeakView3D, vn: FrostpeakBiathlon) -> void:
 		return venue.height(w.x, w.z) - frame.origin.y)
 	# snow kicked up behind the skis
 	_spray = GPUParticles3D.new()
-	_spray.amount = 60
+	_spray.amount = 260
 	_spray.lifetime = 0.7
 	var pm := ParticleProcessMaterial.new()
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
@@ -119,14 +119,14 @@ func _init(view: FrostpeakView3D, vn: FrostpeakBiathlon) -> void:
 	pm.initial_velocity_min = 1.0
 	pm.initial_velocity_max = 2.5
 	pm.gravity = Vector3(0, -4, 0)
-	pm.scale_min = 0.571
+	pm.scale_min = 0.25
 	pm.scale_max = 1.43
 	pm.scale_curve = _curve_tex(Fx.size_curve(true))
 	_spray.process_material = pm
 	var q := QuadMesh.new()
-	q.size = Vector2(0.14, 0.14)
+	q.size = Vector2(0.075, 0.05)
 	_spray.draw_pass_1 = q
-	_spray.material_override = Fx.material("soft", Color(1, 1, 1, 0.55))
+	_spray.material_override = Fx.material("soft", Color(1, 1, 1, 0.3))
 	_spray.position = Vector3(0, 0.05, -0.4)
 	_spray.emitting = false
 	athlete.add_child(_spray)

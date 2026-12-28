@@ -20,7 +20,7 @@ float h1(vec2 p) {
 void vertex() {
 	vec3 o = MODEL_MATRIX[3].xyz;
 	float dist = distance(INV_VIEW_MATRIX[3].xyz, o + vec3(0.0, length(MODEL_MATRIX[1].xyz) * 5.5, 0.0));
-	seen = 1.0 - smoothstep(far_cut - 1.5, far_cut + 1.5, dist);
+	seen = 1.0 - smoothstep(far_cut - 0.7, far_cut + 0.7, dist);
 	float r = length(VERTEX.xz);
 	deep = smoothstep(0.0, 1.0, r / max(0.3, 2.3 * (1.0 - VERTEX.y / 12.0)));
 	// the boughs stir a little in the wind
@@ -35,7 +35,7 @@ void vertex() {
 void fragment() {
 	vec4 c = texture(t_col, UV);
 	if (fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))) >= seen) {
-		c.a = 0.0;
+		discard;
 	}
 	if (!bark) {
 		ALPHA = c.a;

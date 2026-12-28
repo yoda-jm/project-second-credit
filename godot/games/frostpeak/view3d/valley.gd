@@ -239,6 +239,8 @@ func _build_floor() -> void:
 	for i in n:
 		for k in n:
 			var a := i * (n + 1) + k
+			if Vector2(size * ((i + 0.5) / n - 0.5), size * ((k + 0.5) / n - 0.5)).length() > INNER + 16.0:
+				continue     # the mountains have it from here
 			for idx in [a, a + n + 2, a + 1, a, a + n + 1, a + n + 2]:
 				st.add_index(idx)
 	st.generate_normals()

@@ -118,7 +118,7 @@ static func forest(into: Node3D, xforms: Array[Transform3D], seed: int, close: b
 		if vis_end > 0.0:
 			far.visibility_range_end = vis_end
 		into.add_child(far)
-		if ground.is_valid():
+		if ground.is_valid() and not Look.compat():   # (that renderer draws them black)
 			_shade(into, mm, box, ground, sun)
 		if not close:
 			continue
@@ -144,6 +144,7 @@ static func forest(into: Node3D, xforms: Array[Transform3D], seed: int, close: b
 static func _shade(into: Node3D, trees: MultiMesh, box: AABB, ground: Callable, sun: Vector3) -> void:
 	var away := Vector3(-sun.x, 0.0, -sun.z).normalized()
 	var stretch := Vector2(sun.x, sun.z).length() / sun.y
+	var along := into.transform.basis.inverse() * away     # as `into` lies (the jump hill is turned)
 	if not _made.has("shade"):
 		var m := _shader("tree_shade")
 		m.set_shader_parameter("t_col", load(T + "spruces_col.webp"))
@@ -156,15 +157,25 @@ static func _shade(into: Node3D, trees: MultiMesh, box: AABB, ground: Callable, 
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
+	mm.use_colors = true
 	mm.mesh = _made["shade"]
 	mm.instance_count = trees.instance_count
+	var crowd := {}
+	for i in trees.instance_count:
+		var o := trees.get_instance_transform(i).origin
+		var c := Vector2i(floori(o.x / 14.0), floori(o.z / 14.0))
+		crowd[c] = int(crowd.get(c, 0)) + 1
 	for i in trees.instance_count:
 		var t := trees.get_instance_transform(i)
+		var n := int(crowd[Vector2i(floori(t.origin.x / 14.0), floori(t.origin.z / 14.0))])
+		mm.set_instance_color(i, Color(1.0 / (1.0 + 0.9 * (n - 1)), 0, 0))
 		var long := t.basis.y.length() * 11.5 * stretch
 		var g := [0.0, 0.0, 0.0, 0.0]
 		for k in 4:
-			var p := t.origin + away * long * (k + 1) * 0.25
+			var p := t.origin + along * long * (k + 1) * 0.25
 			g[k] = float(ground.call(p.x, p.z)) - t.origin.y
+		if g[3] < -0.6 * long / stretch or g[1] < -0.35 * long / stretch:     # a slope turned from the sun: in shade already
+			mm.set_instance_color(i, Color(0, 0, 0))
 		mm.set_instance_transform(i, t)
 		mm.set_instance_custom_data(i, Color(g[0], g[1], g[2], g[3]))
 	var mi := MultiMeshInstance3D.new()
@@ -454,3 +465,24 @@ static func part(name: String) -> Material:
 	if NAMES.has(name):
 		return surface(NAMES[name][0], NAMES[name][1])
 	return null
+
+
+## The launcher's floating objects: the same surfaces, fixed to the model instead of the world, for these tumble.
+static func dress(root: Node, name := "") -> void:
+	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		if name == "bobsled":
+			_paint_bob(mi, Color(0.72, 0.05, 0.06), Color(0.08, 0.16, 0.5), 7)
+			continue
+		for i in mi.mesh.get_surface_count():
+			var src := mi.mesh.surface_get_material(i)
+			var id := src.resource_name.get_slice(".", 0) if src else ""
+			var m: Material = null
+			if id == "snow":
+				m = _plain(Color(0.86, 0.89, 0.93), 0.8)
+			else:
+				m = part(id)
+				if NAMES.has(id):
+					m = m.duplicate()
+					(m as ShaderMaterial).set_shader_parameter("world", false)
+			if m:
+				mi.set_surface_override_material(i, m)

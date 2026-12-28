@@ -47,7 +47,7 @@ void fragment() {
 	// near: the grain; from a few metres on: ripples; far: drifts
 	float fine = 1.0 - smoothstep(10.0, 45.0, dist);
 	float mid = 1.0 - smoothstep(60.0, 260.0, dist);
-	vec2 s = (a.rg - 0.5) * 1.5 * fine + (b.rg - 0.5) * mix(0.5, 2.0, patchy) * mid + (far_b.rg - 0.5) * mix(1.3, 0.7, smoothstep(80.0, 400.0, dist));
+	vec2 s = (a.rg - 0.5) * 1.5 * fine + (b.rg - 0.5) * mix(0.4, 1.5, patchy) * mid + (far_b.rg - 0.5) * mix(0.9, 0.45, smoothstep(80.0, 400.0, dist));
 	s = mix(s, (k.rg - 0.5) * 1.1 * fine + (b.rg - 0.5) * 0.35 * mid, rolled) * (bump_scale / 0.35);
 	float hollow = mix(mix(0.55, a.b, fine) * 0.4 + b.b * 0.35 + far_b.b * 0.25, k.b * 0.6 + 0.3, rolled);
 	vec3 col = mix(shade, tint, smoothstep(0.1, 0.75, hollow * 0.7 + broad * 0.5));

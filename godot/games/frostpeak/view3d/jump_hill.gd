@@ -277,6 +277,8 @@ func _inrun() -> void:
 		var w1: float = s * (WALL + 0.16)
 		_sweep([Vector2(w0, -0.08), Vector2(w0, 0.78), Vector2(w1, 0.78), Vector2(w1, -0.08)] as Array[Vector2], a0, a1, wall, true)
 		_sweep([Vector2(w0 - s * 0.02, 0.78), Vector2(w0 - s * 0.02, 0.86), Vector2(w1 + s * 0.02, 0.86), Vector2(w1 + s * 0.02, 0.78)] as Array[Vector2], a0, a1, white, true)
+		# (a thicker foot for the shadow map alone, or sun leaks in under the wall)
+		_sweep([Vector2(w0 + s * 0.06, -0.5), Vector2(w0 + s * 0.06, 0.6), Vector2(w1 + s * 0.45, 0.6), Vector2(w1 + s * 0.45, -0.5)] as Array[Vector2], a0, a1, wall, true).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 		# snow swept against the foot of the walls, their panels joined under steel straps
 		_sweep([Vector2(w0 - s * 0.34, -0.035), Vector2(w0 - s * 0.16, 0.0), Vector2(w0 - s * 0.05, 0.07), Vector2(w0 + s * 0.01, 0.13)] as Array[Vector2], a0, a1, bed)
 		var at := a0 + 1.0
@@ -287,7 +289,7 @@ func _inrun() -> void:
 	# two box girders under the deck, and the stair down the left side with its railing
 	for s in [-1.0, 1.0]:
 		_sweep([Vector2(s * 2.35, -0.6), Vector2(s * 2.35, -2.0), Vector2(s * 1.75, -2.0), Vector2(s * 1.75, -0.6)] as Array[Vector2], a0, a1 - 8.0, steel, true, 2.0)
-	_sweep([Vector2(-4.0, -0.4), Vector2(-2.7, -0.4), Vector2(-2.7, -0.55), Vector2(-4.0, -0.55)] as Array[Vector2], a0, a1 - 6.0, steel, true)
+	_sweep([Vector2(-4.0, -0.62), Vector2(-2.7, -0.62), Vector2(-2.7, -0.77), Vector2(-4.0, -0.77)] as Array[Vector2], a0, a1 - 6.0, steel, true)
 	_sweep([Vector2(-4.02, 1.05), Vector2(-3.98, 1.05), Vector2(-3.98, 1.0), Vector2(-4.02, 1.0)] as Array[Vector2], a0, a1 - 6.0, steel, true)
 	var steps: Array[Transform3D] = []
 	var posts: Array[Transform3D] = []
@@ -295,7 +297,7 @@ func _inrun() -> void:
 	var a := a0
 	while a < a1 - 6.0:
 		var th := SkiHill.inrun_angle(a)
-		var p := inrun_at(a, -3.35, -0.4)
+		var p := inrun_at(a, -3.35, -0.62)
 		steps.append(Transform3D(Basis.IDENTITY.scaled(Vector3(0.3, 0.02 + 0.3 * tan(th), 1.3)), p + Vector3(0, 0.15 * tan(th), 0)))
 		a += 0.3 / cos(th)
 	a = a0
@@ -736,7 +738,7 @@ func _trees() -> void:
 		if (trees.size() + near.size()) % 13 == 0:
 			rocks.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.8, 2.2)), p + Vector3(3.0, -0.3, 0)))
 	v._into = root
-	v._forest(trees, 8, false)
+	v._forest(trees, 8, false, 1400.0, terrain_y)
 	v._forest(near, 9, true)
-	v._forest_far(far)
+	v._forest_far(far, terrain_y)
 	v._multi("boulder", rocks)

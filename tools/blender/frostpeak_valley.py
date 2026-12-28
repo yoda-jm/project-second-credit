@@ -210,24 +210,66 @@ def gondola_station():
 
 
 def snowcat():
-    """A piste basher: a red body and cab on wide tracks, a front blade and the tiller behind."""
+    """A piste basher: cleated rubber tracks round five wheels, a sloping glass cab, an engine deck with its grille, the
+    blade in front (towards -Y) and the tiller behind, lamps on a bar over the roof."""
     red = mat("snowcat_red", (0.78, 0.12, 0.1), 0.45, 0.2, coat=0.6)
     rubber = mat("track", (0.12, 0.12, 0.13), 0.9)
+    lens = mat("flood_lamp", (1.0, 0.97, 0.9), 0.3)
     k = Kit()
+
+    def slab(m, secs, smooth=False):           # sections (y, half width, bottom, top, half width at the top), corners cut
+        k.rings(m, [[(-w, y, lo + 0.08), (-w + 0.08, y, lo), (w - 0.08, y, lo), (w, y, lo + 0.08), (t, y, hi - 0.1), (t - 0.12, y, hi), (-t + 0.12, y, hi), (-t, y, hi - 0.1)]
+                    for y, w, lo, hi, t in secs], smooth=smooth)
     for s in (-1, 1):
-        k.box(rubber, (s * 1.6, 0, 0.55), (1.3, 5.2, 1.1))
-        for i in range(4):
-            k.tube(DARK_STEEL, (s * 1.0, -1.8 + i * 1.2, 0.55), (s * 2.2, -1.8 + i * 1.2, 0.55), 0.45, segs=12)
-    k.box(red, (0, 0.4, 1.6), (2.6, 4.4, 1.2))
-    k.box(red, (0, -0.9, 2.8), (2.4, 2.2, 1.3))
-    k.box(WINDOW, (0, -2.02, 2.85), (2.2, 0.05, 1.0))
+        n = 64                                  # the belt: a flat run below, lifted at both ends
+        path = []
+        for i in range(n):
+            q = i / n * math.tau
+            c, z = math.cos(q), math.sin(q)
+            path.append((2.75 * math.copysign(abs(c) ** 0.55, c), 0.62 + (0.56 if z > 0 else 0.6) * math.copysign(abs(z) ** 0.7, z)))
+        for i in range(n):
+            (y0, z0), (y1, z1) = path[i], path[(i + 1) % n]
+            k.bar(rubber, (s * 1.72, y0, z0), (s * 1.72, y1, z1), 1.25, 0.05)
+            if i % 2 == 0:
+                d = math.hypot(y0, z0 - 0.62) or 1
+                k.box(DARK_STEEL, (s * 1.72, y0 + y0 / d * 0.05, z0 + (z0 - 0.62) / d * 0.05), (1.3, 0.05, 0.09), rx=math.atan2(z1 - z0, y1 - y0))
+        for i in range(5):
+            y = -1.9 + i * 0.95
+            k.tube(rubber, (s * 1.2, y, 0.55), (s * 2.28, y, 0.55), 0.42, segs=20)
+            k.tube(STEEL, (s * 2.26, y, 0.55), (s * 2.31, y, 0.55), 0.22, segs=14)
+        k.box(red, (s * 1.62, 0.2, 1.36), (1.2, 4.6, 0.07))        # mudguards
+    slab(DARK_STEEL, [(-2.5, 1.0, 0.45, 1.2, 1.0), (2.6, 1.0, 0.45, 1.2, 1.0)])
+    slab(red, [(-2.55, 1.0, 1.05, 1.5, 0.95), (-2.1, 1.15, 1.05, 1.75, 1.1), (0.3, 1.2, 1.05, 1.8, 1.15), (0.5, 1.2, 1.05, 2.15, 1.05), (2.4, 1.15, 1.05, 2.0, 1.0), (2.65, 1.1, 1.05, 1.8, 0.95)])
+    for i in range(7):
+        k.box(DARK_STEEL, (0, 0.95 + i * 0.18, 2.13 - i * 0.012), (1.5, 0.07, 0.04))
+        for s in (-1, 1):
+            k.box(DARK_STEEL, (s * 1.16, 0.95 + i * 0.18, 1.62), (0.06, 0.09, 0.42))
+    k.tube(STEEL, (0.8, 2.2, 1.9), (0.8, 2.2, 2.9), 0.07, segs=10)
+    # the cab: glass all round between dark posts, the screen leaning back
+    slab(WINDOW, [(-2.12, 0.98, 1.72, 1.86, 0.98), (-1.42, 1.02, 1.72, 2.9, 0.92), (0.22, 1.02, 1.72, 2.9, 0.92)])
+    slab(red, [(-1.62, 0.96, 2.86, 3.02, 0.9), (0.34, 0.98, 2.86, 3.04, 0.92)])
     for s in (-1, 1):
-        k.box(WINDOW, (s * 1.22, -0.9, 2.85), (0.05, 1.8, 0.9))
-    k.box(mat("beacon", (1.0, 0.55, 0.1), 0.3, emit=3.0), (0, -0.9, 3.55), (0.3, 0.3, 0.15))
-    k.box(DARK_STEEL, (0, -3.4, 0.7), (4.6, 0.3, 1.1), rx=0.2)  # the blade
-    k.box(red, (0, -3.2, 0.9), (4.4, 0.1, 0.8), rx=0.2)
-    k.box(DARK_STEEL, (0, 3.4, 0.6), (4.2, 1.4, 0.7))  # the tiller
-    k.box(SNOW, (0, -3.6, 0.35), (4.4, 0.8, 0.5))
+        k.bar(DARK_STEEL, (s * 0.98, -2.14, 1.78), (s * 0.9, -1.44, 2.92), 0.08)
+        for y in (-0.72, 0.22):
+            k.bar(DARK_STEEL, (s * 1.03, y, 1.72), (s * 0.93, y, 2.92), 0.08)
+        k.bar(DARK_STEEL, (s * 1.0, -1.6, 2.3), (s * 1.5, -1.75, 2.35), 0.04)
+        k.box(DARK_STEEL, (s * 1.52, -1.76, 2.35), (0.2, 0.06, 0.36))
+        for x in (0.3, 0.72):
+            k.box(DARK_STEEL, (s * x, -1.5, 3.12), (0.26, 0.14, 0.18))
+            k.box(lens, (s * x, -1.58, 3.12), (0.21, 0.02, 0.13))
+        k.box(lens, (s * 0.7, -2.58, 1.32), (0.3, 0.03, 0.16))
+        k.bar(DARK_STEEL, (s * 0.7, -2.4, 0.7), (s * 0.8, -3.5, 0.75), 0.16)
+    k.bar(DARK_STEEL, (0.25, -1.98, 2.0), (-0.45, -1.62, 2.55), 0.025)
+    k.tube(mat("beacon", (1.0, 0.55, 0.1), 0.3), (0, -0.4, 3.03), (0, -0.4, 3.22), 0.09, segs=12)
+    prof = [(-3.42, 1.28), (-3.55, 1.0), (-3.6, 0.7), (-3.55, 0.4), (-3.74, 0.16)]     # the blade, curved, wings forward
+    for x0, x1, f0, f1 in ((-2.7, -2.0, -0.45, 0.0), (-2.0, 2.0, 0.0, 0.0), (2.0, 2.7, 0.0, -0.45)):
+        k.rings(red, [[(x, y + f, z) for y, z in prof] + [(x, y + f + 0.07, z) for y, z in reversed(prof)] for x, f in ((x0, f0), (x1, f1))], smooth=False)
+        k.bar(STEEL, (x0, prof[-1][0] + f0, 0.14), (x1, prof[-1][0] + f1, 0.14), 0.05, 0.12)
+    k.tube(DARK_STEEL, (-2.4, 3.5, 0.5), (2.4, 3.5, 0.5), 0.34, segs=18)       # the tiller and its comb
+    for s in (-0.7, 0.7):
+        k.bar(DARK_STEEL, (s, 2.5, 1.0), (s, 3.5, 0.7), 0.14)
+    k.box(rubber, (0, 3.98, 0.2), (4.9, 0.7, 0.05), rx=-0.25)
+    k.box(SNOW, (0, -3.9, 0.12), (4.6, 0.7, 0.3))
     export(k.obj(), "snowcat")
 
 

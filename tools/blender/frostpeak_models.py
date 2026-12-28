@@ -1,5 +1,4 @@
-"""Props for game 5 (Frostpeak Games): podium on a medal stage, flagpole, spectators (tinted per instance), snowy
-pine and spruce, torch cauldron, floodlight mast, finish arch, start gate, grandstand section and its end wall,
+"""Props for game 5 (Frostpeak Games): podium on a medal stage, flagpole, torch cauldron, floodlight mast, finish arch, start gate, grandstand section and its end wall,
 scoreboard, TV camera tower, judges' tower, the jump's start house and the four-man bobsled (its push handles and
 brake lever apart, so the game can move them). Deterministic; output
 CC BY-SA 4.0;
@@ -8,8 +7,7 @@ Run: blender -b --factory-startup -P tools/blender/frostpeak_models.py -- godot/
 (names: the functions below to run, e.g. bobsled; all when none are given)
 1 unit = 1 m, Z up in Blender, fronts face -Y. The ice oval and the jump hill are built by the game from the
 events' own geometry, so what you see is what the physics uses.
-Materials the game recolours or replaces by name: "coat" (spectator, instance colour), "hat" and "scarf" (instance
-custom colour), "face" (skin tones), "pine_needles" (snow-on-branches shader).
+The game replaces the materials by name with photographed surfaces (view3d/frost_photo.gd).
 """
 import bpy, bmesh, math, os, sys, random
 from mathutils import Matrix, Vector
@@ -234,100 +232,6 @@ def flagpole():
     k.ball(mat("pole_ball", (1.0, 0.8, 0.3), 0.3, 1.0), (0, 0, 8.06), 0.09)
     k.tube(mat("halyard", (0.9, 0.9, 0.9), 0.8), (0.07, 0, 0.9), (0.07, 0, 7.95), 0.008, segs=4)
     export(k.obj(), "flagpole")
-
-
-def _person(k, coat, face, dark, hat, scarf, boots, pose):
-    """One spectator in a padded coat, trousers, boots, a scarf and a bobble hat. pose: "cheer" (arms up), "clap"
-    (hands together in front), "flag" (one arm up holding a small flag on a stick)."""
-    for s in (-1, 1):  # legs and boots
-        k.tube(dark, (0.1 * s, 0, 0.1), (0.1 * s, 0, 0.8), 0.075, 0.085, 8)
-        k.ball(boots, (0.1 * s, -0.04, 0.07), 0.08, (0.9, 1.4, 0.7), 8, 5)
-    # the coat: a padded loft from hip to shoulder, a little wider at the chest
-    rings = []
-    for z, rx, ry in ((0.72, 0.19, 0.14), (0.82, 0.21, 0.15), (1.0, 0.22, 0.16), (1.18, 0.23, 0.16), (1.32, 0.21, 0.14), (1.4, 0.12, 0.09)):
-        rings.append([(rx * math.cos(2 * math.pi * i / 10), ry * math.sin(2 * math.pi * i / 10), z) for i in range(10)])
-    k.rings(coat, rings)
-    k.box(dark, (0, -0.155, 1.05), (0.025, 0.02, 0.6))  # the zip
-    # scarf round the neck, one end hanging down the front
-    k.tube(scarf, (0, 0, 1.36), (0, 0, 1.46), 0.1, 0.085, 10)
-    k.box(scarf, (0.07, -0.13, 1.2), (0.09, 0.03, 0.3), rx=-0.15)
-    k.ball(face, (0, -0.01, 1.56), 0.115, (0.9, 0.95, 1.05), 12, 8)
-    k.ball(face, (0, -0.12, 1.55), 0.022, (0.9, 1, 1), 6, 4)  # nose
-    # hat with a folded brim and a bobble
-    k.tube(hat, (0, 0.005, 1.58), (0, 0.005, 1.7), 0.118, 0.1, 12)
-    k.tube(scarf, (0, 0.005, 1.58), (0, 0.005, 1.63), 0.122, 0.122, 12)
-    k.ball(scarf, (0, 0.01, 1.76), 0.055, (1, 1, 1), 8, 5)
-    glove = dark
-    for s in (-1, 1):
-        sh = Vector((0.23 * s, 0, 1.32))
-        if pose == "cheer" or (pose == "flag" and s > 0):
-            el = sh + Vector((0.12 * s, -0.02, 0.26))
-            hd = el + Vector((0.02 * s, -0.03, 0.28))
-        elif pose == "clap":
-            el = sh + Vector((0.04 * s, -0.2, -0.2))
-            hd = Vector((0.03 * s, -0.36, 1.2))
-        else:
-            el = sh + Vector((0.06 * s, 0.02, -0.28))
-            hd = el + Vector((0.0, -0.08, -0.26))
-        k.tube(coat, sh, el, 0.07, 0.065, 8)
-        k.tube(coat, el, hd, 0.062, 0.055, 8)
-        k.ball(glove, hd, 0.05, (1, 1, 1), 8, 5)
-        if pose == "flag" and s > 0:
-            k.tube(DARK_STEEL, hd - Vector((0, 0, 0.1)), hd + Vector((0, 0, 0.55)), 0.01, segs=4)
-            k.box(hat, hd + Vector((-0.2, 0, 0.42)), (0.4, 0.01, 0.26))
-
-
-def spectator():
-    """Three spectator poses; the game tints the coat (instance colour), hat and scarf (instance custom) per person."""
-    coat = mat("coat", (1, 1, 1), 0.85)
-    face = mat("face", (0.92, 0.72, 0.58), 0.6)
-    dark = mat("trousers", (0.13, 0.13, 0.17), 0.85)
-    hat = mat("hat", (1, 1, 1), 0.9)
-    scarf = mat("scarf", (1, 1, 1), 0.9)
-    boots = mat("spectator_boots", (0.2, 0.14, 0.1), 0.7)
-    for name, pose in (("spectator", "cheer"), ("spectator_clap", "clap"), ("spectator_flag", "flag")):
-        k = Kit()
-        _person(k, coat, face, dark, hat, scarf, boots, pose)
-        export(k.obj(), name)
-
-
-def _tree(k, needles, trunk, height, tiers, spread, rng, slender=1.0):
-    """A conifer of drooping tiers: each tier a jagged skirt of branch tips (flat on top, where the snow lies, and
-    steep at the tips), smaller towards the top, with a crooked leader."""
-    k.tube(trunk, (0, 0, 0), (0, 0, height * 0.35), 0.1 * spread, 0.07 * spread, 7)
-    for t in range(tiers):
-        f = t / (tiers - 1)
-        z = height * (0.18 + 0.74 * f)
-        r = spread * (1.0 - 0.82 * f) * (1.0 + rng.uniform(-0.08, 0.08))
-        h = height * 0.22 * (1.0 - 0.4 * f)
-        n = 14
-        ring_top, ring_mid, ring_tip, ring_under = [], [], [], []
-        rot = rng.uniform(0, 6.28)
-        for i in range(n):
-            a = rot + 2 * math.pi * i / n
-            tip = 1.0 if i % 2 == 0 else 0.72
-            tip *= 1.0 + rng.uniform(-0.12, 0.12)
-            ca, sa = math.cos(a) * slender, math.sin(a) * slender
-            ring_top.append((ca * r * 0.12, sa * r * 0.12, z + h))
-            ring_mid.append((ca * r * 0.62 * tip, sa * r * 0.62 * tip, z + h * 0.42 + rng.uniform(-0.05, 0.05)))
-            ring_tip.append((ca * r * tip, sa * r * tip, z - h * 0.08 * tip))
-            ring_under.append((ca * r * 0.35, sa * r * 0.35, z + h * 0.05))
-        k.rings(needles, [ring_under, ring_tip, ring_mid, ring_top], smooth=True)
-    k.tube(needles, (0, 0, height * 0.9), (rng.uniform(-0.05, 0.05), 0, height * 1.02), 0.08 * spread, 0.0, 6)
-
-
-def trees():
-    """Two conifers: a broad pine and a tall, slender spruce. Snow on the branches comes from the game's shader
-    (white where a surface faces up), so the same model sits in any light."""
-    needles = mat("pine_needles", (0.1, 0.26, 0.16), 0.85)
-    trunk = mat("bark", (0.3, 0.2, 0.14), 0.9)
-    rng = random.Random(7)
-    k = Kit()
-    _tree(k, needles, trunk, 5.2, 7, 1.7, rng)
-    export(k.obj(), "snowy_pine")
-    k = Kit()
-    _tree(k, needles, trunk, 7.0, 10, 1.15, rng, 1.0)
-    export(k.obj(), "snowy_spruce")
 
 
 def cauldron():
@@ -851,8 +755,6 @@ if __name__ == "__main__":  # frostpeak_valley.py imports the helpers above
         sys.exit(0)
     podium()
     flagpole()
-    spectator()
-    trees()
     cauldron()
     floodlight()
     finish_arch()

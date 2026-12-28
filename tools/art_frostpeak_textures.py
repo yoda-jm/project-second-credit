@@ -36,7 +36,8 @@ for name, scan, tint in (("cliff", "marble_cliff_01", (0.52, 0.53, 0.55)), ("cra
     g = flat(g, 90)
     c = np.clip((c / c.mean((0, 1)) - 1) * 0.22 + 1, 0, 2) * (g / g.mean())[..., None] * np.array(tint)
     Image.fromarray((np.clip(c, 0, 1) * 255).astype("uint8")).save(os.path.join(OUT, name + "_col.jpg"), quality=90)
-    Image.open(d + "_nor_gl_2k.jpg").convert("RGB").resize((1024, 1024), Image.LANCZOS).save(os.path.join(OUT, name + "_nrm.jpg"), quality=90)
+    if name == "cliff":
+        Image.open(d + "_nor_gl_2k.jpg").convert("RGB").resize((1024, 1024), Image.LANCZOS).save(os.path.join(OUT, name + "_nrm.jpg"), quality=90)
 
 
 # the sky: its sun turned to the middle of the picture, its disc taken down (the game has its own), the ground left to snow
@@ -161,7 +162,7 @@ if len(sys.argv) > 4:
 def surfaces():
     import glob, shutil
     games = os.path.join(os.path.dirname(os.path.dirname(OUT)), "..")
-    for game, names in (("tinplate", ("plank", "iron", "paint", "burlap", "pier")), ("lanternlinks", ("plaster", "stone"))):
+    for game, names in (("tinplate", ("plank", "iron", "burlap", "pier")), ("lanternlinks", ("plaster", "stone"))):
         for n in names:
             for k in ("col", "nrm", "rgh"):
                 shutil.copy(os.path.join(games, game, "art/textures", "%s_%s.jpg" % (n, k)), OUT)
@@ -173,3 +174,16 @@ def surfaces():
 
 
 surfaces()
+
+
+def slim():
+    """A lighter download: nothing on the buildings is seen from nearer than a few metres, and roughness needs less still."""
+    for n in os.listdir(OUT):
+        cap = 512 if n.endswith("_rgh.jpg") or n in ("skin_4.jpg", "tiles_nrm.jpg", "stone_col.jpg", "sheet_nrm.jpg", "plaster_nrm.jpg", "plaster_col.jpg") else 1024 if n.startswith(("plank", "pier")) and n.endswith(".jpg") else 0
+        if cap:
+            im = Image.open(os.path.join(OUT, n))
+            if im.size[0] > cap:
+                im.resize((cap, cap * im.size[1] // im.size[0]), Image.LANCZOS).save(os.path.join(OUT, n), quality=90)
+
+
+slim()

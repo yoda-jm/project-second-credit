@@ -88,22 +88,29 @@ def person(i):
     # the coat: down or cloth, quilted across, drawn in at the waist and cuffs
     c = b.mesh("coat", ~head & ~foot & (V[:, 2] > hem - 0.06) & (~hand | (V[:, 2] > 0.86)), coat)
     D._soften(c, 8, lambda p: p.z < 1.46)
-    def swell(p):
-        arm = abs(p.x) > 0.2
-        k = puff * (0.8 if arm else 1.0) * (0.55 if p.z > 1.45 else 1.0)
+    def swell(p, arm):
+        k = (puff * 1.25 + 0.012) * (0.8 if arm else 1.0) * (0.5 if p.z > 1.45 else 1.0)
         if not arm:
-            k += 0.024 * smoothstep(hem + 0.2, hem, p.z)
+            k += 0.034 * smoothstep(hem + 0.3, hem, p.z)
         if quilt:
-            k += 0.009 * (abs(math.sin(p.z * math.pi / (0.075 if not arm else 0.06))) ** 0.6 - 0.6)
-        k += 0.014 * noise.noise(Vector((p.x * 7, p.y * 7, p.z * 15)) + seed) * (0.35 + f(p))
+            k += 0.013 * (abs(math.sin(p.z * math.pi / (0.075 if not arm else 0.06))) ** 0.6 - 0.6)
+        k += 0.022 * noise.noise(Vector((p.x * 7, p.y * 7, p.z * 15)) + seed) * (0.35 + f(p))
         return k
-    D._swell(c, swell)
-    D._cut(c, lambda p: min(p.z - hem if abs(p.x) < 0.2 else 1.0, p.z - 0.9 if abs(p.x) > 0.2 else 1.0, 1.535 + p.y * 0.5 - p.z))
+    # sleeves and skirt are cut while they still hang apart, then the coat is filled out
+    of_arm = D.on_arm(c)
+    from mathutils.kdtree import KDTree
+    kd = KDTree(len(of_arm))
+    for q, v in enumerate(c.data.vertices):
+        kd.insert(v.co, q)
+    kd.balance()
+    arm_at = lambda p: of_arm[kd.find(p)[1]]
+    D._cut(c, lambda p: min(p.z - (0.9 if arm_at(p) else hem), 1.535 + p.y * 0.5 - p.z))
+    D._swell(c, lambda p: swell(p, arm_at(p)))
     dark = mk("seam", (0.05, 0.05, 0.055))
-    D._hem(c, 0.007, coat, "~body", lambda p: p.z < hem + 0.02 and abs(p.x) < 0.2)
+    D._hem(c, 0.007, dark, "~body", lambda p: p.z < hem + 0.045)
     D._hem(c, 0.010, coat, "~body", lambda p: p.z > 1.4)
     for X, sg in (("L", 1), ("R", -1)):
-        D._hem(c, 0.007, dark, "~arm." + X, lambda p: p.x * sg > 0.2)
+        D._hem(c, 0.007, dark, "~arm." + X, lambda p: p.x * sg > 0.1 and 0.86 < p.z < 1.0)
     ys = [(z, min((v.co.y for v in c.data.vertices if abs(v.co.x) < 0.03 and abs(v.co.z - z) < 0.025), default=-0.12)) for z in np.arange(hem + 0.02, 1.5, 0.05)]
     tube([(0, y - 0.002, z, 0.0045) for z, y in ys], "~body", dark, 6, 0.03)
     g = b.mesh("gloves", hand | (np.isin(bone, ["forearm.L", "forearm.R"]) & (V[:, 2] < 0.95)), glove)
@@ -120,11 +127,11 @@ def person(i):
     else:
         D._shell((0, cy + 0.004, ez), (hw * 0.94, hd + 0.003, hi[2] - ez + 0.004), hairc, lambda d: d.z + 0.55 * smoothstep(-0.1, 0.5, d.y) - 0.22, thick=0.004)
     if "beanie" in wear or "pompom" in wear:
-        D._shell((0, cy, ez + 0.012), (hw + 0.007, hd + 0.014, hi[2] - ez + 0.026), hat, lambda d: d.z - (0.16 - 0.3 * smoothstep(-0.2, 0.8, d.y)), thick=0.01, sq=2.15)
+        D._shell((0, cy, ez + 0.012), (hw + 0.013, hd + 0.022, hi[2] - ez + 0.036), hat, lambda d: d.z - (0.16 - 0.3 * smoothstep(-0.2, 0.8, d.y)), thick=0.01, sq=2.15)
         a = [(math.cos(q) * (hw + 0.014), cy + math.sin(q) * (hd + 0.021), ez + 0.034 - 0.038 * smoothstep(-0.2, 0.8, math.sin(q)), 0.012) for q in np.linspace(0, math.tau, 25)]
         tube(a, "head", hat, 8, 0.02, ell=(1.7, 0.7), lateral=(0, 0, 1))
         if "pompom" in wear:
-            s = sphere(0.034, (0, cy, hi[2] + 0.055), "head", hat, (1, 1, 0.9), 16, 12)
+            s = sphere(0.034, (0, cy, hi[2] + 0.065), "head", hat, (1, 1, 0.9), 16, 12)
     if "band" in wear:
         a = [(math.cos(q) * (hw + 0.008), cy + math.sin(q) * (hd + 0.012), ez + 0.05 - 0.05 * smoothstep(-0.2, 0.8, math.sin(q)), 0.02) for q in np.linspace(0, math.tau, 25)]
         tube(a, "head", hat, 8, 0.02, ell=(1.6, 0.35), lateral=(0, 0, 1))
@@ -174,6 +181,16 @@ def person(i):
         ev = mesh.evaluated_get(bpy.context.evaluated_depsgraph_get())
         me = bpy.data.meshes.new_from_object(ev); me.transform(Matrix.Scale(K, 4)); me.name = "P%d_%d" % (i, len(out)); me.use_fake_user = True
         out.append(me)
+    # threads caught between a sleeve and the skirt, drawn out as the arm lifts: cut them
+    rest = [v.co.copy() for v in mesh.data.vertices]
+    if all(len(me.vertices) == len(rest) for me in out):
+        bad = {f.index for me in out for f in me.polygons
+               if any((me.vertices[p].co - me.vertices[q].co).length > 0.05 + 2.2 * (rest[p] - rest[q]).length for p, q in f.edge_keys)}
+        for me in out:
+            bm = bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table()
+            bmesh.ops.delete(bm, geom=[bm.faces[q] for q in bad], context="FACES")
+            bm.to_mesh(me); bm.free()
+        print("FAN threads", len(bad))
     return out
 
 

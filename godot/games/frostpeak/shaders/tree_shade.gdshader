@@ -6,11 +6,13 @@ render_mode unshaded, blend_mul, depth_draw_never, cull_disabled, shadows_disabl
 uniform sampler2D t_col : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec3 away = vec3(1.0, 0.0, 0.0);   // where shadows fall, level
 uniform float stretch = 2.7;               // their length for a height of 1
-uniform vec3 dark : source_color = vec3(0.66, 0.71, 0.79);
+uniform vec3 dark : source_color = vec3(0.73, 0.755, 0.795);
 varying flat float row;
 varying float fade;
+varying flat float share;
 
 void vertex() {
+	share = COLOR.r;
 	vec3 o = MODEL_MATRIX[3].xyz;
 	float k = length(MODEL_MATRIX[1].xyz);
 	float t = 1.0 - UV.y;
@@ -29,5 +31,5 @@ void fragment() {
 	vec2 uv = (vec2(0.0, row) + clamp(UV, vec2(0.02), vec2(0.98))) / 8.0;
 	float a = smoothstep(0.1, 0.75, textureLod(t_col, uv, 1.5 + 2.5 * (1.0 - UV.y)).a);
 	a = max(a, smoothstep(0.9, 1.0, UV.y) * smoothstep(0.42, 0.1, abs(UV.x - 0.5)) * 0.7);
-	ALBEDO = mix(vec3(1.0), dark, a * fade);
+	ALBEDO = pow(mix(vec3(1.0), dark, a * fade), vec3(share));     // where shadows pile up each one gives less
 }

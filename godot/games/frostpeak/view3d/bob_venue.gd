@@ -503,7 +503,7 @@ func _dressing() -> void:
 		var top := wall_top(s, side)
 		var f := frame(s, side * (outer(s, side) + 0.5))
 		var base := f.origin
-		base.y = maxf(valley.height(base.x, base.z), top.y - 0.4)
+		base.y = valley.height(base.x, base.z) - 0.2
 		var h := top.y - base.y + 3.4
 		poles.append(Transform3D(Basis.IDENTITY.scaled(Vector3(0.07, h, 0.07)), base + Vector3(0, h * 0.5, 0)))
 		heads.append(Transform3D(f.basis.scaled(Vector3(0.9, 0.12, 0.3)), base + Vector3(0, h, 0) + f.basis.x * side * 0.4))

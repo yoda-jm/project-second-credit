@@ -32,6 +32,12 @@ def _swell(o, f):
         v.co = p + n * f(p)
 
 
+def on_arm(o):
+    """For each vertex: does it follow an arm rather than the trunk?"""
+    arm = {g.index for g in o.vertex_groups if g.name.split(".")[0] in ("arm", "forearm", "hand")}
+    return [sum(g.weight for g in v.groups if g.group in arm) > 0.5 for v in o.data.vertices]
+
+
 def _cut(o, field):
     """Cuts the mesh cleanly along field(point) = 0 and keeps the positive side (weights and UVs follow)."""
     bm = bmesh.new(); bm.from_mesh(o.data)
