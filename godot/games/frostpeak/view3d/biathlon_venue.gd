@@ -178,8 +178,7 @@ func _ribbon(pts: Array[Vector3], sides: Array[Vector3], widths: Array[float], a
 
 
 func _track() -> void:
-	var mat := ShaderMaterial.new()
-	mat.shader = load(FrostpeakView3D.SH + "track.gdshader")
+	var mat := FrostPhoto.snow({}, "track")
 	var pts: Array[Vector3] = []
 	var sides: Array[Vector3] = []
 	var widths: Array[float] = []

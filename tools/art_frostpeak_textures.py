@@ -126,10 +126,50 @@ def athletes(mh):
     s = 0.5 / np.percentile(np.hypot(gx, gy), 98)
     Image.fromarray((np.dstack([0.5 + gx * s, 0.5 - gy * s, np.full_like(gx, 0.5)]).clip(0, 1) * 255).astype(np.uint8)).save(OUT + "/folds.jpg", quality=92)
     import glob
-    for i, k in enumerate(("young_caucasian_male", "young_caucasian_male2", "young_asian_male", "young_african_male")):
+    for i, k in enumerate(("young_caucasian_male", "young_caucasian_male2", "young_asian_male", "young_african_male", "young_caucasian_female")):
         p = glob.glob(os.path.join(mh, "skins", k, "*.png"))[0]
         Image.open(p).convert("RGB").resize((1024, 1024), Image.LANCZOS).save(OUT + "/skin_%d.jpg" % i, quality=88)
 
 
 if len(sys.argv) > 3:
     athletes(sys.argv[3])
+
+# the crowd's pictures (tools/blender/frostpeak_crowd.py)
+if len(sys.argv) > 4:
+    t = os.path.join(sys.argv[4], "tmp")
+    c = np.asarray(Image.open(os.path.join(t, "fans_col.png")).convert("RGBA")).astype(np.float32)
+    n = np.asarray(Image.open(os.path.join(t, "fans_nrm.png")).convert("RGBA")).astype(np.float32)
+    al = c[..., 3:] / 255
+    lin = n[..., :3] / 255
+    lin = np.where(lin <= 0.04045, lin / 12.92, ((lin + 0.055) / 1.055) ** 2.4) * 255      # saved for a screen: back to plain numbers
+    def spread(a, cover):
+        a, w = a * cover, cover.copy()
+        out, done = a / np.maximum(w, 1e-4), cover[..., 0] > 0.5
+        for _ in range(8):
+            a = sum(np.roll(a, s, ax) for ax in (0, 1) for s in (-1, 1)) / 4 + a
+            w = sum(np.roll(w, s, ax) for ax in (0, 1) for s in (-1, 1)) / 4 + w
+            fill = ~done & (w[..., 0] > 1e-3)
+            out[fill] = (a / np.maximum(w, 1e-6))[fill]
+            done |= fill
+        out[~done] = 128
+        return out
+    Image.fromarray(np.dstack([spread(c[..., :3], al), c[..., 3:]]).clip(0, 255).astype(np.uint8)).save(OUT + "/fans_col.webp", quality=90, method=6)
+    Image.fromarray(spread(lin, al).clip(0, 255).astype(np.uint8)).save(OUT + "/fans_nrm.jpg", quality=92, subsampling=0)
+
+
+# buildings and gear: scans shared with other games (their provenance is in those games' README) and four new ones
+def surfaces():
+    import glob, shutil
+    games = os.path.join(os.path.dirname(os.path.dirname(OUT)), "..")
+    for game, names in (("tinplate", ("plank", "iron", "paint", "burlap", "pier")), ("lanternlinks", ("plaster", "stone"))):
+        for n in names:
+            for k in ("col", "nrm", "rgh"):
+                shutil.copy(os.path.join(games, game, "art/textures", "%s_%s.jpg" % (n, k)), OUT)
+    for n, a in (("concrete", "concrete_wall_008"), ("sheet", "corrugated_iron_02"), ("slab", "brushed_concrete"), ("tiles", "grey_roof_tiles_02")):
+        for k in ("col", "nrm", "rgh"):
+            files = glob.glob(os.path.join(SRC, "b", a, "textures", "*_%s_2k.jpg" % {"col": "diff", "nrm": "nor_gl", "rgh": "rough"}[k]))
+            im = Image.open(files[0]) if files else Image.open(glob.glob(os.path.join(SRC, "b", a, "textures", "*_arm_2k.jpg"))[0]).split()[1]
+            im.convert("RGB").resize((1024, 1024), Image.LANCZOS).save(os.path.join(OUT, "%s_%s.jpg" % (n, k)), quality=88)
+
+
+surfaces()

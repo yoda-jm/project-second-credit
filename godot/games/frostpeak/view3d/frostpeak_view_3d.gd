@@ -120,8 +120,7 @@ func _ready() -> void:
 	_rng.seed = 77
 	_flag_shader = load(SH + "flag.gdshader")
 	_snow_mat = FrostPhoto.snow()
-	_ice_mat = ShaderMaterial.new()
-	_ice_mat.shader = load(SH + "ice.gdshader")
+	_ice_mat = FrostPhoto.ice()
 	_build_world()
 	valley = FrostpeakValley.new(self)
 	valley.build()
@@ -166,32 +165,15 @@ func _prop(name: String, pos: Vector3, yaw := 0.0, scale := 1.0) -> Node3D:
 	return n
 
 
-## Gives the props' plain Blender colours real surfaces from the shared CC0 sets: concrete, timber, steel sheet.
-func _swaps() -> Dictionary:
-	if not _crowd_mats.has("swaps"):
-		_crowd_mats["swaps"] = {
-			"stand_concrete": Pbr.material("metal", Color(0.92, 0.92, 0.93), 0.35, 0.0, 1.2),
-			"timber": Pbr.local("planks", Color(0.7, 0.5, 0.35), 0.8),
-			"roof": Pbr.material("metal", Color(0.85, 0.87, 0.9), 0.5, 0.7, 0.6),
-			"cladding": Pbr.material("metal", Color(0.42, 0.48, 0.58), 0.7, 0.6, 0.8),
-			"plinth": Pbr.material("stone_bricks", Color(0.85, 0.86, 0.9), 0.8),
-		}
-	return _crowd_mats["swaps"]
-
-
-## The same swaps, for a model drawn many times in a MultiMesh.
-func _prop_overrides(_model: String) -> Dictionary:
-	return _swaps()
-
-
+## Every part of a model in a photographed surface (FrostPhoto.part), by its material's name.
 func _texture(n: Node3D) -> void:
-	var swap := _swaps()
 	for mi in n.find_children("*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D
 		for i in m.mesh.get_surface_count():
 			var mat := m.mesh.surface_get_material(i)
-			if mat and swap.has(mat.resource_name):
-				m.set_surface_override_material(i, swap[mat.resource_name])
+			var own := FrostPhoto.part(mat.resource_name) if mat else null
+			if own:
+				m.set_surface_override_material(i, own)
 
 
 func _athlete(kind: String) -> Node3D:
@@ -242,15 +224,17 @@ func _box(parent: Node3D, pos: Vector3, size: Vector3, mat: Material) -> MeshIns
 	return mi
 
 
-func _flat(color: Color, rough := 0.6, emit := 0.0) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = color
-	m.roughness = rough
-	if emit > 0.0:
-		m.emission_enabled = true
-		m.emission = color
-		m.emission_energy_multiplier = emit
-	return m
+func _flat(color: Color, rough := 0.6, emit := 0.0) -> Material:
+	if emit > 0.0 or rough < 0.2:    # lamps and glass
+		var m := StandardMaterial3D.new()
+		m.albedo_color = color
+		m.roughness = rough
+		if emit > 0.0:
+			m.emission_enabled = true
+			m.emission = color
+			m.emission_energy_multiplier = emit
+		return m
+	return FrostPhoto.surface("vinyl" if rough > 0.5 else "paint", color.darkened(0.2))
 
 
 func _first_mesh(model: String) -> Mesh:
@@ -263,23 +247,15 @@ func _first_mesh(model: String) -> Mesh:
 	return mesh
 
 
-## Many copies of one model in a MultiMesh. `overrides` swaps materials by name (on a copy of the mesh);
-## `colors` and `customs` fill the per-instance colour and custom data the crowd shader reads.
-## Many copies of one model in MultiMeshes. `overrides` swaps materials by name (on a copy of the mesh);
-## `colors` and `customs` fill the per-instance colour and custom data the crowd shader reads. Big sets are cut
-## into 160 m cells, so each cell is culled on its own and, past `vis_end` metres, not drawn at all.
-func _multi(model: String, xforms: Array[Transform3D], overrides := {}, colors: Array[Color] = [], customs: Array[Color] = [],
-		vis_end := 0.0, shadows := true, proxy: Mesh = null) -> void:
-	var mesh := _first_mesh(model)
-	if not overrides.is_empty():
-		mesh = mesh.duplicate() as Mesh
-		for i in mesh.get_surface_count():
-			var mat := mesh.surface_get_material(i)
-			var key := mat.resource_name if mat else ""
-			if overrides.has(key):
-				mesh.surface_set_material(i, overrides[key])
-			elif overrides.has("*"):
-				mesh.surface_set_material(i, overrides["*"])
+## Many copies of one model in MultiMeshes, in photographed surfaces (FrostPhoto.part). Big sets are cut into 160 m
+## cells, so each cell is culled on its own and, past `vis_end` metres, not drawn at all.
+func _multi(model: String, xforms: Array[Transform3D], vis_end := 0.0, shadows := true) -> void:
+	var mesh := _first_mesh(model).duplicate() as Mesh
+	for i in mesh.get_surface_count():
+		var mat := mesh.surface_get_material(i)
+		var own := FrostPhoto.part(mat.resource_name) if mat else null
+		if own:
+			mesh.surface_set_material(i, own)
 	var cells := {}
 	for i in xforms.size():
 		var o := xforms[i].origin
@@ -291,112 +267,41 @@ func _multi(model: String, xforms: Array[Transform3D], overrides := {}, colors: 
 		var ids: Array = cells[key]
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_colors = not colors.is_empty()
-		mm.use_custom_data = not customs.is_empty()
 		mm.mesh = mesh
 		mm.instance_count = ids.size()
 		for k in ids.size():
 			var i: int = ids[k]
 			mm.set_instance_transform(k, xforms[i])
-			if mm.use_colors:
-				mm.set_instance_color(k, colors[i % colors.size()])
-			if mm.use_custom_data:
-				mm.set_instance_custom_data(k, customs[i % customs.size()])
 		var inst := MultiMeshInstance3D.new()
 		inst.multimesh = mm
 		inst.visibility_range_end = vis_end
 		inst.visibility_range_end_margin = vis_end * 0.1
 		inst.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF if vis_end > 0.0 else GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
-		if not shadows or proxy:
+		if not shadows:
 			inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_into.add_child(inst)
-		if shadows and proxy:  # the shadow drawn from a few dozen triangles instead of a thousand
-			var sm := MultiMesh.new()
-			sm.transform_format = MultiMesh.TRANSFORM_3D
-			sm.mesh = proxy
-			sm.instance_count = ids.size()
-			for k in ids.size():
-				sm.set_instance_transform(k, xforms[ids[k]])
-			var si := MultiMeshInstance3D.new()
-			si.multimesh = sm
-			si.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-			si.visibility_range_end = vis_end
-			_into.add_child(si)
 
 
-## Spectators: three poses mixed, each with its own coat, hat, scarf and skin tone.
+## Spectators: real people in their own colours, one in three wearing a nation's hat (FrostPhoto.crowd).
 func _crowd(xforms: Array[Transform3D], seed: int, hop := 1.0, shadows := true) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
-	var groups := {"spectator": [], "spectator_clap": [], "spectator_flag": []}
-	for x in xforms:
-		var r := rng.randf()
-		groups["spectator" if r < 0.45 else ("spectator_clap" if r < 0.8 else "spectator_flag")].append(x)
-	for model in groups:
-		var xs: Array[Transform3D] = []
-		xs.assign(groups[model])
-		if xs.is_empty():
-			continue
-		var cols: Array[Color] = []
-		var cus: Array[Color] = []
-		for i in xs.size():
-			cols.append(COATS[rng.randi() % COATS.size()])
-			var h: Color = HATS[rng.randi() % HATS.size()]
-			if model == "spectator_flag":  # the flag held up is a nation's
-				var fl: Array = Competition.NATIONS[rng.randi() % Competition.NATIONS.size()]["flag"]
-				h = fl[0]
-			h.a = rng.randf() * rng.randf()
-			cus.append(h)
-		_multi(model, xs, _crowd_overrides(hop), cols, cus, 750.0, shadows, _shadow_proxy("person"))
-
-
-func _crowd_overrides(hop: float) -> Dictionary:
-	var key := str(hop)
-	if not _crowd_mats.has(key):
-		var sh: Shader = load(SH + "crowd.gdshader")
-		var d := {}
-		for pair in [["coat", 0, Color.WHITE], ["hat", 1, Color.WHITE], ["scarf", 1, Color.WHITE], ["face", 2, Color.WHITE],
-				["trousers", 3, Color(0.13, 0.13, 0.17)], ["spectator_boots", 3, Color(0.2, 0.14, 0.1)], ["dark_steel", 3, Color(0.2, 0.2, 0.22)]]:
-			var m := ShaderMaterial.new()
-			m.shader = sh
-			m.set_shader_parameter("part", pair[1])
-			m.set_shader_parameter("base", pair[2])
-			m.set_shader_parameter("hop", hop)
-			d[pair[0]] = m
-		_crowd_mats[key] = d
-	return _crowd_mats[key]
+	var coats: Array[Color] = []
+	var hats: Array[Color] = []
+	for i in xforms.size():
+		var c: Color = COATS[rng.randi() % COATS.size()]
+		coats.append(c.lerp(Color(c.v, c.v, c.v) * 0.6, rng.randf_range(0.1, 0.4)).darkened(rng.randf_range(0.0, 0.35)))
+		if rng.randf() < 0.3:   # a nation's colours
+			var fl: Array = Competition.NATIONS[rng.randi() % Competition.NATIONS.size()]["flag"]
+			hats.append((fl[rng.randi() % fl.size()] as Color).darkened(0.15))
+		else:
+			hats.append(HATS[rng.randi() % HATS.size()].darkened(rng.randf_range(0.1, 0.5)))
+	FrostPhoto.crowd(_into, xforms, coats, hats, seed, hop, shadows)
 
 
 ## Snowy spruces: full trees near the camera, their photographs beyond (FrostPhoto).
 func _forest(xforms: Array[Transform3D], seed: int, shadows := false, vis_end := 1400.0) -> void:
 	FrostPhoto.forest(_into, xforms, seed, true, shadows, vis_end)
-
-
-## A shadow stand-in for the crowds: a person as a tapered column with a head, a few dozen triangles.
-func _shadow_proxy(kind: String) -> Mesh:
-	var key := "proxy_" + kind
-	if _crowd_mats.has(key):
-		return _crowd_mats[key]
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# rings of [height, radius], joined into a closed column of 6 sides
-	var rings: Array = [[0.0, 0.16], [0.9, 0.18], [1.45, 0.22], [1.52, 0.1], [1.6, 0.12], [1.82, 0.1], [1.88, 0.0]]
-	var sides := 6
-	for r in rings.size() - 1:
-		for i in sides:
-			var a0 := TAU * i / sides
-			var a1 := TAU * (i + 1) / sides
-			var q: Array[Vector3] = [
-				Vector3(cos(a0) * rings[r][1], rings[r][0], sin(a0) * rings[r][1]),
-				Vector3(cos(a1) * rings[r][1], rings[r][0], sin(a1) * rings[r][1]),
-				Vector3(cos(a1) * rings[r + 1][1], rings[r + 1][0], sin(a1) * rings[r + 1][1]),
-				Vector3(cos(a0) * rings[r + 1][1], rings[r + 1][0], sin(a0) * rings[r + 1][1])]
-			for k in [0, 2, 1, 0, 3, 2]:
-				st.add_vertex(q[k])
-	st.generate_normals()
-	var mesh := st.commit()
-	_crowd_mats[key] = mesh
-	return mesh
 
 
 ## Far woods (mountain flanks, the back of the hill): photographs only.
@@ -1578,8 +1483,9 @@ func _update_skating(s: SpeedSkating, delta: float) -> void:
 		if _glide_v < 0.0:
 			_glide_v = s.speed  # (the glide starts next frame: this one still draws the last tick)
 		else:
-			_glide_v = maxf(0.0, _glide_v - delta * (1.2 + _glide_v * 0.12))
-			_glide += _glide_v * delta
+			var dt := delta * lerpf(1.0, 0.45, game.savour())
+			_glide_v = maxf(0.0, _glide_v - dt * (1.2 + _glide_v * 0.12))
+			_glide += _glide_v * dt
 	else:
 		_glide = 0.0
 		_glide_v = -1.0
@@ -1596,9 +1502,17 @@ func _update_skating(s: SpeedSkating, delta: float) -> void:
 		_anim(_skater, "skate" if s.meter < 1.2 else "glide", clampf(0.6 / s.stride_time(), 0.6, 1.8))
 		_anim(_rival, "skate", clampf(s.rival_speed / 9.0, 0.5, 1.6))
 	else:
-		_anim(_skater, "celebrate" if s.result < 42.0 else "glide")
+		_anim(_skater, "celebrate" if s.result < 42.0 or game.savour() > 0.2 else "glide", lerpf(1.0, 0.5, game.savour()))
 	# the TV camera: beside the track, level with the skater, a little ahead (the intro flight ends right here)
 	var pl := _skate_cam(sp)
+	var k := game.savour()
+	if k > 0.0:   # round to the front and in close as they straighten up
+		var ahead := -me.basis.z
+		var side := -me.basis.x
+		var turn := lerpf(0.75, 0.35, k)
+		var near := me.origin + (ahead * cos(turn) + side * sin(turn)) * 2.7 + Vector3(0, 1.45, 0)
+		pl[0] = pl[0].lerp(near, k)
+		pl[1] = pl[1].lerp(me.origin + Vector3(0, 1.42, 0) + ahead * 0.1, k)
 	_set_camera(pl[0], pl[1], delta)
 
 
@@ -1664,7 +1578,7 @@ func _update_jump(j: SkiJump, delta: float) -> float:
 			var stopped := _slide_v < 0.5
 			_stop_turn = move_toward(_stop_turn, 0.9 if stopped else 0.0, delta * 2.5)
 			lb = Basis(Vector3.BACK, -slope) * Basis(Vector3.UP, PI * 0.5 - _stop_turn)
-			_anim(_jumper, "fall" if j.fell else ("telemark" if _slide < 25.0 else ("celebrate" if stopped else "idle")))
+			_anim(_jumper, "fall" if j.fell else ("telemark" if _slide < 25.0 else ("celebrate" if stopped else "idle")), lerpf(1.0, 0.5, game.savour()))
 			var slow := clampf(_slide_v / 26.0, 0.0, 1.0)
 			c.aim("az", lerpf(2.2, 1.42, slow), 0.7)
 			c.aim("el", lerpf(0.17, 0.2, slow), 0.8)
@@ -1674,7 +1588,15 @@ func _update_jump(j: SkiJump, delta: float) -> float:
 			c.aim("lift", 1.0, 0.8)
 			c.aim("fov", 42.0, 0.8)
 	if game.stage == S.RESULT:  # the result card goes across the middle: frame the jumper low in the picture
-		c.aim("lift", 1.0 + c.value["dist"] * tan(deg_to_rad(c.value["fov"] * 0.28)), 1.2)
+		if game.savour() <= 0.0:
+			c.aim("lift", 1.0 + c.value["dist"] * tan(deg_to_rad(c.value["fov"] * 0.28)), 1.2)
+		else:   # then in close, coming round to the front
+			c.aim("az", 2.75, 0.9)
+			c.aim("el", 0.1, 1.3)
+			c.aim("dist", 3.3, 1.3)
+			c.aim("ahead", 0.0, 1.3)
+			c.aim("lift", 1.38, 1.5)
+			c.aim("fov", 34.0, 1.0)
 	if j.phase == WinterEvent.Phase.READY:
 		_stop_turn = 0.0
 	_last_lp = lp

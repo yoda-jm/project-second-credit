@@ -389,7 +389,12 @@ func _tv(name: String, result := false) -> Array:
 	var look := pos + Vector3(0, 0.5, 0)
 	if name == "runout":  # the crew, framed low, under the result
 		look = pos + Vector3(0, 1.5, 0)
-	var dist := maxf(4.0, cam.distance_to(look))
+		var k := v.game.savour()   # and round to the front, close, as they stop
+		if k > 0.0:
+			cam = cam.lerp(venue.frame(minf(_s + 5.2, BobTrack.length() - 0.4), -2.4, 2.1).origin, k)
+			look = look.lerp(pos + Vector3(0, 0.75, 0), k)
+			half = lerpf(half, 1.05, k)
+	var dist := maxf(2.5, cam.distance_to(look))
 	return [cam, look, clampf(rad_to_deg(2.0 * atan(half / dist)), 6.0, 55.0)]
 
 

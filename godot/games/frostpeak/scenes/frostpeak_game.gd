@@ -83,7 +83,7 @@ func stage_seconds(s: Stage) -> float:
 		Stage.INTRO:
 			return INTRO_SECONDS.get(ev_name, STAGE_SECONDS[Stage.INTRO])
 		Stage.RESULT:
-			return 7.0 if bob else (4.5 if jump else 3.2)  # (the bob brakes to a stop, and the crew celebrates)
+			return 10.0 if bob else (8.0 if jump else 7.4)  # (the result, then a close look at the athlete)
 		Stage.NEXT:
 			return 12.0 if jump or bob else STAGE_SECONDS[Stage.NEXT]  # (the bob's start is a kilometre up the run)
 		Stage.STANDINGS:
@@ -91,6 +91,15 @@ func stage_seconds(s: Stage) -> float:
 		Stage.REPLAY:
 			return replay_seconds
 	return STAGE_SECONDS.get(s, 3.0)
+
+
+## The end of the result: the card slips down to the foot of the picture and the camera comes in close, in slow
+## motion. 0 before, 1 once there.
+func savour() -> float:
+	if stage != Stage.RESULT:
+		return 0.0
+	var from := stage_seconds(stage) - 5.0
+	return smoothstep(from, from + 1.8, stage_t)
 
 
 ## When the intro's title card shows (seconds into the intro).

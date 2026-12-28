@@ -235,8 +235,7 @@ func _strip(st: SurfaceTool, a: Array, b: Array) -> void:
 
 
 func _channel() -> void:
-	ice_mat = ShaderMaterial.new()
-	ice_mat.shader = load(FrostpeakView3D.SH + "bob_ice.gdshader")
+	ice_mat = FrostPhoto.ice("bob_ice")
 	var ice := SurfaceTool.new()
 	ice.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var shell := SurfaceTool.new()
@@ -287,7 +286,7 @@ func _channel() -> void:
 
 
 func _white() -> Material:
-	return v._swaps()["stand_concrete"]
+	return FrostPhoto.part("stand_concrete")
 
 
 ## A world transform on the run at s, `off` metres to the right of the centre line and `up` above the floor, facing
@@ -337,7 +336,7 @@ func tv_spot(name: String) -> Vector3:
 
 func _start() -> void:
 	var wood := Pbr.local("planks", Color(0.7, 0.5, 0.35), 0.8)
-	var roof: Material = v._swaps()["roof"]
+	var roof: Material = FrostPhoto.part("roof")
 	var steel := Pbr.material("metal", Color(0.3, 0.33, 0.36), 0.7, 0.8, 0.5)
 	# the roof over the start ramp: timber posts either side, a shallow pitched roof with snow on it
 	var s := -PAD + 1.0

@@ -287,7 +287,7 @@ func _build_village() -> void:
 	rng.seed = 77
 	var houses: Array[Transform3D] = []
 	var hotels: Array[Transform3D] = []
-	var lane_mat := FrostPhoto.snow()
+	var lane_mat := FrostPhoto.snow({"packed": 0.8})
 	lane_mat.set_shader_parameter("tint", Color(0.86, 0.87, 0.9))
 	lane_mat.set_shader_parameter("shade", Color(0.66, 0.68, 0.74))
 	lane_mat.set_shader_parameter("sparkle", 0.2)
@@ -318,8 +318,8 @@ func _build_village() -> void:
 		houses.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU), q))
 	for x in houses + hotels:
 		x.origin.y = height(x.origin.x, x.origin.z) - 0.3
-	v._multi("chalet", houses, v._prop_overrides("chalet"))
-	v._multi("hotel", hotels, v._prop_overrides("hotel"))
+	v._multi("chalet", houses)
+	v._multi("hotel", hotels)
 	var ch := v._prop("church", VILLAGE + Vector3(0, 0, 0), 0.4)
 	ch.position.y = -0.2
 	# the square: packed snow, a tree with lights, a few people
@@ -416,7 +416,7 @@ func _fade() -> GradientTexture1D:
 ## Built once the jump hill stands (the roads climb onto its ground): ploughed roads linking the plaza, the oval,
 ## the village, the gondola and the jump arena, lined with marker poles; the frozen river with its snowy banks.
 func build_roads(ground: Callable) -> void:
-	var road := FrostPhoto.snow()
+	var road := FrostPhoto.snow({"packed": 0.95})
 	road.set_shader_parameter("tint", Color(0.84, 0.85, 0.88))
 	road.set_shader_parameter("shade", Color(0.62, 0.64, 0.7))
 	road.set_shader_parameter("sparkle", 0.15)

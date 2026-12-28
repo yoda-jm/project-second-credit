@@ -402,12 +402,26 @@ def finish_arch():
 
 
 def start_gate():
+    """The bar the jumpers sit on: a padded beam across the track, held by an arm at each side, with the start
+    lights on a post and the stand they step across from."""
+    grey, dark = STEEL, mat("dark_steel", (0.25, 0.27, 0.3), 0.5, 0.7)
+    pad = mat("gate_bar", (0.75, 0.75, 0.77), 0.6)
+    blue = mat("gate_blue", (0.1, 0.3, 0.8), 0.4)
     k = Kit()
-    k.box(WOOD, (0, 0, 0.1), (3.0, 1.2, 0.2))
-    for x in (-1.4, 1.4):
-        k.box(STEEL, (x, 0, 0.8), (0.15, 0.15, 1.6))
-    k.box(mat("gate_blue", (0.1, 0.3, 0.8), 0.4), (0, 0, 1.5), (3.0, 0.2, 0.3))
-    k.box(mat("gate_bar", (0.95, 0.8, 0.15), 0.4), (0, -0.3, 0.45), (2.7, 0.06, 0.06))
+    k.tube(grey, (-1.65, 0.05, 0.5), (1.65, 0.05, 0.5), 0.045, 0.045, 14)       # the beam
+    for x in (-0.95, 0.0, 0.95):                                                # its pads
+        k.tube(pad, (x - 0.43, 0.05, 0.52), (x + 0.43, 0.05, 0.52), 0.085, 0.085, 16)
+        k.box(dark, (x - 0.46, 0.05, 0.5), (0.03, 0.15, 0.15)); k.box(dark, (x + 0.46, 0.05, 0.5), (0.03, 0.15, 0.15))
+    for s_ in (-1, 1):
+        k.box(grey, (s_ * 1.68, 0.25, 0.36), (0.09, 0.62, 0.12))                # the arms, their feet and bolts
+        k.box(grey, (s_ * 1.68, 0.5, 0.2), (0.12, 0.12, 0.42))
+        k.box(dark, (s_ * 1.68, 0.5, 0.0), (0.26, 0.3, 0.03))
+        for dx, dy in ((-0.09, -0.1), (0.09, -0.1), (-0.09, 0.1), (0.09, 0.1)):
+            k.tube(dark, (s_ * 1.68 + dx, 0.5 + dy, 0.01), (s_ * 1.68 + dx, 0.5 + dy, 0.045), 0.016, 0.016, 6)
+    k.box(blue, (-1.95, 0.45, 1.05), (0.07, 0.07, 2.1))                         # the lights
+    k.box(dark, (-1.95, 0.36, 1.85), (0.2, 0.12, 0.56))
+    for i, m in enumerate((mat("lamp_red", (0.5, 0.05, 0.04), 0.3), mat("lamp_amber", (0.5, 0.3, 0.04), 0.3), mat("lamp_green", (0.1, 1.0, 0.3), 0.3, emit=3.0))):
+        k.tube(m, (-1.95, 0.3, 2.03 - i * 0.18), (-1.95, 0.27, 2.03 - i * 0.18), 0.065, 0.06, 18)
     export(k.obj(), "start_gate")
 
 

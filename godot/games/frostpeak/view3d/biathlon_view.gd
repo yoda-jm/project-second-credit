@@ -301,7 +301,7 @@ func _animate(b: Biathlon, delta: float, ranged: bool) -> void:
 		v._anim(athlete, "ready")
 		return
 	if b.phase == WinterEvent.Phase.DONE:
-		v._anim(athlete, "celebrate" if _after_v < 1.5 else "ready")
+		v._anim(athlete, "celebrate" if _after_v < 1.5 or v.game.savour() > 0.3 else "ready", lerpf(1.0, 0.5, v.game.savour()))
 		return
 	if ranged:
 		var up := b.shooting_done and b.range_t > b._shot_at + 0.5
@@ -347,6 +347,14 @@ func _aim_rig(b: Biathlon, slope: float, result: bool) -> void:
 		c.aim("ahead", 2.0, 0.7)
 		c.aim("lift", 1.0, 0.7)
 		c.aim("fov", 46.0, 0.8)
+		return
+	if result and v.game.savour() > 0.0:   # in close, in front
+		c.aim("az", 2.75, 0.9)
+		c.aim("el", 0.1, 1.3)
+		c.aim("dist", 3.2, 1.3)
+		c.aim("ahead", 0.0, 1.3)
+		c.aim("lift", 1.4, 1.5)
+		c.aim("fov", 34.0, 1.0)
 		return
 	if result:
 		c.aim("az", 2.3, 0.6)

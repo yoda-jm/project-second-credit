@@ -4,51 +4,39 @@ shader_type spatial;
 // up the banks, and fine scratches along the run that dull the shine. UV: x across (metres from the centre along
 // the surface, + right), y along the run (metres). COLOR.r: 1 on the floor, 0 up the walls.
 
-uniform vec3 tint : source_color = vec3(0.84, 0.91, 0.98);
-uniform vec3 deep : source_color = vec3(0.55, 0.72, 0.9);
-uniform vec3 milk : source_color = vec3(0.96, 0.98, 1.0);
+uniform vec3 tint : source_color = vec3(0.74, 0.80, 0.86);
+uniform vec3 deep : source_color = vec3(0.42, 0.56, 0.68);
+uniform vec3 milk : source_color = vec3(0.90, 0.925, 0.95);
+uniform sampler2D t_detail : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D t_cloud : filter_linear_mipmap, repeat_enable;
+uniform sampler2D t_packed : filter_linear_mipmap_anisotropic, repeat_enable;
 
-varying vec3 wpos;
 varying float floorw;
 
-float hash2(vec2 q) {
-	vec2 p = fract(q * vec2(0.3183099, 0.3678794) + 0.1) * 17.0;
-	return fract(p.x * p.y * (p.x + p.y));
-}
-
-float vnoise(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash2(i), hash2(i + vec2(1, 0)), f.x), mix(hash2(i + vec2(0, 1)), hash2(i + vec2(1, 1)), f.x), f.y);
-}
-
 void vertex() {
-	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	floorw = COLOR.r;
 }
 
 void fragment() {
 	float u = UV.x;
 	float v = UV.y;
-	float cloud = vnoise(vec2(u * 0.8, v * 0.12)) * 0.6 + vnoise(vec2(u * 3.0, v * 0.5)) * 0.4;
-	// streaks along the run: long, thin, a little wavy
-	float st = vnoise(vec2(u * 38.0 + sin(v * 0.05) * 3.0, v * 0.04));
-	float streak = smoothstep(0.62, 0.9, st) * 0.6;
+	float broad = texture(t_cloud, vec2(u * 0.16, v * 0.021)).r;
+	float drip = texture(t_cloud, vec2(v * 0.35, u * 0.05 + 0.4)).r;     // sprayed on, it ran down the walls
+	vec3 grain = texture(t_packed, vec2(u, v) * 0.42).rgb;
+	float cut = smoothstep(0.4, 0.85, texture(t_detail, vec2(v * 0.035, u * 0.55)).r) + 0.7 * smoothstep(0.45, 0.85, texture(t_detail, vec2(v * 0.09, u * 0.9) + 0.37).r);
 	// the runners' grooves: two polished lanes 0.67 m apart on the floor, fanning out as they climb the walls
-	float lane = abs(abs(u) - 0.335 - (1.0 - floorw) * 0.4 * sin(v * 0.07 + u));
-	float groove = smoothstep(0.09, 0.0, lane) * (0.55 + 0.45 * floorw);
-	vec3 col = mix(tint, milk, smoothstep(0.35, 0.85, cloud) * 0.55);
-	col = mix(col, deep, (1.0 - smoothstep(0.0, 0.6, abs(abs(u) - 0.9))) * 0.25 * floorw);  // thick ice at the walls' foot
-	col = mix(col, deep * 1.05, groove * 0.3);
-	col = mix(col, milk, streak * 0.5);
-	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
-	ALBEDO = col;
-	METALLIC = 0.0;
-	SPECULAR = 0.5 + 0.3 * fres;
-	ROUGHNESS = clamp(0.1 + 0.12 * cloud + 0.3 * streak - 0.08 * groove, 0.03, 1.0);
-	CLEARCOAT = 1.0;
-	CLEARCOAT_ROUGHNESS = 0.03 + 0.25 * streak;
-	// fine bumps across the spray
-	NORMAL_MAP = vec3(0.5 + (vnoise(vec2(u * 9.0, v * 2.0)) - 0.5) * 0.08, 0.5 + (vnoise(vec2(u * 7.0 + 3.0, v * 1.7)) - 0.5) * 0.08, 1.0);
+	float wander = texture(t_cloud, vec2(v * 0.009, 0.2)).r - 0.5;
+	float lane = abs(abs(u - wander * 0.5) - 0.335 - (1.0 - floorw) * 0.4 * sin(v * 0.07 + u));
+	float groove = smoothstep(0.10, 0.0, lane) * (0.55 + 0.45 * floorw);
+	float frost = clamp(smoothstep(0.25, 0.8, broad * 0.6 + drip * (1.0 - floorw) * 0.5 + 0.15) + (grain.b - 0.5) * 0.5, 0.0, 1.0);
+	vec3 col = mix(tint, milk, frost);
+	col = mix(col, deep, (1.0 - smoothstep(0.0, 0.6, abs(abs(u) - 0.9))) * 0.35 * floorw);  // thick ice at the walls' foot
+	col = mix(col, deep, groove * 0.4);
+	cut = clamp(cut * (0.5 + 0.5 * floorw), 0.0, 1.0);
+	col = mix(col, vec3(0.95), cut * 0.55);
+	ALBEDO = col * 0.9;
+	SPECULAR = 0.5;
+	ROUGHNESS = clamp(0.12 + 0.3 * frost + 0.35 * cut - 0.12 * groove, 0.05, 1.0);
+	NORMAL_MAP = vec3(grain.rg, 1.0);
+	NORMAL_MAP_DEPTH = 0.5 * (1.0 - groove * 0.7);
 }

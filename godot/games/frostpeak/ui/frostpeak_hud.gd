@@ -280,7 +280,14 @@ func _draw_attempt(vp: Vector2) -> void:
 		var sub: String = Competition.EVENT_TITLES[game.comp.event_name()]
 		if game.practice != "" and game.best.get(game.current_athlete(), INF) == ev.result:
 			sub = "PERSONAL BEST"
-		HudKit.banner(self, vp, vp.y * 0.5, ev.result_text, sub, HudKit.GOLD, a)
+		var k := game.savour()
+		HudKit.banner(self, vp, vp.y * 0.5, ev.result_text, sub, HudKit.GOLD, a * (1.0 - smoothstep(0.0, 0.35, k)))
+		if k > 0.35:   # a strip along the foot, clear of the close-up
+			var b := smoothstep(0.35, 0.8, k)
+			var r := Rect2(60.0 - 40.0 * (1.0 - b), vp.y - 128, 560, 76)
+			HudKit.panel(self, r, HudKit.GOLD, 12, 0.92 * b)
+			HudKit.text(self, r.position + Vector2(24, 50), ev.result_text, 38, Color(HudKit.INK, b), HudKit.font(true))
+			HudKit.text(self, Vector2(r.end.x - 24, r.position.y + 48), sub, 20, Color(HudKit.MUTED, b), HudKit.label_font(), HudKit.RIGHT)
 
 
 ## The TV replay: a REPLAY bug in the corner, SLOW MOTION while it is slowed, the result in a strip along the foot.
