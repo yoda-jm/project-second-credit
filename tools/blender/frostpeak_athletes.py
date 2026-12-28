@@ -126,10 +126,10 @@ def wave(z0):
 
 
 def celebrate(z0):
-    low = P(stand(z0, 0.13), **{"root": (0, 0, z0 - 0.1), "arm.L": (146, -20, 58), "arm.R": (146, -20, 58), "forearm.L": (40, 0, 0),
-                                "forearm.R": (40, 0, 0), "clavicle.L": (0, 0, 32), "clavicle.R": (0, 0, 32), "chest": (-6, 0, 0),
+    low = P(stand(z0, 0.13), **{"root": (0, 0, z0 - 0.1), "arm.L": (26, -30, 108), "arm.R": (26, -30, 108), "forearm.L": (40, 0, 0),
+                                "forearm.R": (40, 0, 0), "clavicle.L": (0, 0, 24), "clavicle.R": (0, 0, 24), "chest": (-6, 0, 0),
                                 "head": (-18, 0, 0), "hips": (6, 0, 0)})
-    high = P(low, **{"root": (0, 0, z0), "arm.L": (158, -20, 52), "arm.R": (158, -20, 52), "forearm.L": (8, 0, 0),
+    high = P(low, **{"root": (0, 0, z0), "arm.L": (18, -30, 122), "arm.R": (18, -30, 122), "forearm.L": (8, 0, 0),
                      "forearm.R": (8, 0, 0), "chest": (-10, 0, 0), "head": (-25, 0, 0), "hips": (0, 0, 0)})
     return Anim({1: low, 5: high, 8: P(high, **{"root": (0, 0, z0 - 0.02)}), 12: P(low, **{"root": (0, 0, z0 - 0.07)}), 17: low}, loop=True)
 

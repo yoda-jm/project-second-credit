@@ -63,6 +63,19 @@ def _cut(o, field):
     bm.to_mesh(o.data); bm.free()
 
 
+def _still(o, much=0.8):
+    """A bib is tied to the chest: most of what the arms would pull goes to the trunk instead."""
+    name = {g.index: g.name for g in o.vertex_groups}
+    chest = o.vertex_groups["chest"]
+    for v in o.data.vertices:
+        w = sum(g.weight for g in v.groups if name[g.group][:3] in ("arm", "cla"))
+        have = sum(g.weight for g in v.groups if g.group == chest.index)
+        for g in list(v.groups):
+            if name[g.group][:3] in ("arm", "cla"):
+                g.weight *= 1 - much
+        chest.add([v.index], have + w * much, "REPLACE")
+
+
 def _follow(h, o):
     """h moves with the nearest bit of the cloth o."""
     from mathutils.kdtree import KDTree
@@ -412,13 +425,15 @@ def dress(kind, sk):
     if kind in ("jumper", "biathlete"):
         bib = mat("bib", (0.95, 0.95, 0.95), 0.75)
         low = 1.06 if kind == "jumper" else 1.0
-        k = np.isin(bone, ["chest", "spine", "hips", "clavicle.L", "clavicle.R", "neck"]) & (V[:, 2] > low - 0.05) & (V[:, 2] < 1.56) & (np.abs(V[:, 0]) < 0.2)
+        k = np.isin(bone, ["chest", "spine", "hips", "clavicle.L", "clavicle.R", "neck", "arm.L", "arm.R"]) & (V[:, 2] > low - 0.05) & (V[:, 2] < 1.56) & (np.abs(V[:, 0]) < 0.2) & (~np.isin(bone, ["arm.L", "arm.R"]) | (V[:, 2] > 1.35))
         o = b.mesh("bib", k, bib)
+        _still(o)
         _soften(o, 7)
         _swell(o, lambda p: LOOSE[kind] + 0.011)
         # straight below, cut away round the arms and the neck
         arm = lambda p: 0.152 - abs(p.x) if p.z > 1.33 else 0.152 + (1.33 - p.z) * 1.6 - abs(p.x)
-        _cut(o, lambda p: min(p.z - low, arm(p), collar(p, -0.02)))
+        _cut(s, lambda p: -min(p.z - low - 0.05, 0.13 - abs(p.x), arm(p) - 0.03, collar(p, -0.06)))      # nothing under it to poke through
+        _cut(o, lambda p: min(p.z - low, arm(p), collar(p, -0.045)))
         _rest_uv(o, lambda p: 0.12 + 0.55 * f(p))
         _hem(o, 0.0024, seam, "~body")
         _solid(o, 0.0015)

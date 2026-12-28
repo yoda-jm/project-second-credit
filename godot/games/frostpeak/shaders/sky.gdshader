@@ -18,5 +18,8 @@ void sky() {
 	if (LIGHT0_ENABLED && !AT_CUBEMAP_PASS) {
 		c += vec3(1.0, 0.92, 0.8) * smoothstep(0.99985, 0.99993, dot(EYEDIR, sun)) * 18.0;
 	}
+	if (AT_CUBEMAP_PASS) {
+		c = min(c, vec3(2.2));      // the sun itself is the lamp's business: no slab of glare on the ice
+	}
 	COLOR = c;
 }

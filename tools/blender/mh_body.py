@@ -95,8 +95,8 @@ class Body:
         reach = np.zeros(n)
         for X in "LR":
             d = np.linalg.norm(v - B["upperarm01." + X][0], axis=1)
-            reach = np.maximum(reach, np.clip((0.21 - d) / 0.09, 0, 1))
-        for _ in range(14):
+            reach = np.maximum(reach, np.clip((0.17 - d) / 0.08, 0, 1))
+        for _ in range(9):
             for b in self.w:
                 a = self.w[b]
                 near = (np.bincount(E[:, 0], a[E[:, 1]], n) + np.bincount(E[:, 1], a[E[:, 0]], n)) / deg

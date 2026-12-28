@@ -77,11 +77,11 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(bx * d.x + by * d.y + bz * dz, 0.0)).xyz);
 	float ao = mix(0.35, 1.0, m.b);
 	float white = smoothstep(0.08, 0.32, c.g);
-	ALBEDO = mix(c.rgb * vec3(0.52, 0.64, 0.6), c.rgb * vec3(0.9, 0.95, 1.0), white) * tint * mix(shade, 1.0, white) * mix(0.7, 1.0, ao) * mix(1.0, 1.15, lod);
+	ALBEDO = mix(c.rgb * vec3(0.52, 0.64, 0.6), c.rgb * vec3(0.84, 0.92, 1.0), white) * tint * mix(shade, 1.0, white) * mix(0.7, 1.0, ao) * mix(1.0, 0.85, lod);
 	AO = ao;
 	AO_LIGHT_AFFECT = 0.4;
 	ROUGHNESS = 0.9;
 	// the crown is round, not a board: its middle stands towards the viewer when shadows are looked up
 	LIGHT_VERTEX = VERTEX + (VIEW_MATRIX * vec4(bz, 0.0)).xyz * dz * size * 0.12;
-	BACKLIGHT = c.rgb * 0.16;
+	BACKLIGHT = c.rgb * 0.1;
 }
