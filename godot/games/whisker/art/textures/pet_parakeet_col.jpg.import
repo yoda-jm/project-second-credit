@@ -3,21 +3,19 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://csjcbjt33i2bb"
-path.s3tc="res://.godot/imported/pet_parakeet_col.jpg-607dd76b66f65c880f154a85de258439.s3tc.ctex"
-path.etc2="res://.godot/imported/pet_parakeet_col.jpg-607dd76b66f65c880f154a85de258439.etc2.ctex"
+path="res://.godot/imported/pet_parakeet_col.jpg-607dd76b66f65c880f154a85de258439.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://games/whisker/art/textures/pet_parakeet_col.jpg"
-dest_files=["res://.godot/imported/pet_parakeet_col.jpg-607dd76b66f65c880f154a85de258439.s3tc.ctex", "res://.godot/imported/pet_parakeet_col.jpg-607dd76b66f65c880f154a85de258439.etc2.ctex"]
+dest_files=["res://.godot/imported/pet_parakeet_col.jpg-607dd76b66f65c880f154a85de258439.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.85
 compress/uastc_level=0

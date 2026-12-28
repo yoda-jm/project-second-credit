@@ -692,9 +692,6 @@ func _build_room_set(r: WhiskerRoom) -> Dictionary:
 			_room_things["chain"] = chain
 			var bird := _scene("pet_parakeet")
 			var wings := _scene("canary")   # wings to spread when it flies; the scan keeps its own folded
-			for w in wings.find_children("*", "MeshInstance3D", true, false):
-				if not (w.name as String).begins_with("Wing"):
-					(w as MeshInstance3D).mesh = null
 			wings.name = "Wings"
 			bird.add_child(wings)
 			bird.scale = Vector3.ONE * 1.4

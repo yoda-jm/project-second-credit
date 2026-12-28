@@ -3,21 +3,19 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b4jrnd2jjvnv0"
-path.s3tc="res://.godot/imported/pet_castle_col.jpg-db4a91fe2243f6858f97ad6f5f3fc455.s3tc.ctex"
-path.etc2="res://.godot/imported/pet_castle_col.jpg-db4a91fe2243f6858f97ad6f5f3fc455.etc2.ctex"
+path="res://.godot/imported/pet_castle_col.jpg-db4a91fe2243f6858f97ad6f5f3fc455.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://games/whisker/art/textures/pet_castle_col.jpg"
-dest_files=["res://.godot/imported/pet_castle_col.jpg-db4a91fe2243f6858f97ad6f5f3fc455.s3tc.ctex", "res://.godot/imported/pet_castle_col.jpg-db4a91fe2243f6858f97ad6f5f3fc455.etc2.ctex"]
+dest_files=["res://.godot/imported/pet_castle_col.jpg-db4a91fe2243f6858f97ad6f5f3fc455.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.85
 compress/uastc_level=0

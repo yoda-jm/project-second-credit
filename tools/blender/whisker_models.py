@@ -282,7 +282,7 @@ def bowl():
     for i in range(330):
         x, y = rnd.uniform(-2.88, 2.88), rnd.uniform(-0.7, 0.7)
         r = rnd.uniform(0.025, 0.05) if i % 3 else rnd.uniform(0.06, 0.1)
-        o = sphere(r, (0, 0, 0), pebble[min(5, int(rnd.random() ** 1.3 * 6))], (1.25, 1.0, 0.62), 16, 10)
+        o = sphere(r, (0, 0, 0), pebble[min(5, int(rnd.random() ** 1.3 * 6))], (1.25, 1.0, 0.62), 14 if r > 0.055 else 9, 8 if r > 0.055 else 6)
         seed = Vector((rnd.uniform(0, 99), 0, 0))
         for v in o.data.vertices:
             v.co *= 1 + 0.3 * noise.noise(v.co / r * 0.9 + seed)
@@ -318,12 +318,12 @@ def cheese():
             if not fits(x, z, r):
                 continue
             placed.append((x, z, r))
-            cutters.append(sphere(r, (x, -1.0 + r * rnd.uniform(-0.1, 0.35), z), hole, segs=56, rings=30))
+            cutters.append(sphere(r, (x, -1.0 + r * rnd.uniform(-0.1, 0.35), z), hole, segs=36, rings=20))
         for sx in (-1, 1):  # a few on the cut ends, and bites out of the edges
             for i in range(3):
                 r = rnd.uniform(0.12, 0.28)
-                cutters.append(sphere(r, (sx * (w / 2 + r * 0.2), rnd.uniform(-0.8, 0.5), rnd.uniform(z0 + 0.3, z0 + h - 0.3)), hole, segs=44, rings=24))
-        cutters.append(sphere(0.3, (-w / 2 + 0.6, -1.05, z0 + h - 0.05), hole, segs=56, rings=30))
+                cutters.append(sphere(r, (sx * (w / 2 + r * 0.2), rnd.uniform(-0.8, 0.5), rnd.uniform(z0 + 0.3, z0 + h - 0.3)), hole, segs=30, rings=16))
+        cutters.append(sphere(0.3, (-w / 2 + 0.6, -1.05, z0 + h - 0.05), hole, segs=36, rings=20))
         for c in cutters:  # gas bubbles: never quite round, never quite smooth
             seed = rnd.uniform(0, 99)
             size = max(c.dimensions)

@@ -302,6 +302,7 @@ def canary():
     b = bpy.context.active_object
     b.name = "canary"
     for w in wings: w.parent = b
+    b.data.clear_geometry()                      # the game only spreads its wings; the bird itself is a scan
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "canary.glb"), export_format="GLB", use_selection=True, export_yup=True)
     print("SOFT canary", sum(len(p.vertices) - 2 for o in [b, *wings] for p in o.data.polygons), "triangles")

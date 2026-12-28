@@ -3,21 +3,19 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://kshbib2q31fm"
-path.s3tc="res://.godot/imported/pet_eel_col.jpg-d5af2761a0b10e86e66b108c9aa6c5ba.s3tc.ctex"
-path.etc2="res://.godot/imported/pet_eel_col.jpg-d5af2761a0b10e86e66b108c9aa6c5ba.etc2.ctex"
+path="res://.godot/imported/pet_eel_col.jpg-d5af2761a0b10e86e66b108c9aa6c5ba.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://games/whisker/art/textures/pet_eel_col.jpg"
-dest_files=["res://.godot/imported/pet_eel_col.jpg-d5af2761a0b10e86e66b108c9aa6c5ba.s3tc.ctex", "res://.godot/imported/pet_eel_col.jpg-d5af2761a0b10e86e66b108c9aa6c5ba.etc2.ctex"]
+dest_files=["res://.godot/imported/pet_eel_col.jpg-d5af2761a0b10e86e66b108c9aa6c5ba.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.85
 compress/uastc_level=0
