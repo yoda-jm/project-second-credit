@@ -255,10 +255,9 @@ func _build_props(c: DriftCourse) -> void:
 		var gate := {"ring": gm, "bulbs": [], "lights": [], "on": 0.12, "passed": false, "pos": Vector3(r.x, c.height_at(r), r.y)}
 		for sgn in [-1.0, 1.0]:
 			var at := Vector2.INF
-			for dist in [D.GATE_R + 0.2, D.GATE_R - 0.3, 1.0]:
-				var q: Vector2 = r + perp * sgn * dist
-				var k := c.kind(int(floor(q.x)), int(floor(q.y)))
-				if k != "_" and k != "#" and absf(c.height_at(q) - c.height_at(r)) < 0.8:
+			for i2 in 12:                     # as far out as there is level floor for its whole foot
+				var q: Vector2 = r + perp * sgn * (D.GATE_R + 0.2 - i2 * 0.12)
+				if _level(c, q, 0.24) and absf(c.height_at(q) - c.height_at(r)) < 1.2:
 					at = q
 					break
 			if at == Vector2.INF:
@@ -276,7 +275,7 @@ func _build_props(c: DriftCourse) -> void:
 			gate["bulbs"].append(fm)
 			var l := OmniLight3D.new()
 			l.light_color = Color(1.0, 0.68, 0.36)
-			l.omni_range = 3.4
+			l.omni_range = 2.6
 			l.light_energy = 0.0
 			l.position = Vector3(0, 0.95, 0)
 			n.add_child(l)
@@ -313,6 +312,16 @@ func _build_props(c: DriftCourse) -> void:
 	var k := clampf((width - 0.3) / 3.0, 0.8, 1.6)
 	_arch.scale = Vector3(k, k, k)
 	_stage.add_child(_arch)
+
+
+## Is the floor whole and flat (sloping or not) under a foot this wide?
+func _level(c: DriftCourse, at: Vector2, rad: float) -> bool:
+	var g := c.gradient(at)
+	for i in 8:
+		var p := at + Vector2.from_angle(TAU * i / 8.0) * rad
+		if c.kind(int(floor(p.x)), int(floor(p.y))) in ["_", "#", "~"] or absf(c.height_at(p) - c.height_at(at) - g.dot(p - at)) > 0.05:
+			return false
+	return true
 
 
 ## A flat brass ring that follows the floor.
@@ -510,8 +519,8 @@ func _place_camera(delta: float, snap := false) -> void:
 	camera.position = _cam_pos + j
 	camera.look_at(_cam_look, Vector3.UP)
 	camera.fov = 40.0
-	_lens.dof_blur_far_distance = dist + 3.0
-	_lens.dof_blur_far_transition = 20.0
+	_lens.dof_blur_far_distance = dist + 5.0
+	_lens.dof_blur_far_transition = 18.0
 	_lens.dof_blur_near_enabled = false
 	_lens.dof_blur_amount = 0.055
 

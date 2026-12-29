@@ -85,14 +85,20 @@ void fragment() {
 		}
 		vec3 n = texture(t_pale_nrm, (par < 0.5 ? p.yx : p) * 0.23 + h * 7.0).rgb * 2.0 - 1.0;
 		tilt += n.xy * 0.03;
-		rough = 0.22 + 0.1 * fine.b + 0.05 * h.x;
+		rough = 0.26 + 0.1 * fine.b + 0.12 * h.x;
+		// rubbed and dusty in places, where it has been played on
+		float worn = smoothstep(0.35, 0.75, texture(t_detail, p * 0.043 + 0.2).b);
+		rough += worn * 0.16;
+		col = mix(col, vec3(dot(col, vec3(0.33))) * 1.05 + 0.012, worn * 0.12);
 		// worn along the middle of the way, where everything rolls: the lacquer is duller there
 		col = mix(col, vec3(0.018, 0.01, 0.006), gap * 0.85);
 	} else if (k == 6) {
-		vec2 q = p * 0.2;
-		col = LIN(texture(t_cork, q).rgb);
+		vec2 q = p * 0.33;
+		float other_cut = smoothstep(0.45, 0.55, texture(t_detail, p * 0.09).b);      // two cuts of it, so that it does not repeat
+		col = LIN(mix(texture(t_cork, q).rgb, texture(t_cork, q.yx * 0.83 + 0.37).rgb, other_cut));
+		col.g = min(col.g, col.r * 0.82);
 		col = mix(vec3(dot(col, vec3(0.3, 0.55, 0.15))), col, 0.75);
-		col = max(vec3(0.36, 0.21, 0.09) + (col - vec3(0.36, 0.21, 0.09)) * 1.5, vec3(0.02)) * vec3(0.62, 0.62, 0.5);
+		col = max(vec3(0.36, 0.21, 0.09) + (col - vec3(0.36, 0.21, 0.09)) * 1.05, vec3(0.02)) * vec3(0.62, 0.62, 0.5);
 		col *= 0.75 + 0.5 * texture(t_cork, p * 0.021).g;
 		vec3 n = texture(t_cork_nrm, q).rgb * 2.0 - 1.0;
 		tilt = n.xy * 0.9;
@@ -186,7 +192,7 @@ void fragment() {
 	float shade = 1.0 - 0.5 * exp(-wall * 5.0);
 	vec2 bl = ball_light(wpos);
 	col *= shade * bl.x;
-	emit += (metal > 0.5 ? vec3(0.4, 0.3, 0.16) : min(col / max(bl.x, 0.2) * 0.9 + 0.12, vec3(1.0))) * LIN(glass_col) * sun_col * bl.y * 0.7;
+	emit += (metal > 0.5 ? vec3(0.4, 0.3, 0.16) : min(col / max(bl.x, 0.2) * 0.9 + 0.12, vec3(1.0))) * mix(vec3(1.0), LIN(glass_col), 0.5) * sun_col * bl.y * 0.75;
 	vec3 n = normalize(wn + tx * tilt.x + tz * tilt.y);
 	// the marbles stand mirrored in the lacquer
 	vec3 wv = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
@@ -199,7 +205,7 @@ void fragment() {
 	ALBEDO = OUT(col);
 	METALLIC = metal;
 	ROUGHNESS = clamp(rough, 0.06, 1.0);
-	SPECULAR = 0.38 * (1.0 - bm.a * 0.85);
+	SPECULAR = mix(k == 3 ? 0.5 : 0.24, 0.5, metal) * (1.0 - bm.a * 0.85);
 	EMISSION = OUT(emit);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	AO = shade * mix(1.0, bl.x, 0.6);

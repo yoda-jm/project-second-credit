@@ -66,7 +66,7 @@ void fragment() {
 		vec3 through = vec3(1.0), gather = vec3(0.0);
 		vec3 lsun = sun_dir * turn;
 		// the vanes are two sheets, one across the other: the ray is followed until it passes from one side to the other
-		const int N = 22;
+		const int N = 26;
 		float st = len / float(N);
 		vec2 was = vec2(0.0);
 		for (int i = 0; i <= N; i++) {
@@ -75,21 +75,23 @@ void fragment() {
 			vec2 s = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * q.xy;
 			vec2 now = vec2(s.y + 0.07 * sin(s.x * 5.0 + q.z * 3.0), s.x - 0.06 * sin(s.y * 6.0 - q.z * 3.5));
 			if (i > 0) {
-				for (int k = 0; k < 2; k++) {
+				bool first = now.x / (now.x - was.x + 1e-6) > now.y / (now.y - was.y + 1e-6);   // the nearer of the two is met first
+				for (int j = 0; j < 2; j++) {
+					int k = (j == 0) == first ? 0 : 1;
 					float f0 = k == 0 ? was.x : was.y, f1 = k == 0 ? now.x : now.y;
 					if (f0 * f1 > 0.0) { continue; }
 					vec3 h = q - ld * st * (f1 / (f1 - f0 + 1e-5 * sign(f1 - f0 + 1e-9)));
 					float b = h.z * 1.9;
 					vec2 u = mat2(vec2(cos(b), sin(b)), vec2(-sin(b), cos(b))) * h.xy;
 					float x = k == 0 ? u.x : u.y;
-					float w = (k == 0 ? 0.56 : 0.40) * sqrt(max(1.0 - h.z * h.z * 1.2, 0.0)) * (1.0 + 0.06 * sin(h.z * 11.0 + float(k)));
-					float soft = 0.012 + fwidth(x) * 0.5;
+					float w = (k == 0 ? 0.50 : 0.36) * sqrt(max(1.0 - h.z * h.z * 1.2, 0.0)) * (1.0 + 0.06 * sin(h.z * 11.0 + float(k)));
+					float soft = 0.03;
 					float o = smoothstep(w, w - soft * 2.0, abs(x));
 					if (o < 0.01) { continue; }
 					// streaks drawn out along the glass, denser in the middle
 					float streak = 0.5 + 0.5 * sin(x * 60.0 + sin(h.z * 4.0) * 3.0) * sin(x * 23.0 + 1.0);
 					vec3 cc;
-					if (k == 0) { cc = mix(LIN(vane_a), LIN(vane_c), smoothstep(0.24, 0.27, abs(x))); o *= mix(0.97, 0.88, streak); }
+					if (k == 0) { cc = mix(LIN(vane_a), LIN(vane_c), smoothstep(0.27, 0.31, abs(x))); o *= mix(0.97, 0.88, streak) * mix(1.0, 0.72, smoothstep(0.27, 0.5, abs(x))); }
 					else { cc = LIN(vane_b); o *= mix(0.97, 0.84, streak); }
 					cc *= 0.75 + 0.35 * streak;
 					vec3 g = k == 0 ? vec3(-sin(b), cos(b), 0.0) : vec3(cos(b), sin(b), 0.0);       // the sheet's face

@@ -12,7 +12,7 @@ const MAPLE := Color(0.886, 0.828, 0.725)
 const FELT := Color(0.681, 0.176, 0.279)
 
 const WOOD := {"edge": 0.3, "edge_metal": 0.0, "edge_rough": 0.45, "dirt": 0.9, "dirt_col": Color(0.05, 0.03, 0.015), "contact": 0.5, "scratches": 0.4, "fingers": 0.3, "bump": 0.6,
-	"coat": 0.6, "coat_rough": 0.2, "rough_lo": 0.25, "rough_hi": 0.6, "scale": 2.0}
+	"coat": 0.25, "coat_rough": 0.25, "rough_lo": 0.25, "rough_hi": 0.6, "scale": 3.2, "specular": 0.35}
 const LACQUER := {"scan": "maple", "mean": MAPLE, "saturation": 0.0, "contrast": 0.6, "edge": 0.7, "edge_col": Color(0.62, 0.46, 0.3), "edge_metal": 0.0, "edge_rough": 0.6, "dirt": 0.8,
 	"dirt_col": Color(0.06, 0.03, 0.02), "contact": 0.4, "scratches": 0.6, "fingers": 0.5, "coat": 1.0, "coat_rough": 0.13, "rough_lo": 0.2, "rough_hi": 0.4, "bump": 0.3, "scale": 1.6, "detail_scale": 2.0,
 	"chip": true, "chip_flat": 0.25}

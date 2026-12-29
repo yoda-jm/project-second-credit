@@ -17,15 +17,15 @@ const PLACES := [
 		"things": [["plane", 1], ["saw", 1], ["mallet", 1, "flat"], ["tape", 1], ["drill", 1, "flat"], ["screwdriver", 2, "flat"], ["shaving_0", 22], ["shaving_1", 34], ["shaving_2", 22]]},
 	{"name": "salon", "hdr": "salon", "az": 227.0, "el": 40.0, "env_energy": 0.75, "sun": Color(1.0, 0.95, 0.88), "sun_energy": 1.7, "amb": Color(0.85, 0.75, 0.62),
 		"pale": Color(0.97, 0.9, 0.8), "dark": Color(0.3, 0.42, 0.62), "glass_col": Color(0.65, 1.0, 0.8),
-		"ground": {"scan": "parquet", "mean": Color(0.572, 0.439, 0.302), "scale": 0.018, "tint": Color(0.72, 0.6, 0.48), "rough_lo": 0.25, "rough_hi": 0.55, "scratches": 0.5, "detail_scale": 0.03, "coat": 0.4, "coat_rough": 0.2},
+		"ground": {"scan": "parquet", "mean": Color(0.572, 0.439, 0.302), "scale": 0.0115, "tint": Color(0.72, 0.6, 0.48), "rough_lo": 0.25, "rough_hi": 0.55, "scratches": 0.5, "detail_scale": 0.03, "coat": 0.4, "coat_rough": 0.2},
 		"things": [["tea", 1], ["chess", 1], ["duck", 1], ["clock", 1], ["sungka", 1], ["spectacles", 1], ["watch", 1, "flat"]]},
 	{"name": "garden", "hdr": "garden", "az": 216.0, "el": 42.0, "env_energy": 0.8, "sun": Color(1.0, 0.95, 0.86), "sun_energy": 2.6, "amb": Color(0.66, 0.72, 0.8),
 		"pale": Color(0.97, 0.9, 0.8), "dark": Color(0.36, 0.5, 0.3), "glass_col": Color(1.0, 0.86, 0.6),
-		"ground": {"scan": "stone", "mean": Color(0.467, 0.399, 0.285), "scale": 0.016, "tint": Color(0.95, 0.95, 0.98), "saturation": 0.8, "rough_lo": 0.7, "rough_hi": 1.0, "specular": 0.3},
-		"things": [["fern", 2], ["pot", 3], ["watering", 1], ["gnome", 1], ["trowel", 1], ["gloves", 1], ["apple", 5], ["stone", 6], ["bark", 1]]},
+		"ground": {"scan": "stone", "mean": Color(0.467, 0.399, 0.285), "scale": 0.0105, "bump": 1.5, "tint": Color(0.95, 0.95, 0.98), "saturation": 0.8, "rough_lo": 0.7, "rough_hi": 1.0, "specular": 0.3},
+		"things": [["potted", 2], ["pot", 2], ["watering", 1], ["gnome", 1], ["trowel", 1], ["gloves", 1], ["apple", 5], ["stone", 6], ["bark", 1]]},
 	{"name": "bar", "hdr": "bar", "az": 298.0, "el": 48.0, "env_energy": 0.5, "sun": Color(1.0, 0.86, 0.68), "sun_energy": 1.6, "amb": Color(0.85, 0.68, 0.5),
 		"pale": Color(0.98, 0.9, 0.78), "dark": Color(0.55, 0.13, 0.09), "glass_col": Color(1.0, 0.55, 0.45),
-		"ground": {"scan": "bar", "mean": Color(0.243, 0.099, 0.041), "scale": 0.055, "tint": Color(1.5, 1.6, 1.7), "contrast": 0.7, "saturation": 0.75, "rough_lo": 0.15, "rough_hi": 0.4, "scratches": 0.7, "fingers": 0.5, "detail_scale": 0.03, "coat": 0.6, "coat_rough": 0.13},
+		"ground": {"scan": "bar", "mean": Color(0.243, 0.099, 0.041), "scale": 0.1, "tint": Color(1.2, 1.3, 1.35), "contrast": 0.8, "saturation": 0.75, "rough_lo": 0.3, "rough_hi": 0.55, "scratches": 0.7, "detail_scale": 0.05, "coat": 0.25, "coat_rough": 0.2},
 		"things": [["goblets", 2], ["lemon", 4], ["lighter", 1], ["candle", 1], ["watch", 1, "flat"], ["bowl", 1]]},
 	{"name": "foundry", "hdr": "foundry", "az": 79.0, "el": 50.0, "env_energy": 0.8, "sun": Color(0.93, 0.96, 1.0), "sun_energy": 1.7, "amb": Color(0.7, 0.71, 0.72),
 		"pale": Color(0.95, 0.9, 0.82), "dark": Color(0.2, 0.19, 0.19), "glass_col": Color(1.0, 0.8, 0.4),
@@ -57,9 +57,9 @@ static func sun_dir(p: Dictionary) -> Vector3:
 func environment() -> Environment:
 	var env := Photo.environment(DriftPhoto.T + place["hdr"] + ".hdr", place["env_energy"], 1.0, place["turn"])
 	env.glow_enabled = true
-	env.glow_intensity = 0.35
+	env.glow_intensity = 0.22
 	env.glow_bloom = 0.02
-	env.glow_hdr_threshold = 1.4
+	env.glow_hdr_threshold = 1.8
 	env.adjustment_enabled = true
 	env.adjustment_contrast = 1.1
 	env.adjustment_saturation = 1.06
@@ -75,8 +75,8 @@ func light(sun: DirectionalLight3D) -> void:
 	sun.light_angular_distance = 2.0
 	sun.shadow_enabled = true
 	sun.shadow_blur = 1.4
-	sun.shadow_bias = 0.03
-	sun.shadow_normal_bias = 0.6
+	sun.shadow_bias = 0.06
+	sun.shadow_normal_bias = 1.3
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_split_1 = 0.35
 	sun.directional_shadow_max_distance = 62.0
@@ -204,10 +204,11 @@ func _things(theme: int, c: DriftCourse) -> void:
 		var small: bool = t[1] > 8
 		for i in int(t[1]):
 			var name: String = t[0]
-			var n := _model(name if name.begins_with("shaving") or name == "hexnut" else "set_" + name)
+			var n := _potted() if name == "potted" else _model(name if name.begins_with("shaving") or name == "hexnut" else "set_" + name)
 			var box := AABB()
 			for m in n.find_children("*", "MeshInstance3D", true, false):
-				box = box.merge((m as MeshInstance3D).get_aabb()) if box.size != Vector3.ZERO else (m as MeshInstance3D).get_aabb()
+				var b: AABB = _within(m, n) * (m as MeshInstance3D).get_aabb()
+				box = box.merge(b) if box.size != Vector3.ZERO else b
 			var lay := Basis.IDENTITY
 			if t.size() > 2:
 				lay = Basis(Vector3.RIGHT, PI * 0.5)
@@ -235,6 +236,8 @@ func _things(theme: int, c: DriftCourse) -> void:
 			n.basis = turn * lay
 			var mid := lying.get_center()
 			n.position = Vector3(best.x, ground_y - lying.position.y, best.y) - turn * Vector3(mid.x, 0, mid.z)
+			if place["name"] == "winter" and name != "lantern":         # sunk into the snow
+				n.position.y -= lying.size.y * (0.22 if name != "bucket" else 0.05)
 			add_child(n)
 			if name == "lantern" or name == "candle":
 				var l := OmniLight3D.new()
@@ -258,6 +261,34 @@ func _things(theme: int, c: DriftCourse) -> void:
 					fl.position = l.position
 					fl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 					add_child(fl)
+
+
+func _within(n: Node3D, root: Node3D) -> Transform3D:
+	var t := Transform3D.IDENTITY
+	while n != root:
+		t = n.transform * t
+		n = n.get_parent()
+	return t
+
+
+## A plant in a clay pot.
+func _potted() -> Node3D:
+	var root := Node3D.new()
+	root.add_child(_model("set_pot"))
+	var soil := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 3.9
+	cm.bottom_radius = 3.6
+	cm.height = 0.6
+	soil.mesh = cm
+	soil.position.y = 6.6
+	soil.material_override = Photo.new(DriftPhoto.T, {"soil": {"scan": "cork", "mean": Color(0.758, 0.511, 0.288), "tint": Color(0.1, 0.075, 0.055), "scale": 0.16, "contrast": 2.0, "bump": 2.0, "rough_lo": 0.9, "rough_hi": 1.0, "edge": 0.0, "dirt": 0.0}}).material("soil")
+	root.add_child(soil)
+	var f := _model("set_fern")
+	f.scale = Vector3.ONE * 0.62
+	f.position.y = 6.7
+	root.add_child(f)
+	return root
 
 
 ## Is there room at p for something this wide whose top reaches `top`? -INF, or the better the nearer to the course.

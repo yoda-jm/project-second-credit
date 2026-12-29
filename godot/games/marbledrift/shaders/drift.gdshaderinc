@@ -59,7 +59,7 @@ vec3 veneer(vec2 p, vec2 cell, float par) {
 	} else {
 		c = LIN(texture(t_dark, q).rgb) * LIN(dark);
 	}
-	return c * mix(0.74, 1.1, h.y) * mix(vec3(1.03, 0.98, 0.9), vec3(1.0, 1.0, 1.0), h.x);
+	return c * mix(0.66, 1.1, h.y) * mix(vec3(1.03, 0.98, 0.9), vec3(1.0, 1.0, 1.0), h.x);
 }
 
 // The course seen in a reflection: its colour under the light, without the fine detail.
@@ -98,7 +98,7 @@ vec2 ball_light(vec3 w) {
 			vec2 al = normalize(sun_dir.xz);
 			vec2 o2 = vec2(dot(off.xz, al), dot(off.xz, vec2(-al.y, al.x)));
 			float cusp = exp(-pow(abs(o2.y) - max(o2.x + 0.12, 0.0) * 0.45, 2.0) / 0.0012) * smoothstep(-0.14, -0.05, o2.x) * smoothstep(0.26, 0.05, o2.x);
-			ca += (exp(-r * r / (w1 * w1)) * 2.0 + ring + cusp * 0.7) / (1.0 + f * f * 3.0);
+			ca += (exp(-r * r / (w1 * w1)) * 2.6 + ring + cusp * 0.6) / (1.0 + f * f * 3.0) * smoothstep(0.27, 0.36, t);
 		}
 	}
 	return vec2(sh, ca);

@@ -36,6 +36,8 @@ def build(name, scan, tris, size):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=os.path.join(SRC, scan, scan + ".gltf"))
     me = [o for o in bpy.data.objects if o.type == "MESH"]
+    if name == "fern":                       # four plants: the fullest one
+        me = [max(me, key=lambda o: len(o.data.polygons))]
     bpy.context.view_layer.update()
     for o in me:
         w = o.matrix_world.copy()

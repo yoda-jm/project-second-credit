@@ -35,17 +35,17 @@ void fragment() {
 		// plies of uneven thickness, none quite straight
 		float run = a + wn.x * 37.0;
 		float wav = (texture(t_detail, vec2(run * 0.021, 0.37)).b - 0.4) * 0.03 + sin(run * 0.31) * 0.006;
-		float y = (d - 0.16 + wav) / 0.115;
+		float y = (d - 0.16 + wav) / 0.088;
 		float i = floor(y);
 		float at = y - i;
 		float cut = 0.5 + (hash2(vec2(i, 3.1)).x - 0.5) * 0.45;       // each pair shares its room unevenly
 		float odd = step(cut, at);
 		float f = odd < 0.5 ? at / cut : (at - cut) / (1.0 - cut);
-		float thick = 0.115 * (odd < 0.5 ? cut : 1.0 - cut);
+		float thick = 0.088 * (odd < 0.5 ? cut : 1.0 - cut);
 		vec2 h = hash2(vec2(i * 2.0 + odd, floor(wn.x * 2.0 + 5.0)));
 		vec3 g = LIN(texture(t_pale, odd < 0.5 ? vec2(run * 0.33 + h.x * 5.0, d * 0.9 + h.y) : vec2(d * 1.1 + h.y, run * 1.9 + h.x)).rgb);
 		g = max(vec3(0.76, 0.65, 0.48) + (g - vec3(0.76, 0.65, 0.48)) * 2.4, vec3(0.1));
-		col = g * (odd < 0.5 ? vec3(0.86, 0.72, 0.53) : vec3(0.60, 0.44, 0.28)) * mix(0.78, 1.1, h.x);
+		col = g * (odd < 0.5 ? vec3(0.88, 0.70, 0.48) : vec3(0.68, 0.49, 0.30)) * mix(0.78, 1.1, h.x);
 		// end grain: pores, and hairs torn by the saw
 		vec2 pc = vec2(run * 46.0, y * 9.0);
 		float pore = hash2(floor(pc)).x;
@@ -55,7 +55,7 @@ void fragment() {
 		// a void in a ply here and there
 		vec2 vc = vec2(floor(run / 1.7), i);
 		vec2 vh = hash2(vc + 11.0);
-		float gapw = odd * step(0.93, vh.x) * smoothstep(0.12, 0.05, abs(fract(run / 1.7) - 0.3 - vh.y * 0.4) * 1.7);
+		float gapw = odd * step(0.985, vh.x) * smoothstep(0.12, 0.05, abs(fract(run / 1.7) - 0.3 - vh.y * 0.4) * 1.7);
 		col *= 1.0 - gapw * 0.85;
 		rough = 0.5;
 		// hand marks and dust
