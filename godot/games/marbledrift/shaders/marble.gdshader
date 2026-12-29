@@ -11,8 +11,19 @@ uniform vec3 vane_b : source_color = vec3(0.95, 0.75, 0.1);
 uniform vec3 vane_c : source_color = vec3(0.9, 0.9, 0.86);
 uniform sampler2D t_detail : filter_linear_mipmap, repeat_enable;
 varying vec3 wpos;
+// where it stands and how it is turned: worked out per marble, for the launcher draws many at once
+varying flat vec3 v_c;
+varying flat vec3 v_x;
+varying flat vec3 v_y;
+varying flat vec3 v_z;
 
-void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void vertex() {
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	v_c = MODEL_MATRIX[3].xyz;
+	v_x = normalize(MODEL_MATRIX[0].xyz);
+	v_y = normalize(MODEL_MATRIX[1].xyz);
+	v_z = normalize(MODEL_MATRIX[2].xyz);
+}
 
 // what a ray leaving the marble at p (from its centre, world axes) meets
 vec3 meets(vec3 c, vec3 p, vec3 d, float lod) {
@@ -34,10 +45,10 @@ vec3 meets(vec3 c, vec3 p, vec3 d, float lod) {
 }
 
 void fragment() {
-	vec3 c = MODEL_MATRIX[3].xyz;
+	vec3 c = v_c;
 	vec3 n = normalize(wpos - c);
 	vec3 v = normalize(wpos - CAMERA_POSITION_WORLD);
-	mat3 turn = mat3(normalize(MODEL_MATRIX[0].xyz), normalize(MODEL_MATRIX[1].xyz), normalize(MODEL_MATRIX[2].xyz));
+	mat3 turn = mat3(v_x, v_y, v_z);
 	vec3 ln = n * turn;                       // on the marble itself
 	vec3 col;
 	if (steel) {
