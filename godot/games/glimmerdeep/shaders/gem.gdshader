@@ -83,7 +83,7 @@ void fragment() {
 	vec3 lamp = lamp_pos - centre;
 	float c0 = clamp(-dot(n, d), 0.0, 1.0);
 	float fr = 0.172 + 0.6 * pow(1.0 - c0, 5.0);
-	vec3 col = min(sky(reflect(d, n), lamp), vec3(2.5)) * fr * mirror;
+	vec3 col = min(sky(reflect(d, n), lamp), vec3(2.5)) * fr * mirror * mix(vec3(1.0), body * 1.1, 0.75);
 	vec3 left = vec3(1.0 - fr);
 	d = refract(d, n, 1.0 / IOR);
 	vec3 absorb = -log(max(body * inst.rgb, vec3(0.02)));

@@ -75,6 +75,7 @@ var _hero_yaw := 0.0
 var _hero_pushes := false
 var _hero_still := 0.0
 var _exit_light: OmniLight3D
+var _shade_mat: ShaderMaterial         ## the same earth, seen only by the lights
 var _finale: GlimmerFinale
 var _leaving := -1.0                   ## seconds since he went out by the door, his cave cleared
 var _open := 0.0                       ## how far the way out has swung open
@@ -256,6 +257,15 @@ func _build_pieces() -> void:
 	var day := StandardMaterial3D.new()
 	day.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	day.vertex_color_use_as_albedo = true
+	var haze := GradientTexture2D.new()      # daylight far down a passage: bright in the middle, brown by the walls
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.3, 0.62, 1.0])
+	g.colors = PackedColorArray([Color(1, 1, 1), Color(0.8, 0.7, 0.55), Color(0.3, 0.19, 0.1), Color(0.07, 0.04, 0.02)])
+	haze.gradient = g
+	haze.fill = GradientTexture2D.FILL_RADIAL
+	haze.fill_from = Vector2(0.52, 0.62)
+	haze.fill_to = Vector2(1.0, 0.95)
+	day.albedo_texture = haze
 	_pieces("beyond", beyond, day, false)
 	var ball := SphereMesh.new()
 	ball.radius = 0.5
@@ -325,6 +335,7 @@ func _build_earth(w: int, h: int) -> void:
 	rough.subdivide_width = TILE * 7 - 1
 	rough.subdivide_depth = TILE * 7 - 1
 	var shade := _earth_mat.duplicate() as ShaderMaterial
+	_shade_mat = shade
 	shade.shader = Shader.new()
 	shade.shader.code = _earth_mat.shader.code.replace("spatial;", "spatial;\n#define ONLY_SHAPE")
 	_slime_tiles.clear()
@@ -723,6 +734,8 @@ func _place_hero(seen: bool, pos: Vector3, grow: float, delta: float) -> void:
 func _draw_gate(e: int, pos: Vector3) -> void:
 	_add("portal", Transform3D(Basis(), pos), Color.WHITE)
 	var out := e != E.INBOX
+	for m in [_earth_mat, _shade_mat]:
+		m.set_shader_parameter("door", Vector2(pos.x, pos.y) if out and _open > 0.0 else Vector2(-99, -99))
 	var k := smoothstep(0.0, 1.0, _open) if out else 0.0
 	# the door swings on its left post
 	var hinge := Transform3D(Basis(Vector3.UP, -1.75 * k), pos + Vector3(-0.345, -0.06, -0.24))
@@ -820,14 +833,14 @@ func _update_ghost(delta: float) -> void:
 		return
 	if _ghost_node == null:
 		_ghost_node = GlimmerMiner.new()
-		var m := StandardMaterial3D.new()
-		m.albedo_color = Color(ghost_color, 0.42)
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		add_child(_ghost_node)
+		var m := ShaderMaterial.new()
+		m.shader = Shader.new()
+		m.shader.code = "shader_type spatial;\nrender_mode unshaded, depth_prepass_alpha;\nuniform vec4 c : source_color;\nvoid fragment() { ALBEDO = c.rgb * (0.6 + 0.9 * pow(1.0 - abs(dot(NORMAL, VIEW)), 2.0)); ALPHA = c.a; }"
+		m.set_shader_parameter("c", Color(ghost_color, 0.42))
 		for n in _ghost_node.find_children("*", "MeshInstance3D", true, false):
 			(n as MeshInstance3D).material_override = m
 			(n as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(_ghost_node)
 	var e := ghost.engine
 	var alive := e.player_state == CaveRendered.PlayerState.LIVING
 	_ghost_node.visible = alive and e.hatched

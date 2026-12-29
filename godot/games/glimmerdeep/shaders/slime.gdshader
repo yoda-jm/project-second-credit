@@ -53,10 +53,13 @@ void fragment() {
 	vec3 deep = vec3(0.008, 0.016, 0.004), pale = vec3(0.075, 0.075, 0.02);
 	vec3 c = mix(deep, pale, clamp(thick * 0.55 + (a - 0.5) * 0.9 + f * 0.3, 0.0, 1.0));
 	c = mix(c, vec3(0.11, 0.075, 0.03), smoothstep(0.62, 0.8, b) * 0.5);
+	float bub = texture(t_cloud, wp.xy * 6.0 + vec2(0.0, -TIME * 0.03)).r;       // small bubbles held in it
+	c += vec3(0.05, 0.06, 0.02) * smoothstep(0.72, 0.8, bub);
+	c = mix(c, vec3(0.05, 0.065, 0.02), 0.6 * smoothstep(0.4, 0.13, occ));          // thin at the rim: the ground shows
 	ALBEDO = c;
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(b - 0.5, a - 0.5, 0.0, 0.0)).xyz * 0.12);
-	ROUGHNESS = 0.2 + 0.2 * b;
-	SPECULAR = 0.45;
+	ROUGHNESS = 0.26 + 0.3 * b;
+	SPECULAR = 0.3 * smoothstep(0.13, 0.4, occ);
 	EMISSION = vec3(0.03, 0.065, 0.006) * (0.08 + 0.5 * thick * a + 0.25 * f) * (0.8 + 0.2 * sin(TIME * 2.0 + wp.x));
 	BACKLIGHT = vec3(0.05, 0.1, 0.01);
 }

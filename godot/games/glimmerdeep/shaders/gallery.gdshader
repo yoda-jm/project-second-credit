@@ -13,12 +13,15 @@ varying vec3 wn;
 void vertex() { p = VERTEX; wn = NORMAL; }
 void fragment() {
 	vec3 w = pow(abs(normalize(wn)), vec3(4.0)); w /= w.x + w.y + w.z;
-	vec2 a = p.xy * 0.7, b = p.zy * 0.7, c = p.xz * 0.7;
+	vec2 a = p.xy * 0.52, b = p.zy * 0.52 + 0.3, c = p.xz * 0.52 + 0.6;
 	vec3 r = texture(t_rock, a).rgb * w.z + texture(t_rock, b).rgb * w.x + texture(t_rock, c).rgb * w.y;
 	vec3 rn = texture(t_rock_n, a).rgb * w.z + texture(t_rock_n, b).rgb * w.x + texture(t_rock_n, c).rgb * w.y;
 	vec3 g = texture(t_grit, p.xz * 0.6).rgb, gn = texture(t_grit_n, p.xz * 0.6).rgb;
 	vec3 s = texture(t_soil, p.xz * 0.5).rgb, sn = texture(t_soil_n, p.xz * 0.5).rgb;
 	float cl = texture(t_cloud, p.xz * 0.23 + p.y * 0.2).r;
+	r = mix(vec3(dot(r, vec3(0.35, 0.45, 0.2))), r, 0.4);        // the scan's rust in veins, not in clouds
+	r *= mix(vec3(1.0), vec3(1.25, 0.86, 0.55), smoothstep(0.6, 0.35, COLOR.r) * 0.7);
+	r *= mix(0.35, 1.0, smoothstep(0.0, 0.6, COLOR.r));
 	float low = smoothstep(0.5, 0.05, p.y + (cl - 0.5) * 0.5);
 	vec3 ground = mix(s / vec3(0.2, 0.09, 0.05) * soil_tint, g / vec3(0.13, 0.11, 0.08) * soil_tint * 0.9, smoothstep(0.35, 0.6, cl));
 	vec3 col = mix(r / vec3(0.24, 0.16, 0.1) * mix(soil_tint, vec3(0.2, 0.185, 0.175), 0.6), ground * 0.8, low);
@@ -29,6 +32,6 @@ void fragment() {
 	SPECULAR = 0.4;
 	vec3 base = normalize(wn);
 	vec3 t1 = normalize(cross(base, vec3(0.0, 0.3, 1.0)));
-	vec3 nn = normalize(base + (t1 * n.x + cross(base, t1) * n.y) * 0.9);
+	vec3 nn = normalize(base + (t1 * n.x + cross(base, t1) * n.y) * 1.3);
 	NORMAL = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(nn, 0.0)).xyz);
 }

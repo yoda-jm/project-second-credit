@@ -39,11 +39,36 @@ def person(sk):
         r = 1.0 - abs(noise.noise(Vector((q.x * 6, q.y * 6, q.z * 24)) + seed)) * 2.4
         t = 1.0 - abs(noise.noise(Vector((q.x * 15, q.y * 11, q.z * 9)) - seed)) * 2.6
         return k * (0.011 * max(r, -0.6) * (0.25 + f(p)) + 0.005 * max(t, -0.6))
+    def drape(o, body, held, more, frames=36):
+        """Lets a garment fall on the body: cut a little too long for its shape, it finds its own folds. held(p): 0 to 1."""
+        g = o.vertex_groups.new(name="held")
+        for v in o.data.vertices:
+            g.add([v.index], min(max(held(v.co), 0.0), 1.0), "REPLACE")
+        c = o.modifiers.new("cloth", "CLOTH"); q = c.settings
+        q.quality = 7; q.mass = 0.35; q.air_damping = 2.0
+        q.tension_stiffness = q.compression_stiffness = 22; q.shear_stiffness = 8; q.bending_stiffness = 0.35
+        q.vertex_group_mass = "held"; q.pin_stiffness = 1.0; q.shrink_min = -more; q.shrink_max = -more
+        c.collision_settings.distance_min = 0.004; c.collision_settings.collision_quality = 3
+        c.collision_settings.use_self_collision = False
+        c.point_cache.frame_start = 1; c.point_cache.frame_end = frames
+        for i in range(1, frames + 1):
+            bpy.context.scene.frame_set(i)
+        e = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).data
+        assert len(e.vertices) == len(o.data.vertices)
+        new = [v.co.copy() for v in e.vertices]
+        o.modifiers.remove(c); o.vertex_groups.remove(o.vertex_groups["held"])
+        for v, w in zip(o.data.vertices, new):
+            v.co = w
+        o.data.update()
+        bpy.context.scene.frame_set(1)
+    flesh = b.mesh("flesh", np.ones(len(V), bool), skin)
+    flesh.modifiers.new("c", "COLLISION"); flesh.collision.thickness_outer = 0.004; flesh.collision.cloth_friction = 12
     # the shirt, sleeves rolled above the elbow
     s = b.mesh("shirt", ~head & ~foot & ~hand & (V[:, 2] > 0.95) & (V[:, 2] < 1.56), linen)
     D._soften(s, 5, lambda p: p.z < 1.45)
     finer(s)
-    D._swell(s, lambda p: 0.012 + (crease(p, 1.0) + pleats(p, 1.0)) * (1.0 if abs(p.x) > 0.19 else 0.35 + 0.65 * smoothstep(1.14, 1.26, p.z)))
+    D._swell(s, lambda p: 0.013 + 0.006 * noise.noise(p * 9 + seed))
+    drape(s, flesh, lambda p: max(smoothstep(1.42, 1.5, p.z), 0.9 * smoothstep(1.08, 1.0, p.z) * (abs(p.x) < 0.19)), 0.11)
     arm_of = D.on_arm(s)
     from mathutils.kdtree import KDTree
     kd = KDTree(len(arm_of))
@@ -67,17 +92,29 @@ def person(sk):
             D._hem(s, r, linen, "~arm." + X, lambda p: p.x * sg > 0.195 and elbow - 0.06 < p.z < elbow + 0.04, ell=(1.6, 0.8))
             break
     D._hem(s, 0.006, linen, "~body", lambda p: p.z > 1.42)
+    def apart(t):                            # wide legs, but each on its own side
+        side = {g.index: (1 if g.name.endswith(".L") else -1) for g in t.vertex_groups if g.name[:5] in ("thigh", "shin.", "foot.")}
+        for v in t.data.vertices:
+            k = max(v.groups, key=lambda g: g.weight).group if v.groups else -1
+            if v.co.z < 0.76 and k in side:
+                v.co.x = side[k] * max(v.co.x * side[k], 0.007 + 0.024 * smoothstep(0.5, 0.25, v.co.z))
     # dungarees: legs, seat and bib in one, cut out under the arms and low at the back
     t = b.mesh("dungarees", legs | (np.isin(bone, ["clavicle.L", "clavicle.R"]) & (V[:, 2] < 1.4)), denim)
     D._still(t)
     D._soften(t, 6)
     finer(t)
-    D._swell(t, lambda p: pleats(p, 1.25 if p.z < 1.02 else 0.4) + (0.034 if p.z < 0.9 else 0.034 if p.z < 1.02 else 0.03) + 0.014 * smoothstep(0.45, 0.2, p.z) + crease(p, 1.5 if p.z < 1.0 else 0.5))
-    side = {g.index: (1 if g.name.endswith(".L") else -1) for g in t.vertex_groups if g.name[:5] in ("thigh", "shin.", "foot.")}
-    for v in t.data.vertices:                # wide legs, but each on its own side
-        k = max(v.groups, key=lambda g: g.weight).group if v.groups else -1
-        if v.co.z < 0.76 and k in side:
-            v.co.x = side[k] * max(v.co.x * side[k], 0.007 + 0.024 * smoothstep(0.5, 0.25, v.co.z))
+    D._swell(t, lambda p: 0.03 + 0.01 * smoothstep(0.95, 0.75, p.z) + 0.007 * noise.noise(p * 8 + seed))
+    apart(t)
+    drape(t, flesh, lambda p: smoothstep(0.98, 1.06, p.z), 0.075)
+    apart(t)
+    from mathutils.bvhtree import BVHTree
+    over = BVHTree.FromObject(t, bpy.context.evaluated_depsgraph_get())
+    for v in s.data.vertices:                # the shirt is tucked in: nowhere through the denim
+        if v.co.z < 1.36 and abs(v.co.x) < 0.2:
+            hit, n, _, d = over.find_nearest(v.co)
+            if hit is not None and d < 0.05 and (v.co - hit).dot(n) > -0.007:
+                v.co = hit - n * 0.007
+    s.data.update()
     def bib(p):
         front = p.y < 0.0
         top = 1.315 if front else 1.14
@@ -105,6 +142,7 @@ def person(sk):
                 pts.append((*(hit[0] + hit[1] * 0.007), 0.019))
         tube(pts, "~body", denim, 8, 0.02, ell=(1.0, 0.16))
         sphere(0.012, (sg * 0.085, pts[0][1] - 0.006, pts[0][2] + 0.0), "chest", brass, (1, 0.35, 1), 14, 8)
+    bpy.data.objects.remove(flesh)
     # skin: head, neck, forearms and hands
     k = b.mesh("skin", head | hand | (np.isin(bone, ["neck", "chest", "clavicle.L", "clavicle.R"]) & (V[:, 2] > 1.44)) | (np.isin(bone, ["forearm.L", "forearm.R", "arm.L", "arm.R"]) & (V[:, 2] < elbow + 0.08)), skin)
     b.mesh("eyes", np.ones(len(V), bool), mat("eye", (0.9, 0.9, 0.9), 0.1), groups=("helper-l-eye", "helper-r-eye"))

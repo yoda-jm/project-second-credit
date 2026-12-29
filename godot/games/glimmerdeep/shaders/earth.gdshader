@@ -15,6 +15,7 @@ uniform sampler2D t_rock : source_color, filter_linear_mipmap_anisotropic, repea
 uniform sampler2D t_rock_n : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 soil_tint : source_color = vec3(0.42, 0.3, 0.2);
 uniform vec3 rock_tint : source_color = vec3(0.3, 0.27, 0.25);
+uniform vec2 door = vec2(-99.0);   // where the way out stands open: no soil in front of its frame
 uniform float grit = 0.5;     // how stony the soil is
 uniform float damp = 0.25;
 
@@ -38,6 +39,7 @@ float height(vec2 p, out float occ) {
 	float v = occ + (b - 0.5) * 0.2;
 	float s = smoothstep(0.22, 0.7, v);
 	float lump = (a - 0.5) * 0.16 + (b - 0.5) * 0.13;
+	s = min(s, smoothstep(0.52, 0.66, max(abs(p.x - door.x), abs(p.y - door.y - 0.02))));
 	return mix(BACK + lump * 1.2, FRONT + lump, s);
 }
 
@@ -89,7 +91,9 @@ void fragment() {
 	vec3 r1 = r / vec3(0.24, 0.16, 0.1);
 	soil = mix(vec3(dot(soil, vec3(0.34, 0.36, 0.3))), soil, 0.6);
 	s = mix(vec3(dot(s, vec3(0.34, 0.36, 0.3))), s, 0.75);
-	s *= 0.7 + 0.6 * texture(t_cloud, us * 1.7).r;      // torn by the spade: lumps and hollows
+	vec3 sg = textureGrad(t_grit, us * 1.6, dx * 0.67, dy * 0.67).rgb / vec3(0.13, 0.11, 0.08);
+	s = mix(s, sg, smoothstep(0.42, 0.62, texture(t_cloud, us * 0.8 + 0.4).r) * 0.75);      // stones stick out of the cut
+	s *= 0.55 + 0.9 * texture(t_cloud, us * 2.3).r;      // torn by the spade: lumps and hollows
 	float stony = smoothstep(0.62 - grit * 0.45, 0.8 - grit * 0.3, bed * 0.3 + cf * 0.42 + cl * 0.42);
 	vec3 front = mix(soil * soil_tint, g1 * mix(soil_tint, vec3(0.26, 0.24, 0.22), 0.45), stony);
 	vec3 front_n = mix(soil_n * vec3(1.5, 1.5, 1.0), g_n * vec3(1.3, 1.3, 1.0), stony);

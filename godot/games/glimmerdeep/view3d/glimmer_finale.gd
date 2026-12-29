@@ -71,8 +71,18 @@ static func _rock_mesh() -> ArrayMesh:
 	var curve := Curve2D.new()
 	for p in profile:
 		curve.add_point(p)
-	const NU := 150
-	const NV := 110
+	var slabs := FastNoiseLite.new()        # rock breaks in planes, along its cracks
+	slabs.noise_type = FastNoiseLite.TYPE_CELLULAR
+	slabs.frequency = 1.1
+	slabs.cellular_return_type = FastNoiseLite.RETURN_CELL_VALUE
+	slabs.cellular_distance_function = FastNoiseLite.DISTANCE_EUCLIDEAN
+	slabs.domain_warp_enabled = true
+	slabs.domain_warp_amplitude = 0.35
+	slabs.domain_warp_frequency = 1.6
+	var cracks := slabs.duplicate() as FastNoiseLite
+	cracks.cellular_return_type = FastNoiseLite.RETURN_DISTANCE2_SUB
+	const NU := 280
+	const NV := 150
 	for j in NV + 1:
 		var q := curve.sample_baked(curve.get_baked_length() * j / NV)
 		for i in NU + 1:
@@ -80,6 +90,12 @@ static func _rock_mesh() -> ArrayMesh:
 			var p := Vector3(x, q.y, q.x)
 			var up := smoothstep(0.0, 0.5, q.y)
 			var n := fine.get_noise_3dv(p)
+			var at := p * Vector3(1.0, 1.7, 1.0)
+			var c := slabs.get_noise_3dv(at)
+			var tilt := Vector3(sin(c * 40.0), cos(c * 67.0), 0.0)       # each slab leans its own way
+			var gap := smoothstep(-1.0, -0.86, cracks.get_noise_3dv(at))
+			n = n * 0.6 + up * (c * 0.3 + (tilt.dot(p) - floorf(tilt.dot(p))) * 0.16 - 0.16 * (1.0 - gap))
+			st.set_color(Color(lerpf(1.0, gap, up), 0, 0))
 			var out := Vector3(0, 1, 0).lerp(Vector3(0, 0.25 - q.y * 0.35, 1.0).normalized(), up)
 			p += out * n * lerpf(0.07, 0.55, up)
 			st.set_uv(Vector2(x, q.y))
@@ -198,6 +214,16 @@ func _trolley() -> void:
 	var bed := MultiMeshInstance3D.new()
 	bed.multimesh = mm
 	bed.material_override = _gem_mat
+	var below := MeshInstance3D.new()      # more of them underneath, where no light goes
+	var slab := BoxMesh.new()
+	slab.size = Vector3(_bin.x * 2.1, 0.02, _bin.z * 2.1)
+	below.mesh = slab
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = Color(0.012, 0.03, 0.036)
+	dark.roughness = 0.35
+	below.material_override = dark
+	below.position.y = floor_y - 0.045
+	add_child(below)
 	bed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(bed)
 
@@ -225,7 +251,7 @@ func _people() -> void:
 	add_child(_light)
 	var back := SpotLight3D.new()       # daylight from the mouth of the gallery, far behind
 	back.light_color = Color(0.62, 0.75, 1.0)
-	back.light_energy = 9.0
+	back.light_energy = 5.0
 	back.spot_range = 12.0
 	back.spot_angle = 38.0
 	back.shadow_enabled = true
@@ -307,7 +333,7 @@ func _move(t: float) -> void:
 	var sway := Basis(Vector3.BACK, 0.05 * sin(t * 2.1)) * Basis(Vector3.RIGHT, 0.04 * sin(t * 1.7 + 1.0))
 	_miner.hang_lantern(Transform3D(sway * Basis(Vector3.UP, 0.6), fist + FAR))
 	_light.position = fist + sway * Vector3(0, -0.2, 0) + Vector3(0, 0, 0.09)
-	_light.light_energy = 1.7 * (1.0 + 0.05 * sin(t * 17.0) + 0.04 * sin(t * 29.0 + 1.0))
+	_light.light_energy = 1.45 * (1.0 + 0.05 * sin(t * 17.0) + 0.04 * sin(t * 29.0 + 1.0))
 	_gem_mat.set_shader_parameter("lamp_pos", _light.position + FAR)
 	_gem_mat.set_shader_parameter("lamp_col", lamp)
 	_gem_mat.set_shader_parameter("key_dir", Vector3(0.88, 0.45, 0.12))
