@@ -22,7 +22,7 @@ void fragment() {
 	r = mix(vec3(dot(r, vec3(0.35, 0.45, 0.2))), r, 0.4);        // the scan's rust in veins, not in clouds
 	r *= mix(vec3(1.0), vec3(1.25, 0.86, 0.55), smoothstep(0.6, 0.35, COLOR.r) * 0.7);
 	r *= mix(0.35, 1.0, smoothstep(0.0, 0.6, COLOR.r));
-	float low = smoothstep(0.5, 0.05, p.y + (cl - 0.5) * 0.5);
+	float low = smoothstep(0.3, 0.2, p.y + (cl - 0.5) * 0.3 + (dot(r, vec3(0.33)) - 0.2) * 0.5);
 	vec3 ground = mix(s / vec3(0.2, 0.09, 0.05) * soil_tint, g / vec3(0.13, 0.11, 0.08) * soil_tint * 0.9, smoothstep(0.35, 0.6, cl));
 	vec3 col = mix(r / vec3(0.24, 0.16, 0.1) * mix(soil_tint, vec3(0.2, 0.185, 0.175), 0.6), ground * 0.8, low);
 	vec3 n = mix(rn, mix(sn, gn, smoothstep(0.35, 0.6, cl)), low) * 2.0 - 1.0;

@@ -75,6 +75,7 @@ var _hero_yaw := 0.0
 var _hero_pushes := false
 var _hero_still := 0.0
 var _exit_light: OmniLight3D
+var _door := Vector2(-99, -99)         ## where the ground opens on a way in or out
 var _shade_mat: ShaderMaterial         ## the same earth, seen only by the lights
 var _finale: GlimmerFinale
 var _leaving := -1.0                   ## seconds since he went out by the door, his cave cleared
@@ -158,7 +159,7 @@ func _build_environment() -> void:
 	add_child(_beam)
 	_on_hero = OmniLight3D.new()       # what his own lamp would throw back at him: he must stand out from the earth
 	_on_hero.light_cull_mask = 2
-	_on_hero.light_energy = 1.5
+	_on_hero.light_energy = 1.0
 	_on_hero.light_specular = 0.6
 	_on_hero.omni_range = 3.5
 	_on_hero.omni_attenuation = 0.6
@@ -183,6 +184,37 @@ static func _mesh_from_scene(path: String) -> Mesh:
 		break
 	root.free()
 	return found
+
+
+## The way out: a short low passage behind the door, its far end full of daylight that slides along the walls.
+static func _passage() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const DEPTH := 10
+	const ROUND := 24
+	for j in DEPTH + 1:
+		var d := float(j) / DEPTH
+		for i in ROUND + 1:
+			var a := TAU * i / ROUND
+			var e := Vector2(signf(cos(a)) * pow(absf(cos(a)), 0.45) * 0.38, signf(sin(a)) * pow(absf(sin(a)), 0.45) * 0.44)       # nearly square
+			e *= 1.0 - 0.3 * d + 0.05 * sin(a * 5.0 + d * 9.0) * d
+			var l := 0.08 + 1.0 * d * d * (1.25 if e.y < -0.2 else 0.8)
+			st.set_color(Color(l, l, l))
+			st.set_uv(Vector2(i * 0.05, d * 0.7))
+			st.add_vertex(Vector3(e.x, e.y, -1.7 * d))
+	for j in DEPTH:
+		for i in ROUND:
+			var a := j * (ROUND + 1) + i
+			for k in [a, a + ROUND + 1, a + 1, a + 1, a + ROUND + 1, a + ROUND + 2]:
+				st.add_index(k)
+	var n := (DEPTH + 1) * (ROUND + 1)      # the daylight itself
+	for q in [Vector2(-0.4, -0.45), Vector2(0.4, -0.45), Vector2(0.4, 0.45), Vector2(-0.4, 0.45)]:
+		st.set_color(Color(7, 7, 7))
+		st.set_uv(Vector2(0.4, 0.4) + q * 0.01)
+		st.add_vertex(Vector3(q.x, q.y, -1.7))
+	for k in [0, 1, 2, 0, 2, 3]:
+		st.add_index(n + k)
+	return st.commit()
 
 
 func _pieces(n: String, mesh: Mesh, material: Material, shadow := true, custom := false) -> MultiMeshInstance3D:
@@ -252,20 +284,12 @@ func _build_pieces() -> void:
 		for k in mesh.get_surface_count():
 			mesh.surface_set_material(k, GlimmerPhoto.material_for(mesh.surface_get_material(k), pair[1]))
 		(pair[0] as MultiMeshInstance3D).multimesh.mesh = mesh
-	var beyond := QuadMesh.new()
-	beyond.size = Vector2(0.66, 0.8)
+	var beyond := _passage()
 	var day := StandardMaterial3D.new()
 	day.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	day.vertex_color_use_as_albedo = true
-	var haze := GradientTexture2D.new()      # daylight far down a passage: bright in the middle, brown by the walls
-	var g := Gradient.new()
-	g.offsets = PackedFloat32Array([0.0, 0.3, 0.62, 1.0])
-	g.colors = PackedColorArray([Color(1, 1, 1), Color(0.8, 0.7, 0.55), Color(0.3, 0.19, 0.1), Color(0.07, 0.04, 0.02)])
-	haze.gradient = g
-	haze.fill = GradientTexture2D.FILL_RADIAL
-	haze.fill_from = Vector2(0.52, 0.62)
-	haze.fill_to = Vector2(1.0, 0.95)
-	day.albedo_texture = haze
+	day.cull_mode = BaseMaterial3D.CULL_DISABLED
+	day.albedo_texture = GlimmerPhoto.tex("rock_col.jpg")
 	_pieces("beyond", beyond, day, false)
 	var ball := SphereMesh.new()
 	ball.radius = 0.5
@@ -616,6 +640,7 @@ func _process(delta: float) -> void:
 	var t := game.frame_progress
 	for n in EACH_FRAME:
 		_counts[n] = 0
+	_door = Vector2(-99, -99)
 	var hero_pos := Vector3(engine.player_x, -engine.player_y, 0)
 	var hero_seen := false
 	var hero_grow := 1.0
@@ -690,6 +715,8 @@ func _process(delta: float) -> void:
 		_draw_gate(E.OUTBOX, Vector3(engine.player_x, -engine.player_y, 0))      # the door he stands at
 	for n in EACH_FRAME:
 		(_mm[n] as MultiMeshInstance3D).multimesh.visible_instance_count = _counts[n]
+	for m in [_earth_mat, _shade_mat]:
+		m.set_shader_parameter("door", _door)
 	_place_hero(hero_seen, hero_pos, hero_grow, delta)
 	_update_ghost(delta)
 	_update_camera(engine, hero_pos, delta)
@@ -734,8 +761,8 @@ func _place_hero(seen: bool, pos: Vector3, grow: float, delta: float) -> void:
 func _draw_gate(e: int, pos: Vector3) -> void:
 	_add("portal", Transform3D(Basis(), pos), Color.WHITE)
 	var out := e != E.INBOX
-	for m in [_earth_mat, _shade_mat]:
-		m.set_shader_parameter("door", Vector2(pos.x, pos.y) if out and _open > 0.0 else Vector2(-99, -99))
+	if not out or _open > 0.0:
+		_door = Vector2(pos.x, pos.y)
 	var k := smoothstep(0.0, 1.0, _open) if out else 0.0
 	# the door swings on its left post
 	var hinge := Transform3D(Basis(Vector3.UP, -1.75 * k), pos + Vector3(-0.345, -0.06, -0.24))
@@ -743,7 +770,7 @@ func _draw_gate(e: int, pos: Vector3) -> void:
 	var glow := k * (1.0 + 0.12 * sin(_time * 3.0))
 	if not out:
 		glow = 0.25 + 0.25 * sin(_time * 6.0)
-	_add("beyond", Transform3D(Basis(), pos + Vector3(0, -0.05, -0.2)), Color(1.0, 0.8, 0.52) * (0.02 + 1.9 * glow))
+	_add("beyond", Transform3D(Basis(), pos + Vector3(0, -0.03, -0.2)), Color(1.0, 0.85, 0.62) * (0.02 + 1.5 * glow))
 	_exit_light.position = pos + Vector3(0, 0.05, 0.25)
 	_exit_light.light_energy = 3.2 * glow
 

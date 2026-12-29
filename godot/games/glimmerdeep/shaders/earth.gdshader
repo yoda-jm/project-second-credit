@@ -64,6 +64,7 @@ void vertex() {
 
 void fragment() {
 #ifndef ONLY_SHAPE
+	if (abs(wp.x - door.x) < 0.36 && abs(wp.y - door.y + 0.03) < 0.42) { discard; }      // a passage opens here
 	vec3 n = normalize(wn);
 	float w = pow(clamp(n.z, 0.0, 1.0), 3.0);                 // how much the surface faces us
 	vec2 uf = wp.xy * 0.2;

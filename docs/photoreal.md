@@ -1,7 +1,7 @@
 # The photographic look
 
-Eight games are rebuilt this way: Bastion Coast, Brassflow, Crate Keeper, Relic Run, Lantern Links, Tinplate Turbo, Whisker Alley
-and Frostpeak Games. The rules, levels
+Nine games are rebuilt this way: Glimmerdeep, Bastion Coast, Brassflow, Crate Keeper, Relic Run, Lantern Links, Tinplate Turbo,
+Whisker Alley and Frostpeak Games. The rules, levels
 and controls did not change; only what you see did.
 
 ## How it is made
@@ -36,6 +36,7 @@ Scores of the fourth critic, out of 10 (10 passes for a photograph):
 | Tinplate Turbo | 5.5 | 6.5 | Trees, canyon sand |
 | Bastion Coast | 5 | 6 | Level turf seen from above, trees, sails |
 
+Glimmerdeep got a single score for all its pictures: 5.5, 5.5, 5.5, then 6 from the fourth critic. Its weakest part is the miner's head.
 Frostpeak Games was scored by event instead (before, fourth critic): speed skating 3, 5; ski jump 3, 5; biathlon 2.5, 5; bobsled 3, 6.
 Its weakest part is people seen close up, then bare snow.
 
@@ -84,6 +85,13 @@ the script that gives them their scanned surfaces; the launcher loads them on a 
 - Cut cloth by what it follows (its bone weights), not by where it is: a wide coat's hips were taken for its sleeves, and its hem tore.
 - Clothes need room: coats swelled 3 cm off the body looked painted on, 5 cm with a flared hem looks like down.
 - MakeHuman's base mesh and weights (CC0) on our own skeleton (`mh_body.py`) beat every body we modelled.
+- Clothes swelled off a body look inflated whatever noise is added. What worked: let them fall on it with Blender's cloth simulation,
+  cut 7 to 10% too long and held at the shoulders, waist and cuffs (`drape()` in `glimmerdeep_miner.py`). The folds then
+  follow every pose. Afterwards tuck the shirt under what covers it, or it comes through.
+- Ground that is dug: one fine sheet pushed back and forth by a small map, one texel a cell (`glimmerdeep/shaders/earth.gdshader`).
+  Read the map with a blurred cloud for its edges, or they look like the teeth of a comb.
+- Cut stones are followed ray by ray in the shader (`gem.gdshader`). Keep what their skin mirrors dim, or facets turn to white paper.
+- What is built for a last scene must be loaded with the level (`GlimmerFinale.warm()`), or the cut to it stutters.
 
 ## Clips and cards
 

@@ -65,7 +65,9 @@ decisions below are settled unless the owner reopens them.
 1. Setup is in [docs/setup.md](docs/setup.md). Check work with `tools/check.sh`, `tools/test.sh` and
    `tools/capture.sh` (GPU captures if `.tools/capture.conf` has `CAPTURE_GPU=1`).
 2. Game 1, **Glimmerdeep** (`godot/games/glimmerdeep/`): playable. Engine exact to GDash (all 306 replays,
-   `GLIMMERDEEP_REFERENCE=1 tools/test.sh`). The Descent campaign (8 caves, `packs/second-credit/`, `--descent=N` for captures) is in. Open items: the cave-pack browser and
+   `GLIMMERDEEP_REFERENCE=1 tools/test.sh`). Photographic look: `view3d/glimmer_photo.gd`, the earth as one dug sheet
+   (`shaders/earth.gdshader`), `tools/blender/glimmerdeep_{miner,models,scans}.py` (the miner needs `MH_SRC`); a cleared cave ends at the
+   trolley (`view3d/glimmer_finale.gd`). The Descent campaign (8 caves, `packs/second-credit/`, `--descent=N` for captures) is in. Open items: the cave-pack browser and
    downloads, the level editor, an optional "responsive timing".
 3. Game 2, **Bastion Coast** (working title, `godot/games/bastion/`): playable (tag `m2-bastion`), with The
    Coastline campaign (5 islands, `packs/the-coastline/`, `rounds=N` per map; `--endless` for the old survival).
@@ -214,6 +216,6 @@ decisions below are settled unless the owner reopens them.
    (`release.yml`) runs `tools/test-library.sh` (an exported launcher downloads and runs every game) before publishing.
    The web build (`tools/build-web.sh`, `play/` on the site) downloads the games of `tools/web-games.txt` the same way;
    check new ones with `tools/test-web.sh <id>` before adding them. `--library-preview` fakes a channel for captures.
-42. **Photographic look** ([docs/photoreal.md](docs/photoreal.md)): Bastion Coast, Brassflow, Crate Keeper, Relic Run, Lantern Links,
+42. **Photographic look** ([docs/photoreal.md](docs/photoreal.md)): Glimmerdeep, Bastion Coast, Brassflow, Crate Keeper, Relic Run, Lantern Links,
    Tinplate Turbo, Whisker Alley and Frostpeak Games are rebuilt with CC0 scans, baked wear masks and a shared material (`core/art/photo.gd`), with a close-up
    camera at the end of a level. Read that page before giving another game the look. Weakest so far: people and plants.

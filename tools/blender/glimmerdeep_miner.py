@@ -63,33 +63,48 @@ def person(sk):
         bpy.context.scene.frame_set(1)
     flesh = b.mesh("flesh", np.ones(len(V), bool), skin)
     flesh.modifiers.new("c", "COLLISION"); flesh.collision.thickness_outer = 0.004; flesh.collision.cloth_friction = 12
+    elbow = sk.head("forearm.L").z
     # the shirt, sleeves rolled above the elbow
     s = b.mesh("shirt", ~head & ~foot & ~hand & (V[:, 2] > 0.95) & (V[:, 2] < 1.56), linen)
     D._soften(s, 5, lambda p: p.z < 1.45)
     finer(s)
     D._swell(s, lambda p: 0.013 + 0.006 * noise.noise(p * 9 + seed))
-    drape(s, flesh, lambda p: max(smoothstep(1.42, 1.5, p.z), 0.9 * smoothstep(1.08, 1.0, p.z) * (abs(p.x) < 0.19)), 0.11)
-    arm_of = D.on_arm(s)
+    # below the armpits the sleeves and the trunk are three separate tubes: told apart by what is joined to what, and cut
+    # before the cloth falls, while they do not touch yet
+    vs, near = s.data.vertices, {}
+    for e in s.data.edges:
+        a, c = e.vertices
+        if vs[a].co.z < 1.27 and vs[c].co.z < 1.27:
+            near.setdefault(a, []).append(c); near.setdefault(c, []).append(a)
+    arm_of, seen = [abs(v.co.x) > 0.19 for v in vs], set()
+    for q in near:
+        if q not in seen:
+            seen.add(q); tube_, todo = [q], [q]
+            while todo:
+                for w in near[todo.pop()]:
+                    if w not in seen:
+                        seen.add(w); tube_.append(w); todo.append(w)
+            low = [abs(vs[w].co.x) for w in tube_ if vs[w].co.z < 1.2] or [0]
+            print("tube", len(tube_), round(min(low), 3), round(max(low), 3))
+            for w in tube_:
+                arm_of[w] = min(low) > 0.1
     from mathutils.kdtree import KDTree
     kd = KDTree(len(arm_of))
-    for q, v in enumerate(s.data.vertices):
+    for q, v in enumerate(vs):
         kd.insert(v.co, q)
     kd.balance()
-    is_arm = lambda p: abs(p.x) > 0.195 if p.z < 1.26 else arm_of[kd.find(p)[1]]
-    elbow = sk.head("forearm.L").z
-    # sleeve and side part cleanly at the armpit: no thread of cloth from one to the other
-    bm = bmesh.new(); bm.from_mesh(s.data); bm.verts.ensure_lookup_table()
-    bmesh.ops.delete(bm, geom=[q for q in bm.faces if len({arm_of[v.index] for v in q.verts}) == 2 and max(v.co.z for v in q.verts) < 1.29], context="FACES")
-    bm.to_mesh(s.data); bm.free()
+    is_arm = lambda p: p.z < 1.26 and arm_of[kd.find(p)[1]]
     D._cut(s, lambda p: min(p.z - (elbow - 0.03 if is_arm(p) else 1.03), max(1.505 + p.y * 0.6 - p.z, (math.hypot(p.x, p.y - 0.005) - 0.092) * 0.7)))
-    left = D.on_arm(s)                      # a shred of forearm sleeve that passed for the side of the shirt
-    bm = bmesh.new(); bm.from_mesh(s.data); bm.verts.ensure_lookup_table()
-    bmesh.ops.delete(bm, geom=[v for v in bm.verts if left[v.index] and v.co.z < elbow - 0.034], context="VERTS")
-    bm.to_mesh(s.data); bm.free()
+    drape(s, flesh, lambda p: max(smoothstep(1.42, 1.5, p.z), 0.9 * smoothstep(1.08, 1.0, p.z) * (abs(p.x) < 0.19), 0.97 * smoothstep(0.075, 0.0, p.z - elbow) * (abs(p.x) > 0.19)), 0.1)
+    for v, on in zip(s.data.vertices, D.on_arm(s)):     # sleeve and side stay apart, so that the cuff follows the arm alone
+        k = smoothstep(1.27, 1.2, v.co.z)
+        x = abs(v.co.x)
+        x += k * (max(0.172 + 0.018 * smoothstep(0.06, 0.02, v.co.z - elbow) - x, 0.0) if on else min(0.163 - x, 0.0))
+        v.co.x = math.copysign(x, v.co.x)
     D._rest_uv(s, f)
     for X, sg in (("L", 1), ("R", -1)):      # the rolls
         for r, up in ((0.008, 0.0), (0.012, 0.02)):
-            D._hem(s, r, linen, "~arm." + X, lambda p: p.x * sg > 0.195 and elbow - 0.06 < p.z < elbow + 0.04, ell=(1.6, 0.8))
+            D._hem(s, r, linen, "~arm." + X, lambda p: p.x * sg > 0.13 and elbow - 0.06 < p.z < elbow + 0.04, ell=(1.6, 0.8))
             break
     D._hem(s, 0.006, linen, "~body", lambda p: p.z > 1.42)
     def apart(t):                            # wide legs, but each on its own side
@@ -97,7 +112,7 @@ def person(sk):
         for v in t.data.vertices:
             k = max(v.groups, key=lambda g: g.weight).group if v.groups else -1
             if v.co.z < 0.76 and k in side:
-                v.co.x = side[k] * max(v.co.x * side[k], 0.007 + 0.024 * smoothstep(0.5, 0.25, v.co.z))
+                v.co.x = side[k] * max(v.co.x * side[k], 0.007 * smoothstep(0.76, 0.6, v.co.z) + 0.024 * smoothstep(0.5, 0.25, v.co.z))
     # dungarees: legs, seat and bib in one, cut out under the arms and low at the back
     t = b.mesh("dungarees", legs | (np.isin(bone, ["clavicle.L", "clavicle.R"]) & (V[:, 2] < 1.4)), denim)
     D._still(t)
@@ -107,6 +122,7 @@ def person(sk):
     apart(t)
     drape(t, flesh, lambda p: smoothstep(0.98, 1.06, p.z), 0.075)
     apart(t)
+    D._soften(t, 7, lambda p: 0.66 < p.z < 0.9 and abs(p.x) < 0.075)      # where the legs meet
     from mathutils.bvhtree import BVHTree
     over = BVHTree.FromObject(t, bpy.context.evaluated_depsgraph_get())
     for v in s.data.vertices:                # the shirt is tucked in: nowhere through the denim
@@ -172,7 +188,7 @@ def person(sk):
     b2 = o.data.uv_layers.new(name="UV2")
     for l in o.data.loops:
         p = o.data.vertices[l.vertex_index].co
-        b2.data[l.index].uv = (smoothstep(0.0, 0.035, field(p)), 0.0)
+        b2.data[l.index].uv = (smoothstep(0.0, 0.06, field(p)), 0.0)
     # four layers of it, from the skin to the tips: the shader keeps fewer hairs in each
     full = [v.co.copy() for v in o.data.vertices]
     root = [v.co - v.normal * grow(v.co) for v in o.data.vertices]

@@ -24,7 +24,7 @@ void fragment() {
 	float edge = UV2.x;
 	float keep = smoothstep(0.0, 0.5, s.x - layer * 0.55 - (1.0 - edge) * 0.75 + (layer < 0.1 ? 0.75 * edge : 0.0));
 	float far = clamp(fwidth(ang) * 90.0, 0.0, 1.0);      // from afar the hairs run together
-	keep = mix(keep, smoothstep(0.15, 0.75, edge) * mix(1.0, 0.45, layer), far);
+	keep = mix(keep, smoothstep(0.0, 0.9, edge + (s.x - 0.5) * 0.25) * mix(0.55, 1.0, edge) * mix(1.0, 0.45, layer), far);
 	s.y = mix(s.y, 0.5, far * 0.7);
 	float shade = mix(0.45, 1.25, layer);
 	ALBEDO = mix(dark, pale, s.y * s.y * 0.8) * shade;

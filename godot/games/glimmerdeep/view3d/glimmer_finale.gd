@@ -123,6 +123,19 @@ func _gallery() -> void:
 	m.set_shader_parameter("soil_tint", soil)
 	rock.material_override = m
 	add_child(rock)
+	for n in 5:                              # what has come off the wall lies at its foot
+		var heap := MultiMesh.new()
+		heap.transform_format = MultiMesh.TRANSFORM_3D
+		heap.mesh = CaveView3D._mesh_from_scene(M + "pebble_%d.glb" % n)
+		heap.instance_count = 60
+		for i in 60:
+			var near := absf(_rng.randfn(0.0, 0.32))
+			var r := _rng.randf_range(0.03, 0.1) * (1.6 if _rng.randf() < 0.12 else 1.0)
+			heap.set_instance_transform(i, Transform3D(Basis.from_euler(Vector3(_rng.randf(), _rng.randf(), _rng.randf()) * TAU).scaled(Vector3.ONE * r), Vector3(_rng.randf_range(-4.5, 5.0), 0.06 + 0.16 * smoothstep(0.35, 0.0, near), -1.24 + near)))
+		var stones := MultiMeshInstance3D.new()
+		stones.multimesh = heap
+		stones.material_override = GlimmerPhoto.scan("pebble")
+		add_child(stones)
 	for z in [-0.3, 0.3]:
 		for x in [-3.25, 3.25]:
 			_place("rail", Transform3D(Basis(), Vector3(x, 0.07, z)))
