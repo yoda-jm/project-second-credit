@@ -17,6 +17,7 @@ const NAMES := ["Ember", "Wisp", "Gloom", "Drift"]
 const WAVES := [7.0, 20.0, 7.0, 20.0, 5.0, 20.0, 5.0, INF]  ## scatter, chase, scatter, chase...
 const READY_TIME := 2.2
 const EXTRA_AT := 10000
+const CLEARED_TIME := 7.0  ## long enough for the close-up
 
 var maze: NightMaze
 var stage := 0
@@ -223,7 +224,7 @@ func _after_pellet() -> void:
 		event.emit("bonus_show", {"kind": bonus_kind})
 	if pellets.is_empty() and powers.is_empty():
 		phase = Phase.CLEARED
-		phase_t = 3.0
+		phase_t = CLEARED_TIME
 		event.emit("cleared", {})
 
 
