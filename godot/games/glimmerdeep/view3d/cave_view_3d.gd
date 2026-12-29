@@ -78,6 +78,7 @@ var _exit_light: OmniLight3D
 var _door := Vector2(-99, -99)         ## where the ground opens on a way in or out
 var _shade_mat: ShaderMaterial         ## the same earth, seen only by the lights
 var _finale: GlimmerFinale
+var _next_finale: GlimmerFinale        ## built with the cave, shown when it is cleared
 var _leaving := -1.0                   ## seconds since he went out by the door, his cave cleared
 var _open := 0.0                       ## how far the way out has swung open
 var _view_was := []
@@ -144,10 +145,11 @@ func _build_environment() -> void:
 	add_child(_key)
 
 	_lamp = OmniLight3D.new()
-	_lamp.light_energy = 3.4
+	_lamp.light_energy = 4.2
 	_lamp.omni_range = 9.0
 	_lamp.omni_attenuation = 1.1
 	_lamp.shadow_enabled = false
+	_lamp.light_cull_mask = 1          # not on him: so close it bleaches his clothes
 	add_child(_lamp)
 	_beam = SpotLight3D.new()          # the lamp on the helmet
 	_beam.light_energy = 5.0
@@ -159,7 +161,7 @@ func _build_environment() -> void:
 	add_child(_beam)
 	_on_hero = OmniLight3D.new()       # what his own lamp would throw back at him: he must stand out from the earth
 	_on_hero.light_cull_mask = 2
-	_on_hero.light_energy = 1.0
+	_on_hero.light_energy = 3.0
 	_on_hero.light_specular = 0.6
 	_on_hero.omni_range = 3.5
 	_on_hero.omni_attenuation = 0.6
@@ -315,7 +317,7 @@ func _build_pieces() -> void:
 	_hero = GlimmerMiner.new()
 	add_child(_hero)
 	for n in _hero.find_children("*", "MeshInstance3D", true, false):
-		(n as MeshInstance3D).layers = 3
+		(n as MeshInstance3D).layers = 2
 
 
 ## The sheet of earth (and the one of slime), in squares of 8 cells so that only what is seen is drawn.
@@ -428,6 +430,9 @@ static func kind_of(e: int) -> int:
 
 func _on_cave_started(engine: CaveEngine) -> void:
 	_end_finale()
+	if game.player == 0 and _next_finale == null:
+		_next_finale = GlimmerFinale.new()
+		_next_finale.build()
 	if _size != Vector2i(engine.w, engine.h):
 		_build_earth(engine.w, engine.h)
 	var th: Dictionary = THEMES[game.cave_no % THEMES.size()] if game.pack else THEMES[0]
@@ -482,7 +487,8 @@ func _on_cave_finished(engine: CaveEngine, success: bool) -> void:
 	get_tree().create_timer(GOODBYE).timeout.connect(func():
 		if _leaving < 0.0 or not game.finished:
 			return
-		_finale = GlimmerFinale.new()
+		_finale = _next_finale if _next_finale else GlimmerFinale.new()
+		_next_finale = null
 		_finale.gems = gems
 		_finale.lamp = _lamp.light_color
 		_finale.soil = _fx.soil
@@ -725,9 +731,14 @@ func _process(delta: float) -> void:
 	_lamp.visible = alive
 	_on_hero.position = hero_pos + Vector3(-0.5 * _hero_facing, 0.7, 1.5)
 	_beam.visible = alive
+	if alive:             # the flame on his helmet: what the eye finds first
+		_add("halo", Transform3D(Basis.from_scale(Vector3.ONE * (2.6 + 0.12 * sin(_time * 23.0))), _hero.flame.global_position + Vector3(0, 0, -0.22)), Color(1.0, 0.55, 0.18) * 2.4)
+		_add("halo", Transform3D(Basis.from_scale(Vector3.ONE * 0.42), _hero.flame.global_position + Vector3(0, 0, 0.32)), Color(1.0, 0.72, 0.32) * 5.0)
+		(_mm["halo"] as MultiMeshInstance3D).multimesh.visible_instance_count = _counts["halo"]
 	_beam.global_position = _hero.flame.global_position
 	_beam.look_at(_beam.position + _hero.flame.global_basis.z * Vector3(1, 1, 0.5) + Vector3(0, -0.12, 0.0), Vector3.UP if absf(_hero.flame.global_basis.z.normalized().y) < 0.95 else Vector3.RIGHT)
 	var gem_mat := GlimmerPhoto.gem()
+	gem_mat.set_shader_parameter("light", 1.6)       # seen from afar they must call
 	gem_mat.set_shader_parameter("lamp_pos", _lamp.position)
 	gem_mat.set_shader_parameter("lamp_col", _lamp.light_color if alive else Color.BLACK)
 	_brick_mat.set_shader_parameter("magic_on", 1.0 if engine.magic_wall_state == 1 else 0.0)
@@ -896,6 +907,9 @@ func _slow_motion() -> void:
 
 
 func _exit_tree() -> void:
+	if _next_finale:
+		_next_finale.free()
+		_next_finale = null
 	Engine.time_scale = 1.0
 	var v := get_viewport()
 	v.msaa_3d = _view_was[0]

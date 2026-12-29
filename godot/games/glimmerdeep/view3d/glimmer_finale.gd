@@ -17,6 +17,7 @@ var _lens: CameraAttributesPractical
 var _light: OmniLight3D
 var _gem_mat: ShaderMaterial
 var _miner: GlimmerMiner
+var _rock_mat: ShaderMaterial
 var _dropped := 0
 var _fall: Array[RigidBody3D] = []
 var _gem: Mesh
@@ -25,12 +26,20 @@ var _veil: ColorRect
 var _rng := RandomNumberGenerator.new()
 
 
-func _ready() -> void:
+## All that stands in the scene. Called while the cave loads: done at the cut, it would hold the picture for half a second.
+func build() -> void:
 	position = FAR
 	_rng.seed = 7
 	_gallery()
 	_trolley()
 	_people()
+
+
+func _ready() -> void:
+	if _miner == null:
+		build()
+	_rock_mat.set_shader_parameter("soil_tint", soil)
+	_light.light_color = lamp
 	_camera = Camera3D.new()
 	_camera.fov = 34.0
 	_lens = CameraAttributesPractical.new()
@@ -120,7 +129,7 @@ func _gallery() -> void:
 		m.set_shader_parameter("t_" + k, GlimmerPhoto.tex(k + "_col.jpg"))
 		m.set_shader_parameter("t_%s_n" % k, GlimmerPhoto.tex(k + "_nrm.jpg"))
 	m.set_shader_parameter("t_cloud", GlimmerPhoto.tex("cloud.jpg"))
-	m.set_shader_parameter("soil_tint", soil)
+	_rock_mat = m
 	rock.material_override = m
 	add_child(rock)
 	for n in 5:                              # what has come off the wall lies at its foot
