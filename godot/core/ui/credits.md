@@ -133,8 +133,11 @@ Second Credit stands on the work of many people. Everything below is free and op
 - Inspired by *Pac-Man* (Namco, 1980) and the spirit of its *Championship Edition*. None of its code, graphics,
   sounds, music, mazes or characters are in this repo: our hero, our lantern spirits and their temperaments, our
   mazes and our sounds are original.
-- Characters and maze pieces are built by `tools/blender/nightbite_characters.py` and `nightbite_models.py`; sound
+- The bulbs, sockets and glass creatures are built by `tools/blender/nightbite_models.py`, the neon tubes by the game itself; sound
   effects and both music loops are synthesised by `tools/audio/`.
+- The photographed bricks, painted steel, street at night, wall lamp, breaker box, cables, pipe and hose come from Poly Haven, the iron
+  and scratches from ambientCG (all CC0 1.0), prepared by `tools/art_nightbite_textures.py` and `tools/blender/nightbite_scans.py`; the
+  full list is in `godot/games/nightbite/art/textures/README.md`.
 
 ## Game 13 (Prism Breaker, working title)
 

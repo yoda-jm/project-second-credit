@@ -1,7 +1,7 @@
 # The photographic look
 
-Ten games are rebuilt this way: Glimmerdeep, Bastion Coast, Brassflow, Crate Keeper, Relic Run, Lantern Links, Tinplate Turbo,
-Whisker Alley, Frostpeak Games and Marble Drift. The rules, levels
+Eleven games are rebuilt this way: Glimmerdeep, Bastion Coast, Brassflow, Crate Keeper, Relic Run, Lantern Links, Tinplate Turbo,
+Whisker Alley, Frostpeak Games, Marble Drift and Nightbite. The rules, levels
 and controls did not change; only what you see did.
 
 ## How it is made
@@ -38,6 +38,7 @@ Scores of the fourth critic, out of 10 (10 passes for a photograph):
 
 Glimmerdeep got a single score for all its pictures: 5.5, 5.5, 5.5, then 6 from the fourth critic. Its weakest part is the miner's head.
 Marble Drift, seen from above and close up, by its four critics: 5 and 6, 5.5 and 6, 5 and 5.5, then 5.5 and 6.5. Its weakest part is the board's edge.
+Nightbite, the same way: 5.5 and 3.5, 5.5 and 4, 6 and 5, then 6 and 5. Its weakest part is the scanned things on the wall, soft beside the sign.
 Frostpeak Games was scored by event instead (before, fourth critic): speed skating 3, 5; ski jump 3, 5; biathlon 2.5, 5; bobsled 3, 6.
 Its weakest part is people seen close up, then bare snow.
 
@@ -107,3 +108,12 @@ On the capture scene, `--from=N` saves only the end of a demo, `--jpg=1` writes 
 - A pattern laid from above stretches on slopes: cut it along the slope.
 - Haze on dark varnish is too much specular from an even sky. Lower SPECULAR before touching the roughness.
 - A toy on a real floor needs its own shadow in view: raise the main light until it falls in the picture.
+- A game whose look was already glowing lines asks "what real thing glows like that?" before anything else: Nightbite's maze became a
+  neon sign, and glass, brass and brick did the rest. The first pictures were already believable.
+- Neon: a line of light h above a sheet lights it as h² / (h² + d²). `nightbite/view3d/neon.gd` adds up blurred copies of the tubes in the
+  right shares to get it, once per maze. Any other fall-off reads as a glow drawn by an image editor.
+- A tube is gas inside glass: colour at its edge, near white in its middle only, a dark thin wall, black paint at both ends.
+- A sharp cut in a shader (a light that stops counting past a plane, a cell or a distance) shows on glass as a hard contour: fade it.
+- Keep the reflection of the surroundings very blurred on painted metal. Bright windows broken up by a bump map look like peeling paint.
+- What glows needs something inside it to look at: a wound filament on two posts, worked out in the shader, did more for the hero
+  than all changes to its glass.

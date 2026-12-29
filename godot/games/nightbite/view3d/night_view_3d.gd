@@ -52,7 +52,7 @@ var _shake := 0.0
 
 
 func _ready() -> void:
-	_env = Photo.environment(NightPhoto.T + "street.hdr", 0.3, 0.07)
+	_env = Photo.environment(NightPhoto.T + "street.hdr", 0.3, 0.4 if Look.compat() else 0.07)
 	_env.sky_rotation = Vector3(-PI * 0.5, 0, 0)
 	_env.background_mode = Environment.BG_COLOR
 	_env.background_color = Color.BLACK
@@ -72,7 +72,7 @@ func _ready() -> void:
 	var street := SpotLight3D.new()              # the night sky over the street
 	street.position = Vector3(-16, 22, -20)
 	street.light_color = Color(0.62, 0.74, 1.0)
-	street.light_energy = 0.7
+	street.light_energy = 2.0 if Look.compat() else 0.7
 	street.spot_range = 70.0
 	street.spot_angle = 40.0
 	street.spot_attenuation = 0.8
@@ -384,7 +384,7 @@ func _process(delta: float) -> void:
 		t.set_shader_parameter("lit", lit)
 		t.set_shader_parameter("gain", on / maxf(lit * lit, 0.01))
 	for l in _neon_lights:
-		l.light_energy = on * 2.4
+		l.light_energy = on * (5.0 if Look.compat() else 2.4)
 	# bulbs cooling down
 	for b in _dying:
 		b[1] = maxf(0.0, b[1] - delta * 5.0)
@@ -470,7 +470,8 @@ func _place_camera(e: NightEngine, done: float) -> void:
 		var h := _hero.position
 		var f := Vector3(e.hero["dir"].x, 0, e.hero["dir"].y)      # from the side it bites on
 		var turn := done * 0.09 - 0.3
-		var eye := h + (f * 1.5 + Vector3(0, 0, 1.6)).rotated(Vector3.UP, turn) + Vector3(0, 2.3, 0)
+		var side := -1.0 if h.x > m.w * 0.5 else 1.0
+		var eye := h + ((f * 1.2 + Vector3(side * 0.7, 0, 1.4)).normalized() * 2.2).rotated(Vector3.UP, turn) + Vector3(0, 2.3, 0)
 		from = from.lerp(eye, 1.0 - pow(1.0 - near, 2.2))
 		to = to.lerp(h, smoothstep(0.0, 0.6, near))
 	camera.position = from + j

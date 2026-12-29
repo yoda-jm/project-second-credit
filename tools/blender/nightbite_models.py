@@ -170,8 +170,9 @@ def hero():
                 q = i * (L + 1) + j
                 f.append((q, q + 1, q + L + 2, q + L + 1))
         ball = mesh("b", v, f, glass, 80)
-        rim = [(sx * 0.006, R * 0.99 * math.cos(TAU * k / 64), R * 0.99 * math.sin(TAU * k / 64)) for k in range(65)]
-        jaws.append(join([ball, tube(rim, [0.012] * 65, brass, verts=8, name="r")], name))
+        # brass only on the lips: behind the hinge the two halves slide into each other
+        rim = [(sx * 0.006, -R * 0.99 * math.sin(math.pi * k / 48), R * 0.99 * math.cos(math.pi * k / 48)) for k in range(49)]
+        jaws.append(join([ball, tube(rim, [0.012] * 49, brass, verts=8, name="r")], name))
     pin = join([up([(R - 0.01, 0.0), (R - 0.01, 0.055), (R + 0.015, 0.06), (R + 0.025, 0.052), (R + 0.029, 0.03), (R + 0.036, 0.027), (R + 0.04, 0.0)], brass, 24)], "pin")
     fil = []
     for i in range(97):
