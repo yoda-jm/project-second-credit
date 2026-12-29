@@ -13,27 +13,25 @@ const KINDS := {
 		"dirt_col": Color(0.045, 0.028, 0.018), "contact": 0.8},
 	"iron_dark": {"scan": "rust", "mean": Color(0.36, 0.25, 0.2), "metallic": 0.8, "scale": 1.3, "tint": Color(0.3, 0.28, 0.28), "contrast": 1.2, "saturation": 0.6,
 		"rough_lo": 0.35, "rough_hi": 0.85, "bump": 1.2, "edge": 0.9, "edge_col": Color(0.55, 0.52, 0.5), "edge_rough": 0.3, "dirt": 0.9, "dirt_col": Color(0.04, 0.025, 0.016)},
-	"beam": {"scan": "plank", "scale": 1.1, "mean": PLANK, "tint": Color(0.5, 0.43, 0.35), "contrast": 1.5, "saturation": 0.6, "rough_lo": 0.6, "rough_hi": 1.0,
-		"bump": 1.6, "dirt": 0.9, "dirt_col": Color(0.05, 0.037, 0.026), "specular": 0.3},
 	"timber": {"scan": "plank", "by_uv2": true, "mean": PLANK, "tint": Color(0.5, 0.44, 0.37), "contrast": 1.5, "saturation": 0.65, "rough_lo": 0.55, "rough_hi": 1.0,
 		"bump": 1.5, "edge": 0.4, "edge_col": Color(0.52, 0.4, 0.27), "edge_metal": 0.0, "edge_rough": 0.8, "dirt": 1.1, "dirt_col": Color(0.035, 0.026, 0.018), "contact": 0.8, "specular": 0.3},
 }
 
 ## Scanned models: what each wears (settings of scan.gdshader). Boulders are brought to a common grey, away from the soil.
 const SCANS := {
-	"boulder_0": {"gain": 1.55, "saturation": 0.28, "tint": Color(0.95, 0.94, 0.95), "dust": 0.28, "bump": 1.2},
-	"boulder_1": {"gain": 1.7, "saturation": 0.22, "tint": Color(0.92, 0.95, 1.0), "dust": 0.25, "bump": 1.2},
-	"boulder_2": {"gain": 0.72, "saturation": 0.8, "tint": Color(0.93, 0.93, 0.95), "dust": 0.3, "bump": 1.3},
-	"boulder_3": {"gain": 1.5, "saturation": 0.25, "tint": Color(0.98, 0.96, 0.94), "dust": 0.28, "bump": 1.2},
+	"boulder_0": {"gain": 1.55, "saturation": 0.28, "tint": Color(0.95, 0.94, 0.95), "dust": 0.45, "bump": 1.2},
+	"boulder_1": {"gain": 1.7, "saturation": 0.22, "tint": Color(0.92, 0.95, 1.0), "dust": 0.42, "bump": 1.2},
+	"boulder_2": {"gain": 0.72, "saturation": 0.8, "tint": Color(0.93, 0.93, 0.95), "dust": 0.45, "bump": 1.3, "grain": 0.9, "grain_scale": 0.9},
+	"boulder_3": {"gain": 1.5, "saturation": 0.25, "tint": Color(0.98, 0.96, 0.94), "dust": 0.45, "bump": 1.2},
 	"pebble": {"gain": 0.8, "saturation": 0.6, "dust": 0.35},
-	"shovel": {"metal": 1.0}, "lantern": {"metal": 1.0, "gain": 1.1}, "trolley": {"metal": 1.0, "dust": 0.15}, "trolley1": {"metal": 1.0, "dust": 0.15},
+	"shovel": {"metal": 1.0}, "lantern": {"metal": 1.0, "gain": 1.1}, "trolley": {"metal": 1.0, "dust": 0.25, "gain": 1.25, "grain": 0.85, "grain_scale": 1.6}, "trolley1": {"metal": 1.0, "dust": 0.15},
 	"trolley2": {"metal": 1.0, "dust": 0.15}, "helmet": {"metal": 1.0}, "helmet1": {"metal": 1.0},
 }
 
 ## Cloth and leather (cloth.gdshader): scan, its mean colour, the colour wanted, tiles a metre, bump, wear, mud.
 const CLOTH := {
 	"denim": ["denim", Color(0.078, 0.171, 0.279), Color(0.2, 0.225, 0.28), 5.0, 1.0, 0.7, 0.75],
-	"linen": ["linen", Color(0.291, 0.417, 0.62), Color(0.62, 0.56, 0.45), 4.0, 1.0, 0.25, 0.5],
+	"linen": ["linen", Color(0.291, 0.417, 0.62), Color(0.46, 0.41, 0.33), 4.0, 1.0, 0.25, 0.5],
 	"scarf": ["linen", Color(0.291, 0.417, 0.62), Color(0.5, 0.1, 0.075), 6.0, 0.8, 0.3, 0.25],
 	"lace": ["linen", Color(0.291, 0.417, 0.62), Color(0.3, 0.24, 0.16), 9.0, 0.8, 0.0, 0.4],
 	"leather": ["leather", Color(0.08, 0.03, 0.012), Color(0.3, 0.19, 0.12), 4.0, 0.8, 0.45, 0.75],
@@ -72,6 +70,7 @@ static func scan(n: String) -> ShaderMaterial:
 	m.set_shader_parameter("t_nrm", tex("scan_%s_nrm.jpg" % n))
 	m.set_shader_parameter("t_arm", tex("scan_%s_arm.jpg" % n))
 	m.set_shader_parameter("t_cloud", tex("cloud.jpg"))
+	m.set_shader_parameter("t_grain", tex("rust_col.jpg" if n.begins_with("trolley") else "rock_col.jpg"))
 	var d: Dictionary = SCANS.get(n, {})
 	for k in d:
 		m.set_shader_parameter(k, d[k])
@@ -153,6 +152,8 @@ static func material_for(src: Material, mask: String) -> Material:
 		return scan(n.trim_prefix("scan_"))
 	if CLOTH.has(n):
 		return cloth(n)
+	if n == "rail_top":
+		return _plain(Color(0.6, 0.58, 0.56), 0.28, 1.0)
 	if n == "skin":
 		return simple("miner_skin", {"t_skin": tex("skin.jpg"), "t_cloud": tex("cloud.jpg")})
 	if n == "beard":

@@ -67,10 +67,10 @@ float skin(vec3 o, vec3 d, out vec3 f) {
 vec3 sky(vec3 d, vec3 lamp) {
 	vec3 w = bx * d.x + by * d.y + bz * d.z;
 	vec2 uv = vec2(atan(w.x, -w.z) / 6.2831853 + 0.5, acos(clamp(w.y, -1.0, 1.0)) / 3.14159265);
-	vec3 c = textureLod(t_env, uv, 1.5).rgb;
+	vec3 c = textureLod(t_env, uv, 0.0).rgb;
 	c = min(c, vec3(9.0));
-	c += key_col * (smoothstep(0.93, 0.985, dot(w, key_dir)) * 5.0 + smoothstep(0.55, 0.95, dot(w, key_dir)) * 0.5);
-	c += lamp_col * smoothstep(0.9, 0.98, dot(w, normalize(lamp + 1e-4))) * 6.0 / (1.0 + dot(lamp, lamp) * 0.12);
+	c += key_col * (smoothstep(0.95, 0.985, dot(w, key_dir)) * 6.0 + smoothstep(0.7, 0.97, dot(w, key_dir)) * 0.3);
+	c += lamp_col * smoothstep(0.965, 0.992, dot(w, normalize(lamp + 1e-4))) * 11.0 / (1.0 + dot(lamp, lamp) * 0.12);
 	return c;
 }
 
@@ -107,5 +107,5 @@ void fragment() {
 		if (max(left.r, max(left.g, left.b)) < 0.02) { break; }
 	}
 	col += left * vec3(0.05, 0.08, 0.09);
-	ALBEDO = min(col * light, vec3(14.0));
+	ALBEDO = min(col * light * inst.a, vec3(14.0));
 }

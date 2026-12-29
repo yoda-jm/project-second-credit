@@ -19,7 +19,7 @@ FPS = 30
 
 def person(sk):
     b = mh_body.Body(sk, {"caucasian-male-young": 0.45, "caucasian-male-old": 0.55, "universal-male-young-maxmuscle-averageweight": 0.8,
-                          "universal-male-young-averagemuscle-maxweight": 0.12}, curl=(48, 60, 40))
+                          "universal-male-young-averagemuscle-maxweight": 0.12}, curl=(66, 84, 58), thumb=0.6, across_palm=(-1.0, 0.25))
     V, bone = b.v, b.bone()
     f = D.folds(sk)
     seed = Vector((3.1, 8.2, 1.7))
@@ -39,17 +39,21 @@ def person(sk):
     for q, v in enumerate(s.data.vertices):
         kd.insert(v.co, q)
     kd.balance()
-    is_arm = lambda p: arm_of[kd.find(p)[1]]
+    is_arm = lambda p: abs(p.x) > 0.195 if p.z < 1.26 else arm_of[kd.find(p)[1]]
     elbow = sk.head("forearm.L").z
     # sleeve and side part cleanly at the armpit: no thread of cloth from one to the other
     bm = bmesh.new(); bm.from_mesh(s.data); bm.verts.ensure_lookup_table()
     bmesh.ops.delete(bm, geom=[q for q in bm.faces if len({arm_of[v.index] for v in q.verts}) == 2 and max(v.co.z for v in q.verts) < 1.29], context="FACES")
     bm.to_mesh(s.data); bm.free()
-    D._cut(s, lambda p: min(p.z - (elbow - 0.03 if is_arm(p) else 1.0), max(1.505 + p.y * 0.6 - p.z, (math.hypot(p.x, p.y - 0.005) - 0.092) * 0.7)))
+    D._cut(s, lambda p: min(p.z - (elbow - 0.03 if is_arm(p) else 1.03), max(1.505 + p.y * 0.6 - p.z, (math.hypot(p.x, p.y - 0.005) - 0.092) * 0.7)))
+    left = D.on_arm(s)                      # a shred of forearm sleeve that passed for the side of the shirt
+    bm = bmesh.new(); bm.from_mesh(s.data); bm.verts.ensure_lookup_table()
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if left[v.index] and v.co.z < elbow - 0.034], context="VERTS")
+    bm.to_mesh(s.data); bm.free()
     D._rest_uv(s, f)
     for X, sg in (("L", 1), ("R", -1)):      # the rolls
         for r, up in ((0.011, 0.0), (0.012, 0.02)):
-            D._hem(s, r, linen, "~arm." + X, lambda p: p.x * sg > 0.12 and elbow - 0.06 < p.z < elbow + 0.04, ell=(1.6, 0.8))
+            D._hem(s, r, linen, "~arm." + X, lambda p: p.x * sg > 0.195 and elbow - 0.06 < p.z < elbow + 0.04, ell=(1.6, 0.8))
             break
     D._hem(s, 0.006, linen, "~body", lambda p: p.z > 1.42)
     # dungarees: legs, seat and bib in one, cut out under the arms and low at the back
@@ -106,14 +110,25 @@ def person(sk):
         return min(top - p.z, p.z - low, (cy + 0.002) - p.y, lip * 0.02, nose, (abs(p.x) - 0.012) * 0.0 + 1.0)
     D._cut(o, field)
     def grow(p):
-        e = smoothstep(0.0, 0.03, field(p))
+        e = smoothstep(0.0, 0.05, field(p))
         lengthen = smoothstep(mouth - 0.01, chin, p.z) * smoothstep(0.075, 0.01, p.y - lo[1])
         return 0.0012 + e * (0.007 + 0.02 * lengthen) + e * 0.004 * noise.noise(p * 55 + seed)
     D._swell(o, grow)
     b2 = o.data.uv_layers.new(name="UV2")
     for l in o.data.loops:
         p = o.data.vertices[l.vertex_index].co
-        b2.data[l.index].uv = (smoothstep(0.0, 0.02, field(p)), p.z)
+        b2.data[l.index].uv = (smoothstep(0.0, 0.035, field(p)), 0.0)
+    # four layers of it, from the skin to the tips: the shader keeps fewer hairs in each
+    full = [v.co.copy() for v in o.data.vertices]
+    root = [v.co - v.normal * grow(v.co) for v in o.data.vertices]
+    for q in range(1, 5):
+        c = o.copy(); c.data = o.data.copy(); bpy.context.scene.collection.objects.link(c)
+        for v, a, r in zip(c.data.vertices, full, root):
+            v.co = r.lerp(a, 0.35 + 0.2 * q) + Vector((0, 0, -0.0012 * q))
+        for l in c.data.uv_layers["UV2"].data:
+            l.uv = (l.uv[0], q / 4)
+    for v, a, r in zip(o.data.vertices, full, root):
+        v.co = r.lerp(a, 0.3)
     # hair at the back and sides, under the helmet
     D._shell((0, cy + 0.006, ez), (hw + 0.002, hd + 0.004, hi[2] - ez + 0.003), beard, lambda d: min(d.z + 0.62 * smoothstep(-0.05, 0.4, d.y) - 0.16, 0.34 - d.z), thick=0.006)
     # neckerchief
@@ -186,7 +201,7 @@ def actions(sk):
     for i in range(0, 121, 10):       # holding the lantern up over the trolley, leaning in to see
         t = i / 120; w = math.sin(math.tau * t); br = math.sin(math.tau * t * 3)
         k[i + 1] = {**feet((0.12, 0.12, 0.09, 0, 8), (-0.13, -0.1, 0.09, 0, 24)), "root": (0.01 * w, 0.03, -0.045), "hips": (6, 6, 0), "spine": (10, 4 + w, 0), "chest": (8 + br, 4, 0), "neck": (4, -4, 0), "head": (8 + 2 * w, -6 + 7 * w, 3),
-                    "arm.L": (98 + 2 * w, 0, 14), "forearm.L": (34 + 2 * w, 0, 0), "hand.L": (-10, 0, 0), "arm.R": (20, 0, 14), "forearm.R": (62 + br, 0, 0)}
+                    "arm.L": (98 + 2 * w, 0, 14), "forearm.L": (34 + 2 * w, 45, 0), "hand.L": (-10, 35, 0), "arm.R": (4, 0, 10), "forearm.R": (24 + br, 0, 0)}
     A["lamp"] = Anim(k, loop=True)
     return A
 

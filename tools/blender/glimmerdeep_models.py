@@ -2,6 +2,7 @@
   brick_0..2, half_0..1  hand-made bricks with worn, chipped edges, one course high (0.2) and half a cell long, laid by the game
   tubbing                a cast-iron panel of the shaft's lining: flanges, ribs and bolts, with its baked wear mask
   portal, leaf           the way out: a timber set (posts, cap, sill, wedges) and its plank door with iron straps
+  rail, post, sleeper    for the gallery of the last scene
   gem                    a round brilliant (57 facets, the numbers of shaders/gem.gdshader), girdle radius 1, table up
 Everything faces -Y (the camera), a cell is 1 x 1 x 1 about the origin. Surfaces: UV2 for boards, scans by name in the game.
 Deterministic; output CC BY-SA 4.0; provenance: this script.
@@ -60,7 +61,7 @@ def save(o, name, colours=False):
 
 def brick(name, length, seed):
     rnd = random.Random(seed)
-    w, h, d = length - 0.016, 0.2 - 0.017, 0.5
+    w, h, d = length - 0.016, 0.2 - 0.017, 0.25 - 0.012     # two deep: a wall's top shows brick after brick
     bm = bmesh.new()
     nx = 7 if length > 0.3 else 4
     # a box whose faces carry a few points near the edges, so they can wear unevenly
@@ -109,7 +110,11 @@ def brick(name, length, seed):
             if k == 0: q.co.y += b + 0.012 * chip
             elif j in (0, J): q.co.z += b
             else: q.co.x += b
-    save(obj(bm, name, "brick"), name)
+    twin = bm.copy()
+    bmesh.ops.translate(bm, vec=(0, -0.125, 0), verts=bm.verts)
+    bmesh.ops.rotate(twin, cent=(0, 0, 0), matrix=Matrix.Rotation(math.pi, 3, "Z"), verts=twin.verts)
+    bmesh.ops.translate(twin, vec=(0, 0.125, 0), verts=twin.verts)
+    save(join([obj(bm, name, "brick"), obj(twin, "twin", "brick")], name), name)
 
 
 # ---------------------------------------------------------------- the iron lining
@@ -210,6 +215,43 @@ def portal():
     save(join(parts, "portal"), "portal")
 
 
+def rail():
+    """Six metres of flat-bottomed rail, spiked down: rusty, its head polished by wheels (material rail_top)."""
+    half = [(0.0, 0.0), (0.05, 0.0), (0.05, 0.008), (0.012, 0.02), (0.0075, 0.03), (0.0075, 0.068), (0.022, 0.078), (0.024, 0.098), (0.019, 0.104), (0.0, 0.106)]
+    ring = half + [(-x, z) for x, z in reversed(half[1:-1])]
+    bm = bmesh.new(); rows = []
+    n = 120
+    for i in range(n + 1):
+        x = -3.25 + 6.5 * i / n
+        dip = 0.003 * noise.noise(Vector((x * 0.7, 1.0, 0.0)))
+        rows.append([bm.verts.new((x, y + 0.002 * noise.noise(Vector((x * 6, y * 40, z * 30))), z + dip)) for y, z in ring])
+    m = len(ring)
+    for i in range(n):
+        for j in range(m):
+            f = bm.faces.new((rows[i][j], rows[i][(j + 1) % m], rows[i + 1][(j + 1) % m], rows[i + 1][j]))
+            f.material_index = 1 if min(half[-3][1], 0.0975) - 1e-4 <= min(ring[j][1], ring[(j + 1) % m][1]) else 0
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    o = obj(bm, "rail", "iron_dark"); o.data.materials.append(mat("rail_top"))
+    parts = [o]
+    for i in range(10):
+        for s in (-1, 1):
+            bpy.ops.mesh.primitive_cube_add(size=1, location=(-2.97 + i * 0.66, s * 0.056, 0.012))
+            q = bpy.context.object; q.scale = (0.028, 0.03, 0.024); q.rotation_euler = (s * 0.2, 0, 0.1 * s)
+            b = q.modifiers.new("b", "BEVEL"); b.width = 0.1; b.segments = 2
+            bpy.ops.object.modifier_apply(modifier="b")
+            q.data.materials.append(mat("iron_dark")); parts.append(q)
+    save(join(parts, "rail"), "rail")
+
+
+def post():
+    """A squared log, 2.9 m, standing."""
+    save(join([beam((0.21, 0.2, 2.9), (0, 0, 0), (0, 0, 0), 2, 21, rough=0.02)], "post"), "post")
+
+
+def sleeper():
+    save(join([beam((0.18, 1.1, 0.12), (0, 0, 0), (0, 0, 0), 1, 22, rough=0.016)], "sleeper"), "sleeper")
+
+
 def leaf():
     parts = []
     for i in range(5):
@@ -265,7 +307,7 @@ def gem():
 
 
 JOBS = {"brick_0": lambda: brick("brick_0", 0.5, 1), "brick_1": lambda: brick("brick_1", 0.5, 2), "brick_2": lambda: brick("brick_2", 0.5, 3),
-        "half_0": lambda: brick("half_0", 0.25, 4), "half_1": lambda: brick("half_1", 0.25, 5), "tubbing": tubbing, "portal": portal, "leaf": leaf, "gem": gem}
+        "half_0": lambda: brick("half_0", 0.25, 4), "half_1": lambda: brick("half_1", 0.25, 5), "tubbing": tubbing, "portal": portal, "leaf": leaf, "rail": rail, "post": post, "sleeper": sleeper, "gem": gem}
 for k, fn in JOBS.items():
     if not WANT or k in WANT:
         bpy.ops.wm.read_factory_settings(use_empty=True)

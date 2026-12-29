@@ -19,7 +19,7 @@ uniform float grit = 0.5;     // how stony the soil is
 uniform float damp = 0.25;
 
 const float BACK = -0.52;
-const float FRONT = 0.34;
+const float FRONT = 0.4;
 
 varying vec3 wp;
 varying vec3 wn;
@@ -27,16 +27,16 @@ varying float v_occ;
 varying float v_front;
 
 float soil_at(vec2 p) {
-	vec2 q = p + (vec2(textureLod(t_cloud, p * 0.19, 0.0).r, textureLod(t_cloud, p * 0.19 + 0.37, 0.0).r) - 0.5) * 0.34;
+	vec2 q = p + (vec2(textureLod(t_cloud, p * 0.19, 3.0).r, textureLod(t_cloud, p * 0.19 + 0.37, 3.0).r) - 0.5) * 0.34;
 	return textureLod(t_map, (vec2(q.x, -q.y) - map_from + 0.5) / map_size, 0.0).r;
 }
 
 float height(vec2 p, out float occ) {
-	float a = textureLod(t_cloud, p * 0.11 + 0.2, 0.0).r;
-	float b = textureLod(t_cloud, p * 0.47, 0.0).r;
+	float a = textureLod(t_cloud, p * 0.11 + 0.2, 2.0).r;
+	float b = textureLod(t_cloud, p * 0.47, 3.0).r;
 	occ = soil_at(p);
 	float v = occ + (b - 0.5) * 0.2;
-	float s = smoothstep(0.27, 0.66, v);
+	float s = smoothstep(0.22, 0.7, v);
 	float lump = (a - 0.5) * 0.16 + (b - 0.5) * 0.13;
 	return mix(BACK + lump * 1.2, FRONT + lump, s);
 }
@@ -89,10 +89,10 @@ void fragment() {
 	vec3 r1 = r / vec3(0.24, 0.16, 0.1);
 	soil = mix(vec3(dot(soil, vec3(0.34, 0.36, 0.3))), soil, 0.6);
 	s = mix(vec3(dot(s, vec3(0.34, 0.36, 0.3))), s, 0.6);
-	float stony = smoothstep(0.62 - grit * 0.45, 0.8 - grit * 0.3, bed * 0.6 + cf * 0.5);
+	float stony = smoothstep(0.62 - grit * 0.45, 0.8 - grit * 0.3, bed * 0.3 + cf * 0.42 + cl * 0.42);
 	vec3 front = mix(soil * soil_tint, g1 * mix(soil_tint, vec3(0.26, 0.24, 0.22), 0.45), stony);
 	vec3 front_n = mix(soil_n * vec3(1.5, 1.5, 1.0), g_n * vec3(1.3, 1.3, 1.0), stony);
-	front *= mix(0.62, 1.22, bed) * mix(0.8, 1.15, cl);
+	front *= mix(0.72, 1.15, bed) * mix(0.66, 1.25, cl);
 	vec3 rock = r1 * rock_tint * mix(0.75, 1.2, cl);
 	float back = 1.0 - smoothstep(0.12, 0.5, v_front);
 	float hard = max(back, bedrock);

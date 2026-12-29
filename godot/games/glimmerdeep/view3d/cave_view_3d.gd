@@ -45,7 +45,8 @@ var _key: DirectionalLight3D
 ## Two-player race: the other player's game, drawn here as a see-through ghost of their hero in their colour.
 var ghost: CaveGame
 var ghost_color := Color(0.4, 0.8, 1.0)
-var _ghost_node: Node3D
+var _ghost_node: GlimmerMiner
+var _ghost_since := 9.0
 var _ghost_cell := Vector2i(-1, -1)
 var _ghost_from := Vector2i(-1, -1)
 # the earth
@@ -156,7 +157,7 @@ func _build_environment() -> void:
 	add_child(_beam)
 	_on_hero = OmniLight3D.new()       # what his own lamp would throw back at him: he must stand out from the earth
 	_on_hero.light_cull_mask = 2
-	_on_hero.light_energy = 2.6
+	_on_hero.light_energy = 1.5
 	_on_hero.light_specular = 0.6
 	_on_hero.omni_range = 3.5
 	_on_hero.omni_attenuation = 0.6
@@ -317,6 +318,9 @@ func _build_earth(w: int, h: int) -> void:
 	sheet.size = Vector2(TILE, TILE)
 	sheet.subdivide_width = TILE * FINE - 1
 	sheet.subdivide_depth = TILE * FINE - 1
+	var fine := sheet.duplicate() as PlaneMesh       # the slime has a rounder skin
+	fine.subdivide_width = TILE * 20 - 1
+	fine.subdivide_depth = TILE * 20 - 1
 	var rough := sheet.duplicate() as PlaneMesh      # what throws the shadows: the same shape, coarser
 	rough.subdivide_width = TILE * 7 - 1
 	rough.subdivide_depth = TILE * 7 - 1
@@ -336,6 +340,7 @@ func _build_earth(w: int, h: int) -> void:
 				mi.custom_aabb = AABB(Vector3(-TILE * 0.5, -TILE * 0.5, -0.8), Vector3(TILE, TILE, 1.8))
 				pair[0].add_child(mi)
 				if pair[0] == _slime:
+					mi.mesh = fine
 					_slime_tiles.append([mi, Rect2i(x - 1, y - 1, TILE + 2, TILE + 2)])
 					continue
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -399,6 +404,9 @@ func _on_cave_started(engine: CaveEngine) -> void:
 	_lamp.light_color = th["lamp"]
 	_on_hero.light_color = (th["lamp"] as Color).lerp(Color.WHITE, 0.6)
 	_fx.soil = th["soil"]
+	for i in BOULDERS:
+		GlimmerPhoto.scan("boulder_%d" % i).set_shader_parameter("dust_col", th["soil"])
+	GlimmerPhoto.scan("pebble").set_shader_parameter("dust_col", th["soil"])
 	_beam.light_color = (th["lamp"] as Color).lerp(Color.WHITE, 0.4)
 	_key.light_color = th["key"]
 	_env.background_color = th["fog"]
@@ -630,9 +638,9 @@ func _process(delta: float) -> void:
 				if from != null and absf(from.x - x) > 0.1 and absf(from.x - x) < 1.5:
 					roll -= (ROLL if from.x > x else -ROLL) * (1.0 - t)
 				var rest := Basis(Vector3(_hash(id, 1.0) - 0.5, 1.0, _hash(id, 2.0) - 0.5).normalized(), _hash(id, 3.0) * TAU)
-				var tone := 0.8 + 0.3 * _hash(id, 4.0)
+				var tone := 0.62 + 0.42 * _hash(id, 4.0)
 				pos.y += hop
-				_add("boulder_%d" % (id % BOULDERS), Transform3D(Basis(Vector3.BACK, roll) * rest, pos), Color(tone, tone, tone))
+				_add("boulder_%d" % (id % BOULDERS), Transform3D((Basis(Vector3.BACK, roll) * rest).scaled(Vector3.ONE * (0.9 + 0.14 * _hash(id, 6.0))), pos), Color(tone, tone, tone))
 			Kind.DIAMOND:
 				var id := _id_at(i)
 				var turn := _time * 0.9 + id * 2.4
@@ -760,13 +768,23 @@ func _set_pebbles(i: int, there: bool) -> void:
 	for k in 3:
 		var mm := (_mm["pebble_%d" % (k)] as MultiMeshInstance3D).multimesh
 		var a := _hash(x + k * 17.0, y)
-		if not there or a < 0.5:
+		if not there:       # what was dug out of here lies on the floor of the tunnel, if it has one
+			var under := i + _size.x
+			var lies := under < _kinds.size() and _kinds[i] == -1 and (_kinds[under] == Kind.DIRT or _kinds[under] in WALLS)
+			if not lies:
+				mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+				continue
+			var q := Vector3(x + _hash(a, y) * 0.9 - 0.45, -y - 0.44 + 0.05 * a, _hash(y, a) * 0.6 - 0.3)
+			mm.set_instance_transform(i, Transform3D(Basis.from_euler(Vector3(a * 40.0, a * 90.0, a * 60.0)).scaled(Vector3.ONE * (0.08 + 0.14 * a * a)), q))
+			continue
+		if a < 0.5:
 			mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+			mm.set_instance_color(i, Color.WHITE * 0.6)
 			continue
 		var s := 0.05 + 0.13 * pow(_hash(x, y + k * 11.0), 3.0)
-		var p := Vector3(x + _hash(x * 3.1 + k, y) * 0.8 - 0.4, -y + _hash(x, y * 2.7 + k) * 0.8 - 0.4, 0.35 + 0.05 * _hash(y, x + k))
+		var p := Vector3(x + _hash(x * 3.1 + k, y) * 0.8 - 0.4, -y + _hash(x, y * 2.7 + k) * 0.8 - 0.4, 0.4 + 0.04 * _hash(y, x + k))
 		mm.set_instance_transform(i, Transform3D(Basis.from_euler(Vector3(a * 40.0, a * 90.0, a * 60.0)).scaled(Vector3.ONE * s * 1.6), p))
-		mm.set_instance_color(i, Color.WHITE * (0.6 + 0.6 * _hash(k, x + y * 3.0)))
+		mm.set_instance_color(i, Color.WHITE * (0.42 + 0.4 * _hash(k, x + y * 3.0)))
 
 
 func _brick_cell(x: int, y: int, wall: PackedByteArray, w: int, h: int) -> void:
@@ -797,7 +815,7 @@ func _brick_cell(x: int, y: int, wall: PackedByteArray, w: int, h: int) -> void:
 				_add(n, xf, Color.WHITE, Color(int(b * 31.99), 0.7 + 0.55 * a, int(a * 37.0) % 4, magic))
 
 
-func _update_ghost(_delta: float) -> void:
+func _update_ghost(delta: float) -> void:
 	if ghost == null or ghost.engine == null:
 		return
 	if _ghost_node == null:
@@ -817,9 +835,16 @@ func _update_ghost(_delta: float) -> void:
 	if cell != _ghost_cell:  # glide from the last cell like the heroes do, a third of a step
 		_ghost_from = _ghost_cell if _ghost_cell.distance_to(cell) < 1.5 else cell
 		_ghost_cell = cell
+		_ghost_since = 0.0
 	var k := clampf(ghost.frame_progress * 3.0, 0.0, 1.0)
 	var p := Vector2(_ghost_from).lerp(Vector2(cell), k)
-	_ghost_node.transform = Transform3D(Basis.from_scale(Vector3.ONE * HERO), Vector3(p.x, -p.y - 0.5, 0.26))
+	var step := _ghost_cell - _ghost_from
+	_ghost_since += delta
+	var runs := _ghost_since < e.speed * 0.0015
+	_ghost_node.play(("run" if step.x != 0 else "climb") if runs else "idle")
+	_ghost_node.pace(e.speed * 0.002 if runs else 0.0)
+	var yaw := (1.3 * signf(step.x) if step.x != 0 else PI) if runs else 0.4
+	_ghost_node.transform = Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3.ONE * HERO), Vector3(p.x, -p.y - 0.5, 0.26))
 
 
 ## A short slow-motion when the hero dies (the whole game slows down, then eases back).

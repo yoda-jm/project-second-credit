@@ -10,9 +10,9 @@ varying vec3 wp;
 varying float v_occ;
 
 float height(vec2 p, out float occ) {
-	vec2 q = p + (vec2(textureLod(t_cloud, p * 0.17 + TIME * 0.011, 0.0).r, textureLod(t_cloud, p * 0.17 + 0.4 - TIME * 0.009, 0.0).r) - 0.5) * 0.3;
+	vec2 q = p + (vec2(textureLod(t_cloud, p * 0.17 + TIME * 0.011, 4.0).r, textureLod(t_cloud, p * 0.17 + 0.4 - TIME * 0.009, 4.0).r) - 0.5) * 0.3;
 	occ = textureLod(t_map, (vec2(q.x, -q.y) - map_from + 0.5) / map_size, 0.0).b;
-	float s = smoothstep(0.12, 0.95, occ);
+	float s = sqrt(clamp((occ - 0.12) / 0.8, 0.0, 1.0));      // it bulges, with a round rim
 	float cells = 0.0;
 	for (int i = 0; i < 2; i++) {        // swollen vesicles, each breathing in its own time
 		vec2 g = p * (i == 0 ? 2.3 : 4.7) + float(i) * 3.7;
@@ -31,30 +31,31 @@ float height(vec2 p, out float occ) {
 
 void vertex() {
 	vec2 p = VERTEX.xy + MODEL_MATRIX[3].xy;
-	float occ, o2;
-	const float e = 0.09;
+	float occ;
 	float h = height(p, occ);
-	float hx = (height(p + vec2(e, 0.0), o2) - height(p - vec2(e, 0.0), o2)) * 0.5;
-	float hy = (height(p + vec2(0.0, e), o2) - height(p - vec2(0.0, e), o2)) * 0.5;
 	VERTEX.z = h;
-	NORMAL = normalize(vec3(-hx, -hy, e));
 	wp = vec3(p, h);
 	v_occ = occ;
 }
 
 void fragment() {
-	if (v_occ < 0.16) { discard; }
+	float occ, o2;
+	const float e = 0.05;
+	float h0 = height(wp.xy, occ);
+	if (occ < 0.13) { discard; }
+	vec3 n = normalize(vec3(h0 - height(wp.xy + vec2(e, 0.0), o2), h0 - height(wp.xy + vec2(0.0, e), o2), e * 1.3));
+	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	float a = texture(t_cloud, wp.xy * 0.5 + TIME * 0.01).r;
 	float b = texture(t_cloud, wp.xy * 1.9).r;
 	float thick = smoothstep(-0.3, 0.45, wp.z);
 	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
-	vec3 deep = vec3(0.016, 0.04, 0.008), pale = vec3(0.13, 0.19, 0.035);
+	vec3 deep = vec3(0.008, 0.016, 0.004), pale = vec3(0.075, 0.075, 0.02);
 	vec3 c = mix(deep, pale, clamp(thick * 0.55 + (a - 0.5) * 0.9 + f * 0.3, 0.0, 1.0));
-	c = mix(c, vec3(0.2, 0.15, 0.05), smoothstep(0.62, 0.8, b) * 0.5);
+	c = mix(c, vec3(0.11, 0.075, 0.03), smoothstep(0.62, 0.8, b) * 0.5);
 	ALBEDO = c;
-	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(b - 0.5, a - 0.5, 0.0, 0.0)).xyz * 0.35);
-	ROUGHNESS = 0.16 + 0.15 * b;
-	SPECULAR = 0.6;
-	EMISSION = vec3(0.06, 0.2, 0.012) * (0.08 + 0.5 * thick * a + 0.25 * f) * (0.8 + 0.2 * sin(TIME * 2.0 + wp.x));
+	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(b - 0.5, a - 0.5, 0.0, 0.0)).xyz * 0.12);
+	ROUGHNESS = 0.2 + 0.2 * b;
+	SPECULAR = 0.45;
+	EMISSION = vec3(0.03, 0.065, 0.006) * (0.08 + 0.5 * thick * a + 0.25 * f) * (0.8 + 0.2 * sin(TIME * 2.0 + wp.x));
 	BACKLIGHT = vec3(0.05, 0.1, 0.01);
 }

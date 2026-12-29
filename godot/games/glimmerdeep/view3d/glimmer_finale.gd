@@ -107,29 +107,21 @@ func _gallery() -> void:
 	m.set_shader_parameter("soil_tint", soil)
 	rock.material_override = m
 	add_child(rock)
-	var iron := GlimmerPhoto.photo().material("iron_dark")
-	var wood := GlimmerPhoto.photo().material("beam")
 	for z in [-0.3, 0.3]:
-		_box(Vector3(13, 0.09, 0.035), Vector3(0, 0.115, z), iron)
-		_box(Vector3(13, 0.022, 0.075), Vector3(0, 0.158, z), iron)
-		_box(Vector3(13, 0.018, 0.11), Vector3(0, 0.075, z), iron)
+		for x in [-3.25, 3.25]:
+			_place("rail", Transform3D(Basis(), Vector3(x, 0.07, z)))
 	for i in 19:
-		_box(Vector3(0.17, 0.12, 1.05 + 0.1 * _rng.randf()), Vector3(-6.0 + i * 0.66 + _rng.randf() * 0.06, 0.015, 0), wood, Vector3(0, _rng.randf_range(-0.05, 0.05), 0))
+		_place("sleeper", Transform3D(Basis(Vector3.UP, _rng.randf_range(-0.05, 0.05) + PI * (i % 2)) * Basis(Vector3.BACK, PI * (i / 2 % 2)), Vector3(-6.0 + i * 0.66 + _rng.randf() * 0.05, 0.012, 0)))
 	for x in [-2.3, 2.5]:
-		for z in [-1.12]:
-			_box(Vector3(0.2, 2.7, 0.2), Vector3(x, 1.3, z), wood, Vector3(0.04, 0.2, 0.0))
-		_box(Vector3(0.22, 0.22, 4.4), Vector3(x, 2.62, 0.8), wood)
+		_place("post", Transform3D(Basis.from_euler(Vector3(0.04, 0.2 + x, 0.0)), Vector3(x, 1.25, -1.12)))
+		_place("post", Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.UP, x), Vector3(x, 2.62, 0.1)))
 
 
-func _box(size: Vector3, at: Vector3, m: Material, turn := Vector3.ZERO) -> void:
-	var mi := MeshInstance3D.new()
-	var b := BoxMesh.new()
-	b.size = size
-	mi.mesh = b
-	mi.material_override = m
-	mi.position = at
-	mi.rotation = turn
-	add_child(mi)
+func _place(n: String, at: Transform3D) -> void:
+	var it := (load(M + n + ".glb") as PackedScene).instantiate() as Node3D
+	GlimmerPhoto.dress(it)
+	add_child(it)
+	it.transform = at
 
 
 func _load(n: String, longest: float) -> Array:
@@ -201,8 +193,8 @@ func _trolley() -> void:
 		var lean := Basis(Vector3(_rng.randf_range(-1, 1), 0, _rng.randf_range(-1, 1)).normalized(), _rng.randf_range(0.1, 0.55)) * Basis(Vector3.UP, _rng.randf() * TAU)
 		if _rng.randf() < 0.25:
 			lean = lean * Basis(Vector3.RIGHT, PI)
-		mm.set_instance_transform(i, Transform3D(lean.scaled(Vector3.ONE * SIZE), spots[i]))
-		mm.set_instance_color(i, Color.WHITE)
+		mm.set_instance_transform(i, Transform3D(lean.scaled(Vector3.ONE * SIZE * _rng.randf_range(0.72, 1.12)), spots[i]))
+		mm.set_instance_color(i, Color(1, 1, 1, _rng.randf_range(0.45, 0.85)))      # those below get less light
 	var bed := MultiMeshInstance3D.new()
 	bed.multimesh = mm
 	bed.material_override = _gem_mat
@@ -217,7 +209,7 @@ var _bin := Vector3.ONE
 func _people() -> void:
 	_miner = GlimmerMiner.new()
 	add_child(_miner)
-	_miner.position = Vector3(-1.42, 0.02, -0.25)
+	_miner.position = Vector3(-1.4, 0.075, -0.02)
 	_miner.rotation.y = 1.25
 	_miner.play("lamp", 0.0)
 	_miner.lantern.visible = true
@@ -252,12 +244,18 @@ func _drop() -> void:
 	pm.bounce = 0.32
 	pm.friction = 0.35
 	b.physics_material_override = pm
+	var big := _rng.randf_range(0.75, 1.2)
 	var c := CollisionShape3D.new()
-	c.shape = _shape
+	var own := _shape.duplicate() as ConvexPolygonShape3D
+	var pts := own.points
+	for i in pts.size():
+		pts[i] *= big
+	own.points = pts
+	c.shape = own
 	b.add_child(c)
 	var mi := MeshInstance3D.new()
 	mi.mesh = _gem
-	mi.scale = Vector3.ONE * SIZE
+	mi.scale = Vector3.ONE * SIZE * big
 	mi.material_override = _gem_mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	b.add_child(mi)
