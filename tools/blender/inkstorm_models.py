@@ -3,7 +3,7 @@ rise on claimed land, the carved map frame around the board and an inkwell with 
 Original designs. Deterministic; output CC BY-SA 4.0; provenance: this script, no third-party assets.
 Run: blender -b --factory-startup -P tools/blender/inkstorm_models.py -- godot/games/inkstorm/art/models [name ...]
 Helpers come from blastyard_models.py (mat, box, cyl, ico, rod, prism, join, ...), prism_models.py (animate,
-export_anim, empty, new_obj, loft_x) and nightbite_models.py (lathe). Animations are 24 fps, set the loop in the game.
+export_anim, empty, new_obj, loft_x) and nightbite_characters.py (lathe). Animations are 24 fps, set the loop in the game.
 
 Axes: Blender Z up, the camera side is -Y. In Godot: +X stays +X, Blender +Z becomes +Y (up), Blender -Y becomes +Z
 (towards the camera). Every origin sits on the ground (y = 0 in Godot) unless noted; the board's top face is y = 0.
@@ -49,7 +49,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import blastyard_models as K
 from blastyard_models import mat, box, cyl, sphere, ico, torus, rod, prism, join, export, simple, reset, R90
 from prism_models import animate, export_anim, empty, new_obj, loft_x
-from nightbite_models import lathe
+from nightbite_characters import lathe
 
 FPS = 24
 BX, BY = 6.4, 4.8      # board half sizes (Blender X, Y)
