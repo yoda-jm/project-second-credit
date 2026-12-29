@@ -172,9 +172,10 @@ const GAMES: Array[Dictionary] = [
 		"scene": "res://games/nightbite/scenes/nightbite_game.tscn",
 		"card": "res://core/ui/cards/nightbite.png",
 		"accent": Color(0.75, 0.45, 1.0),
-		"props": [["res://games/nightbite/art/models/power.glb", "model", 0.4],
-			["res://games/nightbite/art/models/fruit_0.glb", "model", 0.3],
-			["res://games/nightbite/art/models/fruit_1.glb", "model", 0.3]],
+		"dress": "res://games/nightbite/view3d/night_photo.gd",
+		"props": [["res://games/nightbite/art/models/hero.glb", "model", 0.4],
+			["res://games/nightbite/art/models/spook.glb", "model", 0.38],
+			["res://games/nightbite/art/models/fruit_0.glb", "model", 0.3]],
 	},
 	{
 		"id": "prism",

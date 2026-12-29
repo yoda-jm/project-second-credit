@@ -12,11 +12,13 @@ uniform float size = 0.42;
 uniform float skirt = 0.0;          // a spirit's hem, waving
 uniform float seed = 0.0;
 uniform float clear = 1.0;          // the bulb inside is seen through the skin
-uniform float milk = 0.25;          // or the skin itself is opal and glows
+uniform float milk = 0.6;          // or the skin itself is opal and glows
 uniform float tinted = 0.0;
 varying vec3 wpos;
 varying vec3 wnrm;
 varying flat vec3 org;
+varying flat vec3 axis;
+uniform float window = 0.0;
 void vertex() {
 	if (skirt > 0.0) {
 		float k = smoothstep(0.0, 0.45, VERTEX.z);
@@ -26,6 +28,24 @@ void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wnrm = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 	org = MODEL_MATRIX[3].xyz;
+	axis = normalize(MODEL_MATRIX[2].xyz);
+}
+
+// The small lamp inside, along a ray from p: a hot coil in a frosted bulb. Its light, and how much it covers.
+vec4 inside(vec3 p, vec3 d, vec3 tone) {
+	vec3 c = org + heart - p;
+	float r = heart_r * 0.8;
+	float off = length(c - d * max(dot(c, d), 0.0));
+	float k = sqrt(max(1.0 - off * off / (r * r), 0.0));
+	vec3 across = normalize(cross(d, axis) + 1e-4);
+	float side = dot(c, across);
+	vec3 up = normalize(cross(across, d));
+	float down = dot(c, up);
+	float lie = max(length(cross(d, axis)), 0.15);
+	float coil = exp(-pow((side + 0.012 * sin(down / lie * 150.0)) / 0.018, 2.0)) * smoothstep(0.62, 0.5, abs(down) / (r * lie));
+	float around = exp(-length(vec2(side, max(abs(down) - r * 0.45 * lie, 0.0))) / (r * 0.32));
+	vec3 glass = tone * (0.28 + 1.2 * around) + tone * smoothstep(0.35, 0.0, k) * 0.25;
+	return vec4(glass + vec3(1.0, 0.72, 0.4) * coil * 6.0, smoothstep(r, r * 0.95, off));
 }
 
 void fragment() {
@@ -43,34 +63,36 @@ void fragment() {
 	float hit = smoothstep(in_r, in_r * 0.93, off);
 	float k = sqrt(max(1.0 - off * off / (in_r * in_r), 0.0));
 	vec3 lampc = mix(vec3(1.0, 0.62, 0.3), tint / max(tint.r, max(tint.g, tint.b)), tinted);
-	vec3 bulb = lampc * (0.55 + 1.5 * k * k) + vec3(1.0, 0.85, 0.6) * pow(k, 9.0) * 1.8;
+	vec4 in_l = inside(wpos, d, lampc);
+	vec3 bulb = clear > 0.9 ? in_l.rgb : lampc * (0.55 + 1.5 * k * k) + vec3(1.0, 0.85, 0.6) * pow(k, 9.0) * 1.2;
 	float halo = exp(-off / (size * 0.5));
 	// what lies behind, bent and tinted: the sheet lit by the tubes, and the tubes themselves
 	vec2 q = wpos.xz + d.xz * (wpos.y / max(-d.y, 0.25));
-	vec3 back = neon * neon_on * light_map(q).r * 0.35 + lights_in(wpos, d, 1.5) * 0.5 + vec3(0.006);
+	vec3 back = neon * neon_on * light_map(q).r * 0.10 + lights_in(wpos, d, 1.5) * 0.3 + vec3(0.006);
 	vec3 inner = through * mix(back + lampc * halo * 0.85 * glow, bulb * glow, hit * clear);
 	inner += tint * glow * milk * (0.35 + 0.65 * halo) * (1.0 - 0.55 * path * 0.5);
 	float seeds = smoothstep(0.985, 1.0, hash2(floor((wpos.xz - org.xz) * 90.0) + 7.0).x) * smoothstep(0.3, 0.7, ndv);
 	inner *= 1.0 + seeds * 0.5;
 	vec3 r = reflect(v, n);
-	float f = 0.045 + 0.955 * pow(1.0 - ndv, 5.0);
-	vec3 shine = env(r, 0.5) * f * 1.6 + lights_in(wpos, r, 1.0) * f * 1.2;
+	float f = 0.09 + 0.91 * pow(1.0 - ndv, 4.0);
+	vec3 shine = env(r, 0.5) * f * 1.6 + lights_in(wpos, r, 0.5) * f * 2.2;
 	// the lamp over the sign, a soft white window on the shoulder
 	vec3 l = normalize(vec3(-0.35, 0.75, -0.6));
 	float win = smoothstep(0.988, 0.993, dot(r, l));
-	shine += vec3(1.0, 0.86, 0.68) * win * 0.9;
+	shine += vec3(1.0, 0.86, 0.68) * win * window;
 	float rim = smoothstep(0.5, 0.18, ndv);                   // the wall of the glass, seen on edge: dark, deep in colour, then a bright line
 	float line = smoothstep(0.2, 0.12, ndv) * smoothstep(0.02, 0.1, ndv);
-	vec3 wall = tint * tint * (0.10 * glow + dot(back, vec3(0.3)) * 0.5) + tint * line * (0.25 * glow + 0.6 * light_map(wpos.xz).r * neon_on * neon);
+	vec3 wall = tint * tint * (0.10 * glow + dot(back, vec3(0.3)) * 0.5) + tint * line * (0.25 * glow + 0.25 * light_map(wpos.xz).r * neon_on * neon);
 	if (!FRONT_FACING) {                                      // the inside of an open half: its far wall, lit by the bulb
 		vec3 m = -n;
 		vec3 l2 = org + heart - wpos;
 		float lit_in = max(dot(m, normalize(l2)), 0.0) / (0.35 + dot(l2, l2) * 5.0);
 		vec3 rr = reflect(v, m);
 		float fi = 0.06 + 0.9 * pow(1.0 - abs(dot(v, m)), 5.0);
-		inner = tint * (0.10 + 1.5 * lit_in) * glow + back * tint * 0.6;
+		vec4 b2 = inside(wpos - v * 1.2, v, lampc);
+		inner = mix(tint * (0.04 + 0.62 * lit_in * lit_in) * glow + back * tint * 0.4, b2.rgb * glow, b2.a);
 		wall = inner;
-		shine = (env(rr, 1.5) + lights_in(wpos, rr, 1.5)) * fi;
+		shine = (env(rr, 1.5) + lights_in(wpos, rr, 1.5)) * fi * (1.0 - b2.a);
 	}
 	ALBEDO = OUT(mix(inner, wall, rim * 0.85) + shine);
 }

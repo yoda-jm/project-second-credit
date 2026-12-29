@@ -268,7 +268,7 @@ func shine(m: NightMaze) -> void:
 	var l6 := levels[6]
 	for i in px * px:
 		var far := l5[i] * 0.4 + l6[i] * 0.6
-		out[i * 3] = maxf(l1[i] * 0.06 + l2[i] * 0.30 + l3[i] * 0.42 + l4[i] * 0.42 + far * 0.35, 0.0)
+		out[i * 3] = maxf(l1[i] * 0.88 + l2[i] * 1.85 + l3[i] * 1.26 + l4[i] * 0.75 + l5[i] * 0.28 + l6[i] * 0.33, 0.0)      # adds up to h² / (h² + d²), a line of light h above the sheet
 		out[i * 3 + 1] = maxf(l4[i] * 0.25 + far * 0.9, 0.0)
 		out[i * 3 + 2] = maxf(raw[i] * 0.7 + l1[i] * 0.9, 0.0)
 	light = Image.create_from_data(px, px, false, Image.FORMAT_RGBF, out.to_byte_array())

@@ -102,7 +102,7 @@ vec3 lights_in(vec3 w, vec3 r, float soft) {
 		float t = dot(d, r);
 		if (movers[i].w > 0.0 && t > 0.5) {
 			vec3 o = d - r * t;
-			c += mover_col[i] * movers[i].w * exp(-dot(o, o) / (0.05 + 0.03 * soft)) * 1.2 * smoothstep(0.5, 1.0, t);
+			c += mover_col[i] * movers[i].w * exp(-dot(o, o) / (0.05 + 0.10 * soft)) * 1.4 / (1.0 + soft) * smoothstep(0.5, 1.0, t);
 		}
 	}
 	return c;

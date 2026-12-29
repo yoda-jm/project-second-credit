@@ -26,7 +26,7 @@ static func build(root: Node3D, size: Vector2) -> void:
 	var lamp := OmniLight3D.new()                # the lamp by the box is on: old warm light through its cage
 	lamp.position = Vector3(size.x * 0.5 - 15.6, BACK + 1.2, size.y * 0.5 - 6.4)
 	lamp.light_color = Color(1.0, 0.63, 0.3)
-	lamp.light_energy = 6.0
+	lamp.light_energy = 8.0
 	lamp.omni_range = 16.0
 	lamp.omni_attenuation = 1.3
 	lamp.light_size = 0.12
@@ -42,7 +42,7 @@ static func build(root: Node3D, size: Vector2) -> void:
 	bulb.mesh = ball
 	var hot := StandardMaterial3D.new()
 	hot.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	hot.albedo_color = Color(3.0, 1.7, 0.7)
+	hot.albedo_color = Color(4.0, 2.3, 1.0)
 	bulb.material_override = hot
 	bulb.position = Vector3(size.x * 0.5 - 15.6, BACK + 1.2, size.y * 0.5 - 6.4)
 	bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

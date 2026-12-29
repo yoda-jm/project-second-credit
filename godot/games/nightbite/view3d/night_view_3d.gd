@@ -52,15 +52,15 @@ var _shake := 0.0
 
 
 func _ready() -> void:
-	_env = Photo.environment(NightPhoto.T + "street.hdr", 0.3, 0.12)
+	_env = Photo.environment(NightPhoto.T + "street.hdr", 0.3, 0.07)
 	_env.sky_rotation = Vector3(-PI * 0.5, 0, 0)
 	_env.background_mode = Environment.BG_COLOR
 	_env.background_color = Color.BLACK
 	_env.adjustment_enabled = true
 	_env.adjustment_saturation = 1.22
-	_env.adjustment_contrast = 1.06
+	_env.adjustment_contrast = 1.12
 	_env.glow_enabled = true
-	_env.glow_intensity = 0.65
+	_env.glow_intensity = 0.45
 	_env.glow_bloom = 0.0
 	_env.glow_hdr_threshold = 1.0
 	_env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
@@ -252,7 +252,7 @@ func _on_stage(e: NightEngine) -> void:
 	for c in e.pellets:
 		_pellets[c] = spots.size()
 		_map.set_pixelv(c, Color(0.4, 0, 0))
-		spots.append(Transform3D(Basis(Vector3.UP, rnd.randf() * TAU) * Basis(Vector3.RIGHT, rnd.randf_range(-0.06, 0.06)), Vector3(c.x + 0.5, 0, c.y + 0.5)))
+		spots.append(Transform3D(Basis(Vector3.UP, rnd.randf() * TAU) * Basis(Vector3.RIGHT, rnd.randf_range(-0.12, 0.12)), Vector3(c.x + 0.5, 0, c.y + 0.5)))
 	var pel := _scene("pellet", "pellet")
 	for mi in pel.find_children("*", "MeshInstance3D", true, false):
 		var src := mi as MeshInstance3D
@@ -383,7 +383,7 @@ func _process(delta: float) -> void:
 		t.set_shader_parameter("lit", lit)
 		t.set_shader_parameter("gain", on / maxf(lit * lit, 0.01))
 	for l in _neon_lights:
-		l.light_energy = on * 5.0
+		l.light_energy = on * 2.4
 	# bulbs cooling down
 	for b in _dying:
 		b[1] = maxf(0.0, b[1] - delta * 5.0)

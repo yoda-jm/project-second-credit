@@ -91,18 +91,12 @@ def power():
 
 def clip():
     steel, copper = M("nickel"), M("brass_fit")
-    post = [up([(0, 0.0), (0, 0.075), (0.01, 0.08), (0.02, 0.072), (0.024, 0.04), (0.03, 0.03), (0.15, 0.026), (0.17, 0.03), (0.19, 0.05), (0.2, 0.052), (0.206, 0.045), (0.206, 0.0)], steel, 20)]
+    post = [up([(0, 0.0), (0, 0.075), (0.01, 0.08), (0.02, 0.072), (0.024, 0.04), (0.03, 0.03), (0.15, 0.026), (0.17, 0.03), (0.19, 0.05), (0.2, 0.052), (0.23, 0.05), (0.232, 0.044), (0.232, 0.0)], steel, 48)]
     post += P.screw((0.05, 0, 0.018), 0.013, steel, steel, turn=0.6)
-    saddle = []
-    for i in range(25):                    # a spring clip round the tube, open at the top; the tube runs along X
-        a = math.radians(-90 - 118 + 236 * i / 24)
-        saddle.append((0.0, 0.077 * math.cos(a), 0.3 + 0.077 * math.sin(a)))
-    for x in (-0.022, 0.0, 0.022):
-        post.append(tube([(x, y, z) for _, y, z in saddle], [0.0085] * 25, steel, verts=8, name="c"))
     wire = []
     for i in range(65):                    # and copper wire twisted over it
         a = TAU * 2 * i / 64
-        wire.append((0.045 + 0.022 * i / 64, 0.0755 * math.cos(a), 0.3 + 0.0755 * math.sin(a)))
+        wire.append((-0.011 + 0.022 * i / 64, 0.0755 * math.cos(a), 0.3 + 0.0755 * math.sin(a)))
     post.append(tube(wire, [0.0045] * 65, copper, verts=6, name="w"))
     o = join(post, "clip")
     bake([o], "clip", 256)
@@ -127,7 +121,7 @@ def bolt():
 
 def hood():
     """A half pipe of brass over the way out at the side of the sign: in at one side, out at the other. Open towards +X."""
-    brass = M("brass_fit")
+    brass = M("old_brass")
     v, f, S = [], [], 24
     prof = [(1.35, 0.60), (1.37, 0.63), (1.35, 0.66), (1.31, 0.645), (1.27, 0.62), (0.75, 0.62), (0.73, 0.64), (0.69, 0.64), (0.67, 0.62), (0.12, 0.62), (0.03, 0.57), (0.0, 0.48), (0.0, 0.0)]
     inner = [(1.35, 0.60), (0.1, 0.58), (0.06, 0.0)]

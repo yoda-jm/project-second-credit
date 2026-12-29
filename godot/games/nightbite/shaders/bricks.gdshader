@@ -31,11 +31,11 @@ void fragment() {
 	vec2 q = p - board * 0.5;
 	float under = smoothstep(4.0, 0.0, q.y - board.y * 0.5) * step(board.y * 0.5, q.y) * smoothstep(board.x * 0.5 + margin, board.x * 0.5, abs(q.x));
 	col = mix(col, col * vec3(0.55, 0.42, 0.34), under * smoothstep(0.35, 0.65, texture(t_detail, vec2(p.x * 0.21, p.y * 0.012)).b));
-	vec3 n = normalize(vec3(tn.x * 0.6, 1.0, -tn.y * 0.6));
+	vec3 n = normalize(vec3(tn.x * 0.4, 1.0, -tn.y * 0.4));
 	// the sheet stands off the wall and keeps its light from what is right behind it
 	vec2 o = max(abs(q) - board * 0.5 - margin, 0.0);
 	float away = length(o);
-	float seen = smoothstep(0.1, 2.0, away) * 0.97 + 0.03;
+	float seen = smoothstep(0.1, 3.0, away) * 0.97 + 0.03;
 	vec3 light = neon * neon_on * tubes_on(p, n, 1.2, 1) * seen * 3.4;
 	vec3 v = normalize(wpos - CAMERA_POSITION_WORLD);
 	vec3 r = reflect(v, n);
@@ -47,7 +47,7 @@ void fragment() {
 	vec3 spec = neon * neon_on * light_map(p).g * seen * glint * (0.08 + wet * 0.5) + env(r, 3.0 + rough * 4.0) * f * (0.3 + wet);
 	ALBEDO = OUT(col);
 	ROUGHNESS = clamp(rough + 0.2, 0.6, 1.0);
-	SPECULAR = 0.08 + 0.2 * wet;
+	SPECULAR = 0.04 + 0.12 * wet;
 	EMISSION = OUT(col * light + spec);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	AO = mix(0.25, 1.0, smoothstep(0.0, 1.6, away));

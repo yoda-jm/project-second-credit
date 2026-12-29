@@ -13,7 +13,9 @@ const KINDS := {
 		"dirt": 1.0, "dirt_col": Color(0.05, 0.035, 0.02), "tarnish": 0.5, "tarnish_col": Color(0.42, 0.34, 0.22), "scratches": 0.4},
 	"tungsten": {"tint": Color(0.06, 0.06, 0.065), "metallic": 0.6, "rough_lo": 0.4, "rough_hi": 0.6, "edge": 0.0, "dirt": 0.0},
 	"porcelain": {"tint": Color(0.13, 0.062, 0.035), "rough_lo": 0.08, "rough_hi": 0.24, "edge": 0.3, "edge_col": Color(0.4, 0.26, 0.17), "edge_rough": 0.15, "dirt": 1.0, "dirt_col": Color(0.03, 0.02, 0.015), "contact": 0.6},
-	"rubber": {"tint": Color(0.014, 0.014, 0.016), "rough_lo": 0.45, "rough_hi": 0.7, "edge": 0.0, "dirt": 0.6, "dirt_col": Color(0.05, 0.045, 0.04)},
+	"old_brass": {"scan": "iron", "mean": IRON, "metallic": 1.0, "scale": 1.6, "tint": Color(0.95, 0.68, 0.4), "contrast": 1.2, "rough_lo": 0.35, "rough_hi": 0.75, "bump": 0.6, "edge": 0.6,
+		"edge_col": Color(0.8, 0.6, 0.35), "edge_rough": 0.3, "dirt": 1.0, "dirt_col": Color(0.03, 0.035, 0.025), "tarnish": 0.8, "tarnish_col": Color(0.16, 0.13, 0.09), "scratches": 0.5},
+	"rubber": {"tint": Color(0.06, 0.06, 0.062), "rough_lo": 0.45, "rough_hi": 0.7, "edge": 0.0, "dirt": 0.6, "dirt_col": Color(0.05, 0.045, 0.04)},
 	"enamel_white": {"tint": Color(0.95, 0.94, 0.9), "rough_lo": 0.06, "rough_hi": 0.16, "edge": 0.0, "dirt": 0.0},
 	"enamel_black": {"tint": Color(0.012, 0.012, 0.016), "rough_lo": 0.05, "rough_hi": 0.12, "edge": 0.0, "dirt": 0.0},
 	"steel": {"scan": "iron", "mean": IRON, "metallic": 1.0, "scale": 0.6, "tint": Color(0.9, 0.9, 0.92), "rough_lo": 0.35, "rough_hi": 0.7, "bump": 0.5, "dirt": 0.5},
@@ -73,7 +75,7 @@ static func glass(id: String) -> ShaderMaterial:
 	m.set_shader_parameter("size", g[3])
 	if id != "hero_glass":
 		m.set_shader_parameter("clear", 0.55)
-		m.set_shader_parameter("milk", 0.5)
+		m.set_shader_parameter("milk", 0.75)
 		m.set_shader_parameter("tinted", 0.8)
 	return m
 
@@ -108,6 +110,11 @@ static func scan(id: String) -> StandardMaterial3D:
 		m.albedo_color = Color(0.75, 0.8, 0.78, 0.07)
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		m.roughness = 0.06
+		if id.contains("wall_lamp"):              # it is on
+			m.albedo_color.a = 0.2
+			m.emission_enabled = true
+			m.emission = Color(1.0, 0.55, 0.22)
+			m.emission_energy_multiplier = 0.45
 		return m
 	if id.contains("hose"):
 		m.albedo_color = Color(0.7, 0.7, 0.7)
