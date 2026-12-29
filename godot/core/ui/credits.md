@@ -257,10 +257,13 @@ Second Credit stands on the work of many people. Everything below is free and op
 ## Game 27 (Marble Drift, working title)
 
 - Inspired by *Marble Madness* (Atari Games, 1984). None of its code, graphics, sounds, music or courses are in this
-  repo: the courses (made by `tools/marble_courses.py`), the steelie, the hoppers, the skies and the music are our own.
-- Models by `tools/blender/marbledrift_models.py`; skies and course surfaces written as shaders and code
-  (`godot/games/marbledrift/view3d/drift_sky.gd`, `shaders/`); sound effects and music by
-  `tools/audio/marbledrift_sfx.py` and `marbledrift_music.py`.
+  repo: the courses (made by `tools/marble_courses.py`), the marbles, the hoppers and the music are our own.
+- Models by `tools/blender/marbledrift_models.py`; the course and the glass and steel marbles are shaders of ours
+  (`godot/games/marbledrift/shaders/`); sound effects and music by `tools/audio/marbledrift_sfx.py` and
+  `marbledrift_music.py`.
+- Photographed veneers, cork, floors, surroundings and the objects standing round the courses come from Poly Haven and
+  ambientCG (all CC0 1.0), prepared by `tools/art_marbledrift_textures.py` and `tools/blender/marbledrift_scans.py`; the
+  full list is in `godot/games/marbledrift/art/textures/README.md`.
 
 ## Game 28 (Fuseflight, working title)
 

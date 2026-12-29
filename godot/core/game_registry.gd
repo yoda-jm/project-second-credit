@@ -364,7 +364,7 @@ const GAMES: Array[Dictionary] = [
 		"id": "marbledrift",
 		"style": "Arcade",
 		"title": "Marble Drift",
-		"tagline": "Roll a glass marble down floating courses before the clock runs out.",
+		"tagline": "Roll a glass marble down inlaid wooden courses before the clock runs out.",
 		"inspired_by": "Marble Madness (1984)",
 		"scene": "res://games/marbledrift/scenes/marbledrift_game.tscn",
 		"card": "res://core/ui/cards/marbledrift.png",

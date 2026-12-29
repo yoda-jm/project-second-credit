@@ -167,7 +167,9 @@ decisions below are settled unless the owner reopens them.
 30. Game 27, **Marble Drift** (Marble Madness-like, `godot/games/marbledrift/`): a marble on height-field courses
    (`courses/courses.drift`, made by `tools/marble_courses.py` from primitives), flights and shattering falls, glass and
    rough floors, acid, a steelie and hoppers, checkpoints, time carried over; screen-relative controls and a mouse
-   trackball; a sky per course (`view3d/drift_sky.gd`). `--level=N`.
+   trackball. Photographic look: an inlaid wooden marble run standing in six real places (`view3d/drift_place.gd`, `drift_photo.gd`,
+   `tools/blender/marbledrift_{models,scans}.py`, `tools/art_marbledrift_textures.py`); the glass and the course are shaders that share the
+   course's map (`shaders/drift.gdshaderinc`); the goal is a macro close-up. `--level=N`.
 31. Game 28, **Fuseflight** (Bomb Jack-like, `godot/games/fuseflight/`): leap, glide and collect the fireworks on
    five festival stages (`stages/festival.fuse`), the lit fuse to follow, walkers that take wing, orbs, the power star,
    B and E letters; a backdrop per stage (`view3d/fuse_backdrop.gd`); the autopilot looks ahead on copies of the
@@ -217,5 +219,5 @@ decisions below are settled unless the owner reopens them.
    The web build (`tools/build-web.sh`, `play/` on the site) downloads the games of `tools/web-games.txt` the same way;
    check new ones with `tools/test-web.sh <id>` before adding them. `--library-preview` fakes a channel for captures.
 42. **Photographic look** ([docs/photoreal.md](docs/photoreal.md)): Glimmerdeep, Bastion Coast, Brassflow, Crate Keeper, Relic Run, Lantern Links,
-   Tinplate Turbo, Whisker Alley and Frostpeak Games are rebuilt with CC0 scans, baked wear masks and a shared material (`core/art/photo.gd`), with a close-up
+   Tinplate Turbo, Whisker Alley, Frostpeak Games and Marble Drift are rebuilt with CC0 scans, baked wear masks and a shared material (`core/art/photo.gd`), with a close-up
    camera at the end of a level. Read that page before giving another game the look. Weakest so far: people and plants.

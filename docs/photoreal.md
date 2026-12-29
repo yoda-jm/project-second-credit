@@ -1,7 +1,7 @@
 # The photographic look
 
-Nine games are rebuilt this way: Glimmerdeep, Bastion Coast, Brassflow, Crate Keeper, Relic Run, Lantern Links, Tinplate Turbo,
-Whisker Alley and Frostpeak Games. The rules, levels
+Ten games are rebuilt this way: Glimmerdeep, Bastion Coast, Brassflow, Crate Keeper, Relic Run, Lantern Links, Tinplate Turbo,
+Whisker Alley, Frostpeak Games and Marble Drift. The rules, levels
 and controls did not change; only what you see did.
 
 ## How it is made
@@ -37,6 +37,7 @@ Scores of the fourth critic, out of 10 (10 passes for a photograph):
 | Bastion Coast | 5 | 6 | Level turf seen from above, trees, sails |
 
 Glimmerdeep got a single score for all its pictures: 5.5, 5.5, 5.5, then 6 from the fourth critic. Its weakest part is the miner's head.
+Marble Drift, seen from above and close up, by its four critics: 5 and 6, 5.5 and 6, 5 and 5.5, then 5.5 and 6.5. Its weakest part is the board's edge.
 Frostpeak Games was scored by event instead (before, fourth critic): speed skating 3, 5; ski jump 3, 5; biathlon 2.5, 5; bobsled 3, 6.
 Its weakest part is people seen close up, then bare snow.
 
@@ -98,3 +99,11 @@ the script that gives them their scanned surfaces; the launcher loads them on a 
 
 On the capture scene, `--from=N` saves only the end of a demo, `--jpg=1` writes the frames much faster and `--nohud=1` hides the HUD. Cards are 480 x 360 PNG
 (`godot/core/ui/cards/`), site posters 960 x 540 JPEG and loops 12 s of 960 x 540 VP9 at 30 fps (`site/media/`).
+- A small glass ball is a shader, not a model (`marbledrift/shaders/marble.gdshader`): bend the ray in, bend it out, and look up
+  what it meets on the course's own map and in the photograph of the place. What it shows must match the floor beside it square
+  for square: one wrong chequer inside made the whole ball look false until the third critic traced it.
+- When the map of the level is a texture, shadows, caustics and mirror images of a few balls can be worked out in the floor's shader. They are
+  sharp where they touch and cost almost nothing.
+- A pattern laid from above stretches on slopes: cut it along the slope.
+- Haze on dark varnish is too much specular from an even sky. Lower SPECULAR before touching the roughness.
+- A toy on a real floor needs its own shadow in view: raise the main light until it falls in the picture.
