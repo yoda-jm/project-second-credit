@@ -33,7 +33,7 @@ void fragment() {
 	vec3 pale = mix(neon, vec3(top), 0.42);
 	vec3 deep = neon * neon / top;                                        // the thin edge of the gas keeps its own colour
 	float along = texture(t_detail, vec2(UV.x * 0.045, seed)).b * 0.7 + texture(t_detail, vec2(UV.x * 0.21, seed + 0.3)).b * 0.3;
-	vec3 glow = (deep * 0.9 + mix(neon, pale, smoothstep(0.25, 1.0, inside)) * inside * 1.35) * gas * on * gain * 2.3;
+	vec3 glow = (deep * 0.9 + mix(neon, pale, smoothstep(0.25, 1.0, inside)) * inside * 1.35) * gas * on * gain * 1.75;
 	glow *= 0.72 + 0.56 * along;
 	glow *= smoothstep(0.3, 2.2, end) * 0.5 + 0.5;                        // weaker near the electrodes
 	glow *= 1.0 - 0.22 * COLOR.g;                                         // and where it was bent

@@ -10,9 +10,9 @@ const M := "res://games/nightbite/art/models/"
 ## linear light of the gas, the ground paint, the paint under the walls
 const NEON := {
 	"violet": [Vector3(0.50, 0.10, 1.0), Vector3(0.030, 0.026, 0.055), Vector3(0.075, 0.035, 0.14)],
-	"cyan": [Vector3(0.05, 0.72, 1.0), Vector3(0.022, 0.036, 0.050), Vector3(0.015, 0.080, 0.115)],
+	"cyan": [Vector3(0.03, 0.46, 0.78), Vector3(0.022, 0.036, 0.050), Vector3(0.015, 0.080, 0.115)],
 	"pink": [Vector3(1.0, 0.07, 0.30), Vector3(0.050, 0.026, 0.034), Vector3(0.150, 0.025, 0.055)],
-	"green": [Vector3(0.10, 1.0, 0.28), Vector3(0.022, 0.044, 0.032), Vector3(0.018, 0.095, 0.045)],
+	"green": [Vector3(0.05, 0.62, 0.17), Vector3(0.022, 0.044, 0.032), Vector3(0.018, 0.095, 0.045)],
 }
 const SPIRITS: Array[Vector3] = [Vector3(1.0, 0.035, 0.02), Vector3(1.0, 0.16, 0.42), Vector3(0.05, 0.75, 1.0), Vector3(1.0, 0.38, 0.03)]
 const SCARED := Vector3(0.02, 0.06, 1.0)
@@ -72,7 +72,7 @@ func _ready() -> void:
 	var street := SpotLight3D.new()              # the night sky over the street
 	street.position = Vector3(-16, 22, -20)
 	street.light_color = Color(0.62, 0.74, 1.0)
-	street.light_energy = 1.3
+	street.light_energy = 0.7
 	street.spot_range = 70.0
 	street.spot_angle = 40.0
 	street.spot_attenuation = 0.8
@@ -181,7 +181,8 @@ func _on_stage(e: NightEngine) -> void:
 	_age = 0.0
 	e.event.connect(_on_event)
 	var m := e.maze
-	var look: Array = NEON.get(m.color, NEON["violet"])
+	# the mazes come round again in other gases
+	var look: Array = NEON[["pink", "green"][e.stage % 2]] if e.stage % 4 > 1 else NEON.get(m.color, NEON["violet"])
 	_neon = look[0]
 	var rnd := RandomNumberGenerator.new()
 	rnd.seed = 7 + e.stage
@@ -450,6 +451,8 @@ func _process(delta: float) -> void:
 		s.set_shader_parameter("mover_col", cols)
 		s.set_shader_parameter("neon_on", on)
 	_shake = maxf(0.0, _shake - delta * 2.0)
+	for s in _hero_mats:                           # clearer glass when seen close
+		s.set_shader_parameter("milk", lerpf(0.6, 0.2, smoothstep(0.3, 3.6, done)))
 	_place_camera(e, done)
 
 

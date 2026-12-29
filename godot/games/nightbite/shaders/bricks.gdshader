@@ -36,7 +36,7 @@ void fragment() {
 	vec2 o = max(abs(q) - board * 0.5 - margin, 0.0);
 	float away = length(o);
 	float seen = smoothstep(0.1, 3.0, away) * 0.97 + 0.03;
-	vec3 light = neon * neon_on * tubes_on(p, n, 1.2, 1) * seen * 3.4;
+	vec3 light = neon * neon_on * tubes_on(p, n, 1.2, 1) * seen * 5.0;
 	vec3 v = normalize(wpos - CAMERA_POSITION_WORLD);
 	vec3 r = reflect(v, n);
 	float rough = mix(0.8, 0.38, wet) * (0.7 + 0.4 * rgh);
@@ -44,7 +44,7 @@ void fragment() {
 	// the shine of the tubes on damp brick, drawn out towards them
 	vec2 to = -normalize(q + 1e-4);
 	float glint = pow(clamp(dot(normalize(vec3(to.x, 0.35, to.y) - v), n), 0.0, 1.0), mix(6.0, 18.0, wet));
-	vec3 spec = neon * neon_on * light_map(p).g * seen * glint * (0.08 + wet * 0.5) + env(r, 3.0 + rough * 4.0) * f * (0.3 + wet);
+	vec3 spec = neon * neon_on * light_map(p).g * seen * glint * (0.08 + wet * 0.5) + min(env(r, 7.5), vec3(0.6)) * f * (0.2 + 0.6 * wet);
 	ALBEDO = OUT(col);
 	ROUGHNESS = clamp(rough + 0.2, 0.6, 1.0);
 	SPECULAR = 0.04 + 0.12 * wet;

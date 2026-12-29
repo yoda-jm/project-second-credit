@@ -54,7 +54,7 @@ void fragment() {
 	float dust = smoothstep(0.45, 0.75, peel.b * 0.6 + fine.b * 0.5) * close;
 	col = mix(col, vec3(0.16, 0.15, 0.14), dust * 0.10 + scratch * 0.14);
 	if (face) {
-		n = normalize(vec3(tn.x * 0.12 + (fine.r - 0.5) * 0.02 + (peel.b - 0.5) * 0.16 * close, 1.0, -tn.y * 0.12 + (det.b - 0.5) * 0.03 + (peel2.b - 0.5) * 0.16 * close));
+		n = normalize(vec3(tn.x * 0.07 + (fine.r - 0.5) * 0.02 + (peel.b - 0.5) * 0.16 * close, 1.0, -tn.y * 0.07 + (det.b - 0.5) * 0.03 + (peel2.b - 0.5) * 0.16 * close));
 		n = normalize(n + vec3(sin(p.x * 0.9 + p.y * 0.23), 0.0, sin(p.y * 0.7)) * 0.012);      // sheet steel is never flat
 	}
 	float rough = mix(0.22 + det.g * 0.2 + det.r * 0.15, 0.85, rust) + dust * 0.25 + scratch * 0.2;
@@ -70,13 +70,13 @@ void fragment() {
 	vec2 cell = fract(p) - 0.5;
 	light *= 1.0 - 0.75 * exp(-dot(cell, cell) * 20.0) * step(0.01, bulb_at(ivec2(floor(p))) + 0.02) * float(face) * step(0.45, sd);
 	vec3 v = normalize(wpos - CAMERA_POSITION_WORLD);
-	vec3 r = reflect(v, n);
+	vec3 r = reflect(v, normalize(mix(wn, n, face ? 0.3 : 1.0)));          // enamel: the clear coat is smoother than what is under it
 	float f = 0.045 + 0.955 * pow(1.0 - clamp(dot(-v, n), 0.0, 1.0), 5.0);
 	f *= 1.0 - rust;
-	vec3 spec = lights_in(wpos, r, 0.6 + rough * 4.0) * 4.0 + env(r, 5.0 + rough * 2.0) * 0.8;
+	vec3 spec = lights_in(wpos, r, 0.6 + rough * 4.0) * 4.0 + min(env(r, 7.5), vec3(0.6)) * 0.5;
 	ALBEDO = OUT(col);
 	ROUGHNESS = clamp(rough + 0.25, 0.45, 1.0);
-	SPECULAR = 0.1;
+	SPECULAR = 0.03;
 	EMISSION = OUT(col * light + spec * f);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	AO = face ? 0.8 : 0.6;

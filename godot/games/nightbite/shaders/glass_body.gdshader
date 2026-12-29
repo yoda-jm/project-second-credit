@@ -42,10 +42,15 @@ vec4 inside(vec3 p, vec3 d, vec3 tone) {
 	vec3 up = normalize(cross(across, d));
 	float down = dot(c, up);
 	float lie = max(length(cross(d, axis)), 0.15);
-	float coil = exp(-pow((side + 0.012 * sin(down / lie * 150.0)) / 0.018, 2.0)) * smoothstep(0.62, 0.5, abs(down) / (r * lie));
+	float turn = down / lie * 190.0;
+	float fit = smoothstep(0.60, 0.57, abs(down) / (r * lie));
+	float near_t = exp(-pow((side + 0.024 * sin(turn)) / 0.0075, 2.0));         // the near half of each turn, and the far one
+	float far_t = exp(-pow((side - 0.024 * sin(turn + 0.5)) / 0.0075, 2.0)) * 0.4;
+	float coil = (near_t + far_t) * fit;
+	float post = smoothstep(0.009, 0.005, abs(abs(down) / lie - r * 0.6)) * smoothstep(-0.01, 0.0, side) * step(length(c - d * dot(c, d)), r * 0.97);
 	float around = exp(-length(vec2(side, max(abs(down) - r * 0.45 * lie, 0.0))) / (r * 0.32));
 	vec3 glass = tone * (0.28 + 1.2 * around) + tone * smoothstep(0.35, 0.0, k) * 0.25;
-	return vec4(glass + vec3(1.0, 0.72, 0.4) * coil * 6.0, smoothstep(r, r * 0.95, off));
+	return vec4(glass * (1.0 - 0.75 * post) + vec3(1.0, 0.72, 0.4) * coil * 9.0, smoothstep(r, r * 0.95, off));
 }
 
 void fragment() {
@@ -68,7 +73,7 @@ void fragment() {
 	float halo = exp(-off / (size * 0.5));
 	// what lies behind, bent and tinted: the sheet lit by the tubes, and the tubes themselves
 	vec2 q = wpos.xz + d.xz * (wpos.y / max(-d.y, 0.25));
-	vec3 back = neon * neon_on * light_map(q).r * 0.10 + lights_in(wpos, d, 1.5) * 0.3 + vec3(0.006);
+	vec3 back = neon * neon_on * light_map(q).r * mix(0.30, 0.10, clamp(milk * 1.7, 0.0, 1.0)) + lights_in(wpos, d, 1.5) * 0.3 + vec3(0.006);
 	vec3 inner = through * mix(back + lampc * halo * 0.85 * glow, bulb * glow, hit * clear);
 	inner += tint * glow * milk * (0.35 + 0.65 * halo) * (1.0 - 0.55 * path * 0.5);
 	float seeds = smoothstep(0.985, 1.0, hash2(floor((wpos.xz - org.xz) * 90.0) + 7.0).x) * smoothstep(0.3, 0.7, ndv);
