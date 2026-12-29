@@ -15,11 +15,14 @@ var engine: PrismEngine
 var levels: Array[PrismLevel] = []
 var stage := 0
 var demo := false
+var first := 0               ## "--level=N": the wall to start with
+var last := 0                ## "--last=N": leave only N bricks to break (captures)
 var demo_locked := false
 var over := false
 var high := 0
 var wait := 0.0             ## seconds before a lost ball comes back or the next wall starts
 var pick_x: Callable        ## screen position -> field x (set by the view)
+var slow_for := 0.0         ## seconds of slow motion since the ball is sure to hit the last brick (0: not yet)
 var _acc := 0.0
 var _bot: PrismBot
 var _seed := 1
@@ -31,7 +34,7 @@ func start(seed := -1) -> void:
 	levels = PrismLevel.parse_file(FileAccess.get_file_as_string(_wall_file()))
 	if levels.is_empty():
 		levels = PrismLevel.parse_file(FileAccess.get_file_as_string(FILE))
-	stage = 0
+	stage = first
 	over = false
 	_new_stage(3, 0)
 
@@ -45,9 +48,54 @@ func _wall_file() -> String:
 
 func _new_stage(lives: int, score: int) -> void:
 	engine = PrismEngine.new(levels[stage % levels.size()], stage, _seed + stage * 17, lives, score)
+	if last > 0:
+		_thin(last)
 	_bot = PrismBot.new(_seed + stage)
 	wait = 0.0
+	slow_for = 0.0
 	stage_started.emit(engine)
+
+
+## Whether a ball is on its way to the last brick and nothing can come between: the moment to look closely.
+func _about_to_clear() -> bool:
+	if engine.breakable != 1 or engine.phase != E.Phase.PLAY:
+		return false
+	var c := last_brick()
+	if engine.bricks[c]["hits"] != 1:
+		return false
+	for b in engine.balls:
+		if b["held"] > -90.0:
+			continue
+		var p: Vector2 = b["pos"]
+		var v: Vector2 = b["vel"]
+		for i in 24:                                     # the next fifth of a second
+			p += v * E.TICK
+			if (p.x < E.BALL_R and v.x < 0.0) or (p.x > E.W - E.BALL_R and v.x > 0.0):
+				v.x = -v.x
+			if p.y < E.BALL_R:
+				v.y = absf(v.y)
+			if p.y > E.PADDLE_Y - 0.6:
+				break
+			var hit := engine._brick_hit(p)
+			if hit == c:
+				return true
+			if hit.x > -90:
+				break
+	return false
+
+
+func last_brick() -> Vector2i:
+	for c in engine.bricks:
+		if engine.bricks[c]["hits"] > 0:
+			return c
+	return Vector2i(6, 2)
+
+
+func _thin(keep: int) -> void:
+	for c in engine.bricks.keys():
+		if engine.bricks[c]["hits"] > 0 and engine.breakable > keep:
+			engine.bricks.erase(c)
+			engine.breakable -= 1
 
 
 func _process(delta: float) -> void:
@@ -61,7 +109,7 @@ func _process(delta: float) -> void:
 				engine.respawn()
 		E.Phase.CLEARED:
 			wait += delta
-			if wait > 3.0:
+			if wait > (PrismView3D.CLEAR_TIME if engine.breakable <= 0 else 4.0):
 				stage += 1
 				_new_stage(engine.lives, engine.score)
 			return
@@ -72,6 +120,9 @@ func _process(delta: float) -> void:
 			if demo:
 				get_tree().create_timer(5.0).timeout.connect(func(): start(_seed + 1))
 			return
+	if slow_for > 0.0 or _about_to_clear():
+		slow_for += delta
+		delta *= lerpf(0.4, 0.09, smoothstep(0.0, 0.35, slow_for))
 	_acc = minf(_acc + delta, 0.25)
 	while _acc >= E.TICK:
 		_acc -= E.TICK
@@ -118,6 +169,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	var go: bool = (event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_SPACE) \
 		or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) \
 		or (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_A)
-	if go:
+	if go and engine.phase == E.Phase.CLEARED:
+		wait = maxf(wait, 99.0 if wait > 0.6 else 0.0)      # enough of the close-up
+	elif go:
 		engine.launch()
 		engine.fire()

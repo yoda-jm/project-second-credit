@@ -70,7 +70,7 @@ func _draw() -> void:
 	elif e.phase == PrismEngine.Phase.SERVE and not game.demo:
 		HudKit.hints(self, Vector2(vp.x * 0.5, vp.y * 0.62), [["SPACE", "launch"], ["MOUSE", "move"]], 0.6 + 0.4 * sin(_t * 4.0))
 	elif e.phase == PrismEngine.Phase.CLEARED:
-		HudKit.banner(self, vp, vp.y * 0.46, "BREAK OUT" if _warped else "WALL CLEAR", "+10000" if _warped else "", HudKit.GOOD, 1.0)
+		HudKit.banner(self, vp, vp.y * 0.84, "BREAK OUT" if _warped else "WALL CLEAR", "+10000" if _warped else "", HudKit.GOOD, 1.0)
 	if game.over:
 		HudKit.banner(self, vp, vp.y * 0.5, "GAME OVER", "SCORE %d" % e.score, HudKit.BAD, 1.0)
 		if not game.demo:
