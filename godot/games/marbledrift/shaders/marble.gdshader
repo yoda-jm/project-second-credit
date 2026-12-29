@@ -25,10 +25,10 @@ vec3 meets(vec3 c, vec3 p, vec3 d, float lod) {
 			if (s.a > 0.0) {
 				float r = length(q - c.xz);
 				float near = 1.0 - exp(-r * 4.0) * 0.75;       // its own shade
-				return mix(s.rgb * near, env(vec3(d.x, abs(d.y), d.z), lod + 1.5), smoothstep(2.0, 9.0, r));
+				return mix(s.rgb * near, env(vec3(d.x, abs(d.y), d.z), lod + 1.5), smoothstep(1.5, 12.0, r));
 			}
 		}
-		return env(d, max(lod, 4.0)) * 0.7;
+		return mix(env(d, lod), env(d, max(lod, 4.0)) * 0.7, smoothstep(0.0, 0.3, -d.y));
 	}
 	return env(d, lod);
 }
@@ -91,11 +91,14 @@ void fragment() {
 					// streaks drawn out along the glass, denser in the middle
 					float streak = 0.5 + 0.5 * sin(x * 60.0 + sin(h.z * 4.0) * 3.0) * sin(x * 23.0 + 1.0);
 					vec3 cc;
-					if (k == 0) { cc = mix(LIN(vane_a), LIN(vane_c), smoothstep(0.27, 0.31, abs(x))); o *= mix(0.97, 0.88, streak) * mix(1.0, 0.72, smoothstep(0.27, 0.5, abs(x))); }
-					else { cc = LIN(vane_b); o *= mix(0.97, 0.84, streak); }
-					cc *= 0.75 + 0.35 * streak;
+					if (k == 0) { cc = mix(LIN(vane_a), LIN(vane_c), smoothstep(0.27, 0.31, abs(x))); o *= mix(1.0, 0.8, streak); }
+					else { cc = LIN(vane_b); o *= mix(1.0, 0.75, streak); }
 					vec3 g = k == 0 ? vec3(-sin(b), cos(b), 0.0) : vec3(cos(b), sin(b), 0.0);       // the sheet's face
 					g = normalize(g + vec3(0.0, 0.0, 0.5 * sin(x * 5.0 + h.z * 3.0)));
+					// a sheet of coloured glass: thick in the middle, thin at its edge, and denser the more it is seen edge on
+					float dens = mix(2.4, 0.35, smoothstep(0.0, 1.0, abs(x) / w)) * mix(1.25, 0.7, streak);
+					o *= 1.0 - exp(-dens / max(abs(dot(g, ld)), 0.18));
+					cc = mix(cc * 1.15 + 0.03, cc * 0.7, o);
 					float lit = abs(dot(g, lsun));
 					float wrap = dot(g, -ld) * dot(g, lsun) > 0.0 ? 1.0 : 0.45;                              // or shone through from behind
 					float sheen = pow(abs(dot(g, normalize(lsun - ld))), 40.0) * 0.5;

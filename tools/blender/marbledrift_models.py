@@ -337,7 +337,16 @@ def hexnut():
     P.export_glb(o, "hexnut")
 
 
-JOBS = {"hopper": hopper, "goal_arch": goal_arch, "beacon": beacon, "post_head": post_head, "post_foot": post_foot, "shaving": shaving, "shard": shard, "hexnut": hexnut}
+def marble():
+    """The player's marble for the launcher's shelf: in the game it is a sphere of its own."""
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=64, ring_count=32, radius=0.5)
+    o = bpy.context.active_object
+    bpy.ops.object.shade_smooth()
+    o.data.materials.append(M("cats_eye"))
+    P.export_glb(o, "marble")
+
+
+JOBS = {"marble": marble, "hopper": hopper, "goal_arch": goal_arch, "beacon": beacon, "post_head": post_head, "post_foot": post_foot, "shaving": shaving, "shard": shard, "hexnut": hexnut}
 
 if __name__ == "__main__":
     args = sys.argv[sys.argv.index("--") + 1:]

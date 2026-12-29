@@ -81,7 +81,26 @@ void fragment() {
 			gap = line(min(e.x, e.y) * 0.25, 0.004, px) * 0.8;
 			tilt = (hash2(qc) - 0.5) * 0.014;
 		} else {
-			col = veneer(p, cell, par);
+			// on a slope the squares are cut along the slope: more of them, not longer ones
+			vec3 g = normalize(cross(dFdx(wpos), dFdy(wpos)));
+			float steep = 1.0 / max(abs(g.y), 0.1);
+			if (steep > 1.45) {
+				float n = floor(steep + 0.5);
+				bool ax = abs(g.x) > abs(g.z);
+				float u = ax ? p.x : p.y;
+				float row = floor(u * n);
+				float side = ax ? cell.y : cell.x;
+				par = mod(row + side, 2.0);
+				vec2 pc = ax ? vec2(row, side + 50.0) : vec2(side + 50.0, row);
+				h = hash2(pc);
+				tilt = (h - 0.5) * 0.022;
+				vec2 sp = ax ? vec2(p.x * steep, p.y) : vec2(p.x, p.y * steep);
+				col = veneer(sp, pc, par);
+				float fu = fract(u * n);
+				gap = max(gap, line(min(fu, 1.0 - fu) * steep / n, 0.006, px * steep));
+			} else {
+				col = veneer(p, cell, par);
+			}
 		}
 		vec3 n = texture(t_pale_nrm, (par < 0.5 ? p.yx : p) * 0.23 + h * 7.0).rgb * 2.0 - 1.0;
 		tilt += n.xy * 0.03;
@@ -173,7 +192,7 @@ void fragment() {
 		brass = mix(brass, vec3(0.2, 0.12, 0.05), smoothstep(0.45, 0.8, det.b) * 0.45);
 		col = mix(col, brass, strip);
 		metal = strip;
-		rough = mix(rough, 0.24 + b * 0.2 + fine.r * 0.15, strip);
+		rough = mix(rough, 0.32 + b * 0.2 + fine.r * 0.15, strip);
 		if (rim < 0.1) {
 			float pin = length(vec2((fract(along / 2.0 + 0.25) - 0.5) * 2.0, rim - 0.045));
 			col *= 1.0 - 0.75 * line(abs(pin - 0.026), 0.005, px);
@@ -192,7 +211,7 @@ void fragment() {
 	float shade = 1.0 - 0.5 * exp(-wall * 5.0);
 	vec2 bl = ball_light(wpos);
 	col *= shade * bl.x;
-	emit += (metal > 0.5 ? vec3(0.4, 0.3, 0.16) : min(col / max(bl.x, 0.2) * 0.9 + 0.12, vec3(1.0))) * mix(vec3(1.0), LIN(glass_col), 0.5) * sun_col * bl.y * 0.75;
+	emit += (metal > 0.5 ? vec3(0.4, 0.3, 0.16) : min(col / max(bl.x, 0.2) * 0.95 + 0.006, vec3(1.0))) * mix(vec3(1.0), LIN(glass_col), 0.5) * sun_col * bl.y * 0.75;
 	vec3 n = normalize(wn + tx * tilt.x + tz * tilt.y);
 	// the marbles stand mirrored in the lacquer
 	vec3 wv = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
@@ -205,7 +224,7 @@ void fragment() {
 	ALBEDO = OUT(col);
 	METALLIC = metal;
 	ROUGHNESS = clamp(rough, 0.06, 1.0);
-	SPECULAR = mix(k == 3 ? 0.5 : 0.24, 0.5, metal) * (1.0 - bm.a * 0.85);
+	SPECULAR = mix(k == 3 ? 0.5 : 0.15, 0.5, metal) * (1.0 - bm.a * 0.85);
 	EMISSION = OUT(emit);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	AO = shade * mix(1.0, bl.x, 0.6);

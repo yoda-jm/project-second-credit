@@ -31,13 +31,13 @@ void fragment() {
 	vec3 tx = normalize(vec3(1.0, 0.0, 0.0) - wn * wn.x);
 	vec3 tz = normalize(vec3(0.0, 0.0, 1.0) - wn * wn.z);
 	vec3 n = edge_face ? wn : normalize(wn + tx * bow.x + tz * bow.y);
-	vec3 behind = LIN(textureLod(t_screen, SCREEN_UV + bow * 0.08, 2.2 + det.g).rgb);
+	vec3 behind = LIN(textureLod(t_screen, SCREEN_UV + bow * 0.08 + vec2(0.0, 0.004), 1.6 + det.g).rgb);
 	float fres = 0.07 + 0.93 * pow(1.0 - clamp(dot(n, wv), 0.0, 1.0), 5.0);
 	float deep = smoothstep(0.16, 0.05, e);
 	vec3 tint = mix(vec3(0.9, 0.97, 0.94), vec3(0.3, 0.62, 0.5), deep * 0.75);
 	vec2 bl = ball_light(wpos);
-	vec3 col = vec3(0.012, 0.022, 0.019) + det.r * 0.03 + smoothstep(0.4, 0.9, det.b) * 0.03;
-	vec3 emit = behind * tint * (1.0 - fres) * mix(1.0, bl.x, 0.7);
+	vec3 col = vec3(0.012, 0.022, 0.019) * 0.5 + det.r * 0.02 + smoothstep(0.5, 0.95, det.b) * 0.015;
+	vec3 emit = behind * tint * (1.0 - fres) * mix(1.0, bl.x, 0.4);
 	emit += LIN(glass_col) * sun_col * bl.y * 0.1;
 	// the pane's own edge, lit from inside, along the bars
 	emit += vec3(0.02, 0.11, 0.08) * amb_col * smoothstep(0.09, 0.045, e);

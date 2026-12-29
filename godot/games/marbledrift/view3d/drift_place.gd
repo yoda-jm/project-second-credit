@@ -72,7 +72,7 @@ func light(sun: DirectionalLight3D) -> void:
 	sun.look_at_from_position(Vector3.ZERO, -sun_dir(place), Vector3.UP)
 	sun.light_color = place["sun"]
 	sun.light_energy = place["sun_energy"]
-	sun.light_angular_distance = 2.0
+	sun.light_angular_distance = 3.5
 	sun.shadow_enabled = true
 	sun.shadow_blur = 1.4
 	sun.shadow_bias = 0.06
@@ -166,7 +166,7 @@ func _posts(c: DriftCourse) -> void:
 			if flat.length() < 8.5 and minf(a.y, b.y) - ground_y > 11.0:
 				var rail := MeshInstance3D.new()
 				rail.mesh = rod
-				rail.material_override = DriftPhoto.photo().material("dowel")
+				rail.material_override = DriftPhoto.photo().material(["dowel", "dowel_b", "dowel_c"][(i * 5 + j) % 3])
 				var y := ground_y + 3.2 + float((i * 7 + j) % 3) * 0.9
 				var from := Vector3(a.x, y, a.z)
 				var to := Vector3(b.x, y, b.z)
@@ -188,7 +188,7 @@ func _posts(c: DriftCourse) -> void:
 		add_child(f)
 		var r := MeshInstance3D.new()
 		r.mesh = rod
-		r.material_override = DriftPhoto.photo().material("dowel")
+		r.material_override = DriftPhoto.photo().material(["dowel", "dowel_c", "dowel_b"][int(t.x * 3 + t.z) % 3])
 		var a := ground_y + 0.45
 		var b := y - 0.58
 		r.position = Vector3(t.x, (a + b) * 0.5, t.z)

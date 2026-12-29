@@ -19,10 +19,12 @@ const LACQUER := {"scan": "maple", "mean": MAPLE, "saturation": 0.0, "contrast":
 const CLOTH := {"scan": "felt", "mean": FELT, "saturation": 0.0, "contrast": 0.5, "scale": 1.6, "rough_lo": 0.85, "rough_hi": 1.0, "bump": 0.7, "edge": 0.0, "dirt": 0.5, "contact": 0.5, "specular": 0.2}
 
 const KINDS := {
-	"wood_dark": {"scan": "walnut", "mean": WALNUT, "tint": Color(0.95, 0.66, 0.46), "contrast": 1.0, "edge_col": Color(0.42, 0.27, 0.16)},
+	"wood_dark": {"scan": "oak", "mean": OAK, "tint": Color(0.50, 0.32, 0.20), "contrast": 1.35, "scale": 1.5, "edge_col": Color(0.42, 0.27, 0.16)},
 	"wood_light": {"scan": "oak", "mean": OAK, "tint": Color(0.95, 0.82, 0.66), "contrast": 1.1, "edge_col": Color(0.75, 0.58, 0.38)},
 	"dowel": {"scan": "oak", "mean": OAK, "tint": Color(1.15, 0.98, 0.76), "contrast": 1.3, "world": true, "scale": 0.3, "edge": 0.0, "dirt": 0.0, "contact": 0.0},
-	"brass_fit": {"scan": "iron", "mean": IRON, "metallic": 1.0, "scale": 1.5, "tint": Color(1.75, 1.2, 0.52), "contrast": 0.7, "rough_lo": 0.16, "rough_hi": 0.5, "bump": 0.3, "edge": 0.5,
+	"dowel_b": {"scan": "oak", "mean": OAK, "tint": Color(0.92, 0.74, 0.52), "contrast": 1.5, "world": true, "scale": 0.27, "edge": 0.0, "dirt": 0.0, "contact": 0.0},
+	"dowel_c": {"scan": "oak", "mean": OAK, "tint": Color(1.25, 1.12, 0.92), "contrast": 1.2, "world": true, "scale": 0.33, "edge": 0.0, "dirt": 0.0, "contact": 0.0},
+	"brass_fit": {"scan": "iron", "mean": IRON, "metallic": 1.0, "scale": 1.5, "tint": Color(1.55, 1.2, 0.6), "contrast": 0.7, "rough_lo": 0.16, "rough_hi": 0.5, "bump": 0.3, "edge": 0.5,
 		"edge_col": Color(0.95, 0.76, 0.42), "edge_rough": 0.18, "dirt": 1.0, "dirt_col": Color(0.07, 0.045, 0.02), "tarnish": 0.4, "tarnish_col": Color(0.4, 0.3, 0.18), "scratches": 0.5, "fingers": 0.4, "detail_scale": 1.6},
 	"steel_spring": {"scan": "iron", "mean": IRON, "metallic": 1.0, "scale": 2.0, "tint": Color(1.5, 1.5, 1.52), "contrast": 0.6, "rough_lo": 0.2, "rough_hi": 0.45, "bump": 0.3, "edge": 0.3, "dirt": 0.9},
 	"steel_nut": {"scan": "iron", "mean": IRON, "metallic": 1.0, "scale": 1.2, "tint": Color(1.2, 1.2, 1.2), "contrast": 1.0, "rough_lo": 0.22, "rough_hi": 0.6, "bump": 0.5, "edge": 0.6, "edge_col": Color(0.8, 0.79, 0.77),
@@ -39,7 +41,7 @@ static func photo() -> Photo:
 	if _photo == null:
 		var kinds := {}
 		for k in KINDS:
-			var base := WOOD if k.begins_with("wood") or k == "dowel" else LACQUER if k.begins_with("lacquer") else CLOTH if k.begins_with("cloth") or k == "felt_pad" else {}
+			var base := WOOD if k.begins_with("wood") or k.begins_with("dowel") else LACQUER if k.begins_with("lacquer") else CLOTH if k.begins_with("cloth") or k == "felt_pad" else {}
 			kinds[k] = KINDS[k].duplicate()
 			kinds[k].merge(base)
 		_photo = Photo.new(T, kinds)
@@ -104,6 +106,13 @@ static func dress(root: Node, mask := "") -> void:
 				continue
 			if src.resource_name.begins_with("scan_"):
 				mi.set_surface_override_material(i, scan(src.resource_name))
+			elif src.resource_name == "cats_eye":        # the marble alone, with no course under it (the launcher)
+				if not _cache.has("cats_eye"):
+					var none := Image.create(1, 1, false, Image.FORMAT_R8)
+					none.set_pixel(0, 0, Color(72.0 / 255.0, 0, 0))
+					_cache["cats_eye"] = course("marble", ImageTexture.create_from_image(none), DriftPlace.of(0))
+					_cache["cats_eye"].set_shader_parameter("floor_y", -1000.0)
+				mi.set_surface_override_material(i, _cache["cats_eye"])
 			elif src.resource_name == "shaving":
 				mi.set_surface_override_material(i, shaving())
 			elif src.resource_name.ends_with("_glass"):

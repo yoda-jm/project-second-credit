@@ -45,11 +45,12 @@ void fragment() {
 		vec2 h = hash2(vec2(i * 2.0 + odd, floor(wn.x * 2.0 + 5.0)));
 		vec3 g = LIN(texture(t_pale, odd < 0.5 ? vec2(run * 0.33 + h.x * 5.0, d * 0.9 + h.y) : vec2(d * 1.1 + h.y, run * 1.9 + h.x)).rgb);
 		g = max(vec3(0.76, 0.65, 0.48) + (g - vec3(0.76, 0.65, 0.48)) * 2.4, vec3(0.1));
-		col = g * (odd < 0.5 ? vec3(0.88, 0.70, 0.48) : vec3(0.68, 0.49, 0.30)) * mix(0.78, 1.1, h.x);
+		col = g * (odd < 0.5 ? vec3(0.90, 0.72, 0.50) : vec3(0.50, 0.33, 0.19)) * mix(0.78, 1.1, h.x);
 		// end grain: pores, and hairs torn by the saw
 		vec2 pc = vec2(run * 46.0, y * 9.0);
 		float pore = hash2(floor(pc)).x;
 		col *= 1.0 - odd * step(0.8, pore) * 0.35 * clamp(0.03 / px, 0.0, 1.0);
+		col = mix(vec3(0.42, 0.31, 0.19), col, clamp(0.05 / px, 0.0, 1.0));      // too far off to tell the plies apart
 		float glue = clamp((0.004 - min(f, 1.0 - f) * thick) / px + 0.5, 0.0, 1.0) * clamp(0.008 / px, 0.0, 1.0);
 		col = mix(col, vec3(0.05, 0.025, 0.012), glue * 0.75);
 		// a void in a ply here and there

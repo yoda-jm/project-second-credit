@@ -69,6 +69,11 @@ vec4 seen_course(vec2 p) {
 	if (k == VOID || k == 5) { return vec4(0.0); }
 	float par = mod(float(c.x + c.y), 2.0);
 	vec3 a = veneer(p, floor(p), par);
+	if (k == 4) {                                                 // the small chequer of the goal
+		vec2 q = floor(p * 4.0);
+		par = mod(q.x + q.y, 2.0);
+		a = veneer(p, q, par) * (par < 0.5 ? vec3(1.05) : vec3(0.16, 0.13, 0.12));
+	}
 	if (k == 6) { a = vec3(0.3, 0.13, 0.04); }
 	if (k == 3) { a = vec3(0.05, 0.3, 0.03); }
 	return vec4(a * (sun_col * max(sun_dir.y, 0.0) + amb_col), 1.0);
@@ -89,16 +94,16 @@ vec2 ball_light(vec3 w) {
 		float soft = 0.05 + t * 0.09;
 		float s = 1.0 - smoothstep(R - soft, R + soft, r);
 		bool glass = balls[i].w < 1.5;
-		sh *= 1.0 - s * (glass ? 0.7 : 0.88);
+		sh *= 1.0 - s * (glass ? 0.8 : 0.88);
 		if (glass) {
 			float f = clamp(t - 0.35, 0.0, 6.0);
-			float w1 = 0.05 + f * 0.12;
+			float w1 = 0.04 + f * 0.09;
 			float ring = exp(-pow((r - 0.13) / 0.05, 2.0)) * 0.28;
 			// drawn out along the light, with a cusp
 			vec2 al = normalize(sun_dir.xz);
 			vec2 o2 = vec2(dot(off.xz, al), dot(off.xz, vec2(-al.y, al.x)));
 			float cusp = exp(-pow(abs(o2.y) - max(o2.x + 0.12, 0.0) * 0.45, 2.0) / 0.0012) * smoothstep(-0.14, -0.05, o2.x) * smoothstep(0.26, 0.05, o2.x);
-			ca += (exp(-r * r / (w1 * w1)) * 2.6 + ring + cusp * 0.6) / (1.0 + f * f * 3.0) * smoothstep(0.27, 0.36, t);
+			ca += (exp(-r * r / (w1 * w1)) * 3.6 + ring + cusp * 1.1) / (1.0 + f * f * 3.0) * smoothstep(0.27, 0.36, t);
 		}
 	}
 	return vec2(sh, ca);
