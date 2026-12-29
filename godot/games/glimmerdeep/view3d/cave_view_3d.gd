@@ -161,7 +161,7 @@ func _build_environment() -> void:
 	add_child(_beam)
 	_on_hero = OmniLight3D.new()       # what his own lamp would throw back at him: he must stand out from the earth
 	_on_hero.light_cull_mask = 2
-	_on_hero.light_energy = 3.0
+	_on_hero.light_energy = 1.0 if Look.compat() else 3.0      # the browser's renderer burns him white
 	_on_hero.light_specular = 0.6
 	_on_hero.omni_range = 3.5
 	_on_hero.omni_attenuation = 0.6
