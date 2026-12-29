@@ -60,6 +60,14 @@ Second Credit stands on the work of many people. Everything below is free and op
   (`frostpeak_trees.py`); the mountains are weathered by `tools/frostpeak_mountains.py`.
 - Snow is scanned by ambientCG; rock, concrete, sheet metal, slate, planks and the `winter_lake_01` sky come from Poly Haven
   (all CC0 1.0). The full list is in `godot/games/frostpeak/art/textures/README.md`.
+- The ski jump's sounds (skis in the track, the suit in the wind, take-off, landing, the stop, leaving the bar) and the
+  crowd are cut by `tools/audio/frostpeak_recorded.py` from recordings on Freesound, all CC0 1.0: "Ski passby"
+  (cribbler, 592379), "skyiing.wav" (13FPanska_Marval_Lukas, 379331), "lofer_ski_001" (monosfera, 788587), "Fabric
+  Flapping" (IENBA, 701647), "Avalanche Hit" (Breviceps, 457528), "Locking in skiing shoes" (13GPanska_Lakota_Jan,
+  378358), "Crowd Cheer" (FoolBoyMedia, 397434), "Cow_bell_1" (AnimeRPG, 320796). The other effects are synthesised by
+  `tools/audio/frostpeak_sfx.py`.
+- The skating stride in the curves follows Yuda and Ae, "A comparison of the skating technique in the curve for elite
+  and junior sprint speed skaters" (ISBS 2002).
 
 ## Game 6 (Muddy Boots, working title)
 
