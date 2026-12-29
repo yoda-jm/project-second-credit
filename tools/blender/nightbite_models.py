@@ -63,11 +63,12 @@ def globe(z0, r, neck, material, segs=32):
 
 
 def pellet():
-    brass = M("brass_fit")
+    brass = M("nickel")
     s = up([(0, 0.0), (0, 0.125), (0.012, 0.13), (0.026, 0.122), (0.03, 0.088), (0.04, 0.078), (0.046, 0.083), (0.054, 0.076), (0.062, 0.083), (0.07, 0.076), (0.078, 0.083), (0.088, 0.078), (0.092, 0.066), (0.092, 0.0)], brass, 28)
-    parts = [s, K.rod((0.02, 0, 0.08), (0.032, 0, 0.21), 0.004, brass, verts=6), K.rod((-0.02, 0, 0.08), (-0.032, 0, 0.21), 0.004, brass, verts=6)]
-    wire = [(-0.032 + 0.064 * i / 40, 0.008 * math.sin(i * 1.3), 0.21 + 0.008 * math.cos(i * 1.3) + 0.012 * math.sin(math.pi * i / 40)) for i in range(41)]
-    parts.append(tube(wire, [0.003] * 41, brass, verts=5, name="f"))
+    stem = up([(0.085, 0.0), (0.085, 0.03), (0.1, 0.022), (0.14, 0.012), (0.15, 0.0)], M("tungsten"), 12)
+    parts = [s, stem, K.rod((0.02, 0, 0.08), (0.032, 0, 0.21), 0.0028, brass, verts=6), K.rod((-0.02, 0, 0.08), (-0.032, 0, 0.21), 0.0028, brass, verts=6)]
+    wire = [(-0.032 + 0.064 * i / 40, 0.005 * math.sin(i * 1.3), 0.21 + 0.005 * math.cos(i * 1.3) + 0.012 * math.sin(math.pi * i / 40)) for i in range(41)]
+    parts.append(tube(wire, [0.0014] * 41, M("tungsten"), verts=4, name="f"))
     o = join(parts, "pellet")
     bake([o], "pellet", 128)
     pear = [(0.085, 0.0), (0.085, 0.062), (0.1, 0.064), (0.12, 0.071), (0.145, 0.083), (0.17, 0.091), (0.195, 0.094), (0.22, 0.09), (0.245, 0.077), (0.265, 0.055), (0.276, 0.03), (0.28, 0.0)]
@@ -89,16 +90,23 @@ def power():
 
 
 def clip():
-    brass, glass = M("brass_fit"), M("post_glass")
-    o = join([up([(0, 0.0), (0, 0.075), (0.012, 0.08), (0.022, 0.07), (0.024, 0.0)], brass, 20)], "clip")
-    p = join([up([(0.02, 0.0), (0.02, 0.05), (0.03, 0.036), (0.17, 0.032), (0.19, 0.05), (0.205, 0.055), (0.21, 0.0)], glass, 16)], "post")
+    steel, copper = M("nickel"), M("brass_fit")
+    post = [up([(0, 0.0), (0, 0.075), (0.01, 0.08), (0.02, 0.072), (0.024, 0.04), (0.03, 0.03), (0.15, 0.026), (0.17, 0.03), (0.19, 0.05), (0.2, 0.052), (0.206, 0.045), (0.206, 0.0)], steel, 20)]
+    post += P.screw((0.05, 0, 0.018), 0.013, steel, steel, turn=0.6)
+    saddle = []
+    for i in range(25):                    # a spring clip round the tube, open at the top; the tube runs along X
+        a = math.radians(-90 - 118 + 236 * i / 24)
+        saddle.append((0.0, 0.077 * math.cos(a), 0.3 + 0.077 * math.sin(a)))
+    for x in (-0.022, 0.0, 0.022):
+        post.append(tube([(x, y, z) for _, y, z in saddle], [0.0085] * 25, steel, verts=8, name="c"))
     wire = []
-    for i in range(49):                    # copper wire twisted over the tube, which runs along X
-        a = TAU * 2 * i / 48
-        wire.append((-0.02 + 0.04 * i / 48, 0.088 * math.cos(a), 0.3 + 0.088 * math.sin(a)))
-    w = join([tube(wire, [0.007] * len(wire), brass, verts=6, name="w")], "wire")
-    bake([o], "clip", 128)
-    P.export_glb(o, "clip", [(p, o), (w, o)])
+    for i in range(65):                    # and copper wire twisted over it
+        a = TAU * 2 * i / 64
+        wire.append((0.045 + 0.022 * i / 64, 0.0755 * math.cos(a), 0.3 + 0.0755 * math.sin(a)))
+    post.append(tube(wire, [0.0045] * 65, copper, verts=6, name="w"))
+    o = join(post, "clip")
+    bake([o], "clip", 256)
+    P.export_glb(o, "clip")
 
 
 def bushing():
@@ -169,8 +177,8 @@ def hero():
                 f.append((q, q + 1, q + L + 2, q + L + 1))
         ball = mesh("b", v, f, glass, 80)
         rim = [(sx * 0.006, R * 0.99 * math.cos(TAU * k / 64), R * 0.99 * math.sin(TAU * k / 64)) for k in range(65)]
-        jaws.append(join([ball, tube(rim, [0.016] * 65, brass, verts=8, name="r")], name))
-    pin = join([up([(R - 0.01, 0.0), (R - 0.01, 0.075), (R + 0.02, 0.08), (R + 0.032, 0.07), (R + 0.036, 0.04), (R + 0.045, 0.036), (R + 0.05, 0.0)], brass, 24)], "pin")
+        jaws.append(join([ball, tube(rim, [0.012] * 65, brass, verts=8, name="r")], name))
+    pin = join([up([(R - 0.01, 0.0), (R - 0.01, 0.055), (R + 0.015, 0.06), (R + 0.025, 0.052), (R + 0.029, 0.03), (R + 0.036, 0.027), (R + 0.04, 0.0)], brass, 24)], "pin")
     fil = []
     for i in range(97):
         u = i / 96

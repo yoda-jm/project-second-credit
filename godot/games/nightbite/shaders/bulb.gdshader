@@ -24,5 +24,5 @@ void fragment() {
 	vec3 hot = WARM * WARM * (0.35 + 0.75 * ndv) * (alone ? 2.2 : 1.5) + vec3(1.0, 0.66, 0.3) * wire * (alone ? 4.0 : 3.4);
 	vec3 shine = env(r, 1.0) * f * 1.5 + lights_in(wpos, r, 1.0) * f;
 	ALBEDO = OUT(hot * on + shine);
-	ALPHA = clamp(mix(0.07 + 0.8 * pow(1.0 - ndv, 2.5) + dot(shine, vec3(0.3)), 1.0, min(on * 1.6, 1.0)), 0.0, 1.0);
+	ALPHA = clamp(mix(0.08 + 0.9 * pow(1.0 - ndv, 1.8) + dot(shine, vec3(0.3)), 1.0, min(on * 1.6, 1.0)), 0.0, 1.0);
 }

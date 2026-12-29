@@ -52,7 +52,7 @@ var _shake := 0.0
 
 
 func _ready() -> void:
-	_env = Photo.environment(NightPhoto.T + "street.hdr", 0.3, 0.18)
+	_env = Photo.environment(NightPhoto.T + "street.hdr", 0.3, 0.12)
 	_env.sky_rotation = Vector3(-PI * 0.5, 0, 0)
 	_env.background_mode = Environment.BG_COLOR
 	_env.background_color = Color.BLACK
@@ -60,7 +60,7 @@ func _ready() -> void:
 	_env.adjustment_saturation = 1.22
 	_env.adjustment_contrast = 1.06
 	_env.glow_enabled = true
-	_env.glow_intensity = 0.8
+	_env.glow_intensity = 0.65
 	_env.glow_bloom = 0.0
 	_env.glow_hdr_threshold = 1.0
 	_env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
@@ -265,7 +265,7 @@ func _on_stage(e: NightEngine) -> void:
 		for i in spots.size():
 			mm.set_instance_transform(i, spots[i])
 			if glass:
-				mm.set_instance_custom_data(i, Color(rnd.randf_range(0.85, 1.1), 0, 0))
+				mm.set_instance_custom_data(i, Color(rnd.randf_range(0.72, 1.15), 0, 0))
 		var out := MultiMeshInstance3D.new()
 		out.multimesh = mm
 		if glass:

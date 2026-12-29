@@ -19,7 +19,7 @@ UNIT = 1000.0 / 60.0
 JOBS = {
     "sconce": ("industrial_wall_sconce", 7000, 1024), "lamp": ("industrial_wall_lamp", 4500, 1024), "power": ("power_box_01", 12000, 1024),
     "box": ("utility_box_01", 4500, 1024), "cables": ("modular_electric_cables", 40000, 1024), "pipes": ("modular_industrial_pipes_01", 12000, 1024),
-    "camera": ("security_camera_01", 8000, 1024), "hose": ("garden_hose_wall_mounted_01", 9000, 1024), "caged": ("caged_hanging_light", 12000, 1024),
+    "camera": ("security_camera_01", 8000, 1024), "hose": ("garden_hose_wall_mounted_01", 20000, 1024), "caged": ("caged_hanging_light", 12000, 1024),
 }
 
 

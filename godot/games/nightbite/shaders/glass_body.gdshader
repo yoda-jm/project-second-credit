@@ -37,7 +37,7 @@ void fragment() {
 	float along = max(dot(to, d), 0.0);
 	float off = length(to - d * along);
 	float path = clamp(-dot(n, d), 0.0, 1.0) * 2.0;           // through how much coloured glass
-	vec3 through = pow(tint, vec3(0.22 + 0.5 * path));
+	vec3 through = pow(tint, vec3(0.25 + 0.35 / max(ndv, 0.22)));
 	// a small frosted bulb inside, with its own shape: it moves against the skin as the eye moves
 	float in_r = heart_r * 0.72;
 	float hit = smoothstep(in_r, in_r * 0.93, off);

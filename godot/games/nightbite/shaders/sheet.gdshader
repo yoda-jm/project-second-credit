@@ -30,7 +30,7 @@ void fragment() {
 	float sd = texture(t_sdf, (p + 1.0) / (board + 2.0)).r;
 	float body = face ? smoothstep(px + 0.006, -px - 0.006, sd - 0.17 + (fine.b - 0.5) * 0.03 + (det.g - 0.5) * 0.04) : 0.0;
 	float wear = smoothstep(0.62, 0.8, det.b * 0.6 + fine.b * 0.35 + det.r * 0.5);
-	vec3 col = mix(paint, fill, body * (1.0 - wear * 0.8));
+	vec3 col = mix(paint, fill, 0.35 + 0.12 * body * (1.0 - wear * 0.8));
 	col *= 0.25 + 1.5 * s.r;
 	// rust: from the scan, and running down from the screws and the edge
 	vec2 half_b = board * 0.5 + margin;
@@ -58,9 +58,9 @@ void fragment() {
 		n = normalize(n + vec3(sin(p.x * 0.9 + p.y * 0.23), 0.0, sin(p.y * 0.7)) * 0.012);      // sheet steel is never flat
 	}
 	float rough = mix(0.22 + det.g * 0.2 + det.r * 0.15, 0.85, rust) + dust * 0.25 + scratch * 0.2;
-	vec3 light = neon * neon_on * tubes_on(p, n, 0.25, 0) * 2.6;
-	light += bulbs_on(wpos, n) * 0.16;
-	light += movers_on(wpos, n) * 0.35;
+	vec3 light = neon * neon_on * tubes_on(p, n, 0.25, 0) * 2.0;
+	light += bulbs_on(wpos, n) * 0.34;
+	light += movers_on(wpos, n) * 0.6;
 	float shade = 1.0;                                    // a body over the sheet keeps the tubes' light off it
 	for (int i = 0; i < 6; i++) {
 		vec2 o = p - movers[i].xz - vec2(0.0, 0.05);
@@ -68,12 +68,12 @@ void fragment() {
 	}
 	light *= shade;
 	vec2 cell = fract(p) - 0.5;
-	light *= 1.0 - 0.6 * exp(-dot(cell, cell) * 60.0) * step(0.01, bulb_at(ivec2(floor(p))) + 0.02) * float(face) * step(0.45, sd);
+	light *= 1.0 - 0.75 * exp(-dot(cell, cell) * 20.0) * step(0.01, bulb_at(ivec2(floor(p))) + 0.02) * float(face) * step(0.45, sd);
 	vec3 v = normalize(wpos - CAMERA_POSITION_WORLD);
 	vec3 r = reflect(v, n);
 	float f = 0.045 + 0.955 * pow(1.0 - clamp(dot(-v, n), 0.0, 1.0), 5.0);
 	f *= 1.0 - rust;
-	vec3 spec = lights_in(wpos, r, 1.0 + rough * 4.0) * 1.5 + env(r, 1.0 + rough * 5.0) * 0.8;
+	vec3 spec = lights_in(wpos, r, 0.6 + rough * 4.0) * 4.0 + env(r, 5.0 + rough * 2.0) * 0.8;
 	ALBEDO = OUT(col);
 	ROUGHNESS = clamp(rough + 0.15, 0.2, 1.0);
 	SPECULAR = 0.2;

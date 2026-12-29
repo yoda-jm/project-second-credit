@@ -155,16 +155,16 @@ func mesh(rnd: RandomNumberGenerator) -> ArrayMesh:
 		var t1 := (last - path[path.size() - 2]).normalized()
 		var down := PackedVector3Array()
 		var after := PackedVector3Array()
-		for k in range(8, 0, -1):                            # a bend, then straight down through the sheet
-			var a := PI * 0.5 * minf(k / 5.0, 1.0)
-			var deep := 0.12 * (k - 5) if k > 5 else 0.0
+		for k in range(13, 0, -1):                            # a bend, then straight down through the sheet
+			var a := PI * 0.5 * minf(k / 10.0, 1.0)
+			var deep := 0.12 * (k - 10) if k > 10 else 0.0
 			down.append(first - t0 * sin(a) * 0.1 - Vector3(0, (1.0 - cos(a)) * 0.1 + deep, 0))
-		for k in range(1, 9):
-			var a := PI * 0.5 * minf(k / 5.0, 1.0)
-			var deep := 0.12 * (k - 5) if k > 5 else 0.0
+		for k in range(1, 14):
+			var a := PI * 0.5 * minf(k / 10.0, 1.0)
+			var deep := 0.12 * (k - 10) if k > 10 else 0.0
 			after.append(last + t1 * sin(a) * 0.1 - Vector3(0, (1.0 - cos(a)) * 0.1 + deep, 0))
 		ends.append(Vector3(down[0].x, 0, down[0].z))
-		ends.append(Vector3(after[7].x, 0, after[7].z))
+		ends.append(Vector3(after[12].x, 0, after[12].z))
 		path = down + path + after
 		_sweep(path, rnd.randf(), true)
 	return _built()
@@ -188,7 +188,7 @@ func _sweep(path: PackedVector3Array, seed: float, held: bool) -> void:
 	for i in path.size() - 1:
 		len += path[i].distance_to(path[i + 1])
 	var u := 0.0
-	var side := (path[path.size() / 8 + 8] - path[0]).cross(Vector3.UP).normalized()
+	var side := (path[path.size() / 8 + 13] - path[0]).cross(Vector3.UP).normalized()
 	var base := v.size()
 	var since := 1.2
 	for i in path.size():
@@ -268,7 +268,7 @@ func shine(m: NightMaze) -> void:
 	var l6 := levels[6]
 	for i in px * px:
 		var far := l5[i] * 0.4 + l6[i] * 0.6
-		out[i * 3] = maxf(l1[i] * 0.18 + l2[i] * 0.4 + l3[i] * 0.3 + l4[i] * 0.2 + far * 0.25, 0.0)
+		out[i * 3] = maxf(l1[i] * 0.06 + l2[i] * 0.30 + l3[i] * 0.42 + l4[i] * 0.42 + far * 0.35, 0.0)
 		out[i * 3 + 1] = maxf(l4[i] * 0.25 + far * 0.9, 0.0)
 		out[i * 3 + 2] = maxf(raw[i] * 0.7 + l1[i] * 0.9, 0.0)
 	light = Image.create_from_data(px, px, false, Image.FORMAT_RGBF, out.to_byte_array())

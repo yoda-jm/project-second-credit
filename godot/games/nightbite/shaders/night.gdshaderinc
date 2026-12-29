@@ -87,22 +87,22 @@ vec3 lights_in(vec3 w, vec3 r, float soft) {
 		float t = (0.3 - w.y) / r.y;
 		if (t > 0.0 && t < 12.0) {
 			vec2 q = w.xz + r.xz * t;
-			c += neon * neon_on * textureLod(t_light, (q - l_org) / l_size, soft).b * 1.6;
+			c += neon * neon_on * textureLod(t_light, (q - l_org) / l_size, soft).b * 1.6 * smoothstep(0.0, 0.3, t);
 			ivec2 k = ivec2(floor(q));
 			float s = bulb_at(k);
 			if (s > 0.0) {
 				vec2 o = q - vec2(k) - 0.5;
 				float z = (s > 0.7 ? 0.05 : 0.008) * (1.0 + soft * soft);
-				c += WARM * s * 5.0 * exp(-dot(o, o) / z) / (1.0 + soft) * smoothstep(0.5, 0.2, max(abs(o.x), abs(o.y)));
+				c += WARM * s * 5.0 * exp(-dot(o, o) / z) / (1.0 + soft) * smoothstep(0.5, 0.2, max(abs(o.x), abs(o.y))) * smoothstep(0.0, 0.2, t);
 			}
 		}
 	}
 	for (int i = 0; i < 6; i++) {
 		vec3 d = movers[i].xyz - w;
 		float t = dot(d, r);
-		if (movers[i].w > 0.0 && t > 0.3) {
+		if (movers[i].w > 0.0 && t > 0.5) {
 			vec3 o = d - r * t;
-			c += mover_col[i] * movers[i].w * exp(-dot(o, o) / (0.05 + 0.03 * soft)) * 1.2;
+			c += mover_col[i] * movers[i].w * exp(-dot(o, o) / (0.05 + 0.03 * soft)) * 1.2 * smoothstep(0.5, 1.0, t);
 		}
 	}
 	return c;

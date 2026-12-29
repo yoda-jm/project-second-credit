@@ -40,9 +40,11 @@ void fragment() {
 	glow += neon * on * 0.12 * (1.0 - gas);                               // the glass wall carries a little of it
 	// unlit, the powder inside is a milky white
 	vec3 milk = vec3(0.30, 0.30, 0.31) * (light_map(wpos.xz).r * neon * neon_on * 1.5 + 0.03) * gas;
-	float brush = sin(UV.y * 6.2831853 + seed * 30.0) * 0.022 + sin(UV.y * 12.566 + seed * 77.0) * 0.012 + (texture(t_detail, vec2(UV.y * 0.25, seed)).b - 0.5) * 0.05;
+	float a0 = UV.y * 6.2831853;
+	float brush = sin(a0 + seed * 30.0) * 0.022 + sin(a0 * 2.0 + seed * 77.0) * 0.010 + sin(a0 * 5.0 + seed * 51.0) * 0.004;
 	float cut = 0.5 + brush;
-	float black = smoothstep(cut + 0.006, cut - 0.006, end);
+	float soft = fwidth(end) + 0.003;
+	float black = smoothstep(cut + soft, cut - soft, end);
 	float thin = smoothstep(cut - 0.05, cut, end) * texture(t_detail, vec2(UV.y * 1.3, UV.x * 1.3)).b;      // the paint is thin at its edge
 	vec3 r = reflect(v, n);
 	float f = 0.05 + 0.95 * pow(1.0 - ndv, 4.0);

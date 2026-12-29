@@ -24,12 +24,16 @@ static func build(root: Node3D, size: Vector2) -> void:
 		root.add_child(n)
 		NightPhoto.dress(n)
 	var lamp := OmniLight3D.new()                # the lamp by the box is on: old warm light through its cage
-	lamp.position = Vector3(size.x * 0.5 - 15.6, BACK + 3.9, size.y * 0.5 - 6.4)
+	lamp.position = Vector3(size.x * 0.5 - 15.6, BACK + 1.2, size.y * 0.5 - 6.4)
 	lamp.light_color = Color(1.0, 0.63, 0.3)
 	lamp.light_energy = 6.0
 	lamp.omni_range = 16.0
 	lamp.omni_attenuation = 1.3
-	lamp.light_size = 0.25
+	lamp.light_size = 0.12
+	lamp.light_specular = 0.25
+	lamp.shadow_enabled = true
+	lamp.shadow_blur = 1.2
+	lamp.omni_shadow_mode = OmniLight3D.SHADOW_CUBE
 	root.add_child(lamp)
 	var bulb := MeshInstance3D.new()
 	var ball := SphereMesh.new()
@@ -38,7 +42,8 @@ static func build(root: Node3D, size: Vector2) -> void:
 	bulb.mesh = ball
 	var hot := StandardMaterial3D.new()
 	hot.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	hot.albedo_color = Color(2.6, 1.5, 0.6)
+	hot.albedo_color = Color(3.0, 1.7, 0.7)
 	bulb.material_override = hot
 	bulb.position = Vector3(size.x * 0.5 - 15.6, BACK + 1.2, size.y * 0.5 - 6.4)
+	bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(bulb)
