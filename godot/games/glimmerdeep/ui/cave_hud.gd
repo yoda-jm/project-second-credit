@@ -33,7 +33,7 @@ func _show(text: String) -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
-	_message_t += delta
+	_message_t += delta / maxf(Engine.time_scale, 0.01)
 	_count_t += delta
 	if _death_t >= 0.0:
 		_death_t += delta
@@ -115,6 +115,8 @@ func _draw() -> void:
 	# end-of-cave banner
 	if _message != "":
 		var a := clampf(_message_t * 3.0, 0.0, 1.0)
+		if game.finished and game.linger_ms > 3500.0:      # it leaves the last scene to be seen
+			a *= 1.0 - smoothstep(2.0, 2.6, _message_t)
 		var won := game.engine.player_state == CaveRendered.PlayerState.EXITED
 		var pop := 1.0 + 0.2 * exp(-_message_t * 8.0)
 		HudKit.banner(self, vp, vp.y * 0.45, _message, ("SCORE %d" % game.score) if won or game.campaign_done else "",

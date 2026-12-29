@@ -65,7 +65,9 @@ decisions below are settled unless the owner reopens them.
 1. Setup is in [docs/setup.md](docs/setup.md). Check work with `tools/check.sh`, `tools/test.sh` and
    `tools/capture.sh` (GPU captures if `.tools/capture.conf` has `CAPTURE_GPU=1`).
 2. Game 1, **Glimmerdeep** (`godot/games/glimmerdeep/`): playable. Engine exact to GDash (all 306 replays,
-   `GLIMMERDEEP_REFERENCE=1 tools/test.sh`). The Descent campaign (8 caves, `packs/second-credit/`, `--descent=N` for captures) is in. Open items: the cave-pack browser and
+   `GLIMMERDEEP_REFERENCE=1 tools/test.sh`). Photographic look: `view3d/glimmer_photo.gd`, the earth as one dug sheet
+   (`shaders/earth.gdshader`), `tools/blender/glimmerdeep_{miner,models,scans}.py` (the miner needs `MH_SRC`); a cleared cave ends at the
+   trolley (`view3d/glimmer_finale.gd`). The Descent campaign (8 caves, `packs/second-credit/`, `--descent=N` for captures) is in. Open items: the cave-pack browser and
    downloads, the level editor, an optional "responsive timing".
 3. Game 2, **Bastion Coast** (working title, `godot/games/bastion/`): playable (tag `m2-bastion`), with The
    Coastline campaign (5 islands, `packs/the-coastline/`, `rounds=N` per map; `--endless` for the old survival).
@@ -113,7 +115,9 @@ decisions below are settled unless the owner reopens them.
    solution (made by a solver script in the scratchpad history), undo/redo, stars. Characters on the new
    `humanoid.py` rig (26 bones, smooth skin) and `creature_kit.py` (animals).
 14. Game 12, **Nightbite** (Pac-Man-like, `godot/games/nightbite/`): neon maze chase, `mazes/*.maze` (our format,
-   mirrored halves checked for dead ends by a scratchpad script), four spirit temperaments, autopilot.
+   mirrored halves checked for dead ends by a scratchpad script), four spirit temperaments, autopilot. Photographic look: a neon sign on
+   a brick wall; `view3d/neon.gd` bends the tubes round the maze and works out their light, `night_photo.gd`, `night_wall.gd`,
+   `tools/blender/nightbite_{models,scans}.py`. `--level=N`; `--last=N` leaves only N pellets, to reach the close-up.
 15. Game 13, **Prism Breaker** (Arkanoid-like, `godot/games/prism/`): eight walls in `levels/*.wall` (our format) or an
    LBreakout2 set (`--walls=<file>`), capsules (wide, laser, catch, slow, multi, life, break), drones, autopilot.
 16. Game 14, **Inkstorm** (Qix-like, `godot/games/inkstorm/`): claim 75% of the map; land rises as a painted relief
@@ -165,7 +169,9 @@ decisions below are settled unless the owner reopens them.
 30. Game 27, **Marble Drift** (Marble Madness-like, `godot/games/marbledrift/`): a marble on height-field courses
    (`courses/courses.drift`, made by `tools/marble_courses.py` from primitives), flights and shattering falls, glass and
    rough floors, acid, a steelie and hoppers, checkpoints, time carried over; screen-relative controls and a mouse
-   trackball; a sky per course (`view3d/drift_sky.gd`). `--level=N`.
+   trackball. Photographic look: an inlaid wooden marble run standing in six real places (`view3d/drift_place.gd`, `drift_photo.gd`,
+   `tools/blender/marbledrift_{models,scans}.py`, `tools/art_marbledrift_textures.py`); the glass and the course are shaders that share the
+   course's map (`shaders/drift.gdshaderinc`); the goal is a macro close-up. `--level=N`.
 31. Game 28, **Fuseflight** (Bomb Jack-like, `godot/games/fuseflight/`): leap, glide and collect the fireworks on
    five festival stages (`stages/festival.fuse`), the lit fuse to follow, walkers that take wing, orbs, the power star,
    B and E letters; a backdrop per stage (`view3d/fuse_backdrop.gd`); the autopilot looks ahead on copies of the
@@ -214,6 +220,6 @@ decisions below are settled unless the owner reopens them.
    (`release.yml`) runs `tools/test-library.sh` (an exported launcher downloads and runs every game) before publishing.
    The web build (`tools/build-web.sh`, `play/` on the site) downloads the games of `tools/web-games.txt` the same way;
    check new ones with `tools/test-web.sh <id>` before adding them. `--library-preview` fakes a channel for captures.
-42. **Photographic look** ([docs/photoreal.md](docs/photoreal.md)): Bastion Coast, Brassflow, Crate Keeper, Relic Run, Lantern Links,
-   Tinplate Turbo, Whisker Alley and Frostpeak Games are rebuilt with CC0 scans, baked wear masks and a shared material (`core/art/photo.gd`), with a close-up
+42. **Photographic look** ([docs/photoreal.md](docs/photoreal.md)): Glimmerdeep, Bastion Coast, Brassflow, Crate Keeper, Relic Run, Lantern Links,
+   Tinplate Turbo, Whisker Alley, Frostpeak Games, Marble Drift and Nightbite are rebuilt with CC0 scans, baked wear masks and a shared material (`core/art/photo.gd`), with a close-up
    camera at the end of a level. Read that page before giving another game the look. Weakest so far: people and plants.

@@ -1,333 +1,302 @@
-"""Nightbite (game 12) props: the neon maze pieces, the floor tile, pellets, the power orb (with a child "halo"),
-four bonus fruits and the gate of the spook den. The characters are in nightbite_characters.py.
-Original designs. Deterministic; output CC BY-SA 4.0; provenance: this script, no third-party assets.
-Run: blender -b --factory-startup -P tools/blender/nightbite_models.py -- godot/games/nightbite/art/models [name ...]
-One maze cell = 1 unit, the front faces -Y, the origin sits at the cell centre on the ground (z = 0 is the top of the
-floor tile). Helpers (mat, box, sphere, tube, join, export, ...) come from blastyard_models.py.
+"""Nightbite (game 12) models: the parts of a neon sign as a sign maker would build them, and the blown glass creatures that
+run about on it. Our own designs. The brass and steel are CC0 scans laid on by view3d/night_photo.gd by the materials' names,
+with a baked wear mask (photoreal.py); the glass is worked out in shaders/glass_body.gdshader.
+Deterministic; output CC BY-SA 4.0.
+Run: blender -b --factory-startup -P tools/blender/nightbite_models.py -- godot/games/nightbite/art [name ...]
 
-Maze pieces (one node each, named like the file): a dark glossy base (material "wall_base") outlined by two neon
-tubes (material "wall_neon", emissive: the game recolours it per stage). Every piece meets the cell edge the same
-way (base half-width 0.23, tubes at +-0.18 from the centre line), so neighbours join seamlessly:
-  wall_straight  connects -X and +X            wall_corner  connects +X and +Y (rounded)
-  wall_t         connects -X, +X and +Y        wall_cross   connects all four sides
-  wall_end       connects +X (rounded dead end) wall_single  connects nothing (a round post)
-Directions are Blender axes; in Godot +X stays +X and Blender +Y becomes -Z. Rotate about the up axis for the other
-orientations. Height: base 0.3, the tubes reach 0.34.
+Units: 1 = one cell of the maze, about 60 mm. Blender X, Y = the sign's face (Y up on the wall), Z = out from the wall
+(Godot: X, -Z, Y).
+pellet.glb   a small bulb in its brass socket (bulb_glass, brass)         power.glb  a marquee globe in a ribbed brass cup
+clip.glb     what holds the tube off the sheet: a glass post, a clip and its wire       bushing.glb  where a tube goes through the sheet
+hood.glb     over the ways out at the sides, open towards +X
+hero.glb     "jaw_l" and "jaw_r" (turn about Z, at the origin; it faces -Y), "filament", "pin"
+spook.glb    "body", "eye_l", "eye_r", "pupil_l", "pupil_r" (it stands along Y, its face towards Z)
+fruit_0..3   cherries, pear, orange, plum: blown glass with a brass stalk
 """
 import bpy, bmesh, math, os, sys
-from mathutils import Vector, Matrix
+from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import blastyard_models as K
-from blastyard_models import mat, box, cyl, sphere, ico, torus, rod, tube, prism, join, export, simple, reset, R90
+from blastyard_models import mat, tube, join, reset
+import photoreal as P
 
-HW = 0.23     # half-width of a wall base
-D = 0.18      # neon tube offset from the centre line
-H = 0.3       # base height
-TR = 0.035    # neon tube radius
-CH = 0.035    # chamfer of the base's top edge
-ARC = 5       # segments per quarter arc
+TAU = 2 * math.pi
+ART = "."
 
 
-def wall_mats():
-    return (mat("wall_base", (0.045, 0.06, 0.13), 0.2, 0.3, coat=1.0),
-            mat("wall_neon", (0.15, 0.5, 1.0), 0.3, emit=3.5))
+def M(name):
+    return mat(name, (0.5, 0.5, 0.5))
 
 
-def arc(c, r, a0, a1, n=ARC):
-    """Points on a circle around c from angle a0 to a1 (degrees), n segments."""
-    return [Vector((c[0] + r * math.cos(math.radians(a0 + (a1 - a0) * k / n)),
-                    c[1] + r * math.sin(math.radians(a0 + (a1 - a0) * k / n)), 0)) for k in range(n + 1)]
+def up(profile, material, segs=40, at=(0, 0, 0), smooth=40):
+    return P.turned(at, (0, 0, 1), profile, material, segs=segs, smooth=smooth)
 
 
-def slab(poly, h, material, chamfer=CH, name="slab"):
-    """A 2D outline (XY points) extruded up to height h, the top edge chamfered at 45 degrees, no bottom face."""
+def mesh(name, verts, faces, material, smooth=60):
     me = bpy.data.meshes.new(name)
+    me.from_pydata([tuple(v) for v in verts], [], faces)
+    o = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(o)
     bm = bmesh.new()
-    pts = []
-    for p in poly:  # drop duplicates where arcs meet
-        p = Vector((p[0], p[1], 0))
-        if not pts or (p - pts[-1]).length > 1e-4:
-            pts.append(p)
-    if (pts[0] - pts[-1]).length < 1e-4:
-        pts.pop()
-    bot = [bm.verts.new((p.x, p.y, 0.0)) for p in pts]
-    top = [bm.verts.new((p.x, p.y, h - chamfer)) for p in pts]
-    n = len(pts)
-    for i in range(n):
-        j = (i + 1) % n
-        bm.faces.new((bot[i], bot[j], top[j], top[i]))
-    cap = bm.faces.new(top)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    if cap.normal.z < 0:
-        cap.normal_flip()
-    if chamfer:
-        bmesh.ops.inset_region(bm, faces=[cap], thickness=chamfer, depth=chamfer, use_even_offset=True)
+    bm.from_mesh(me)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bm.to_mesh(me)
     bm.free()
-    o = bpy.data.objects.new(name, me)
-    bpy.context.scene.collection.objects.link(o)
-    return K.finish(o, material, smooth=30)
+    return K.finish(o, material, smooth=smooth)
 
 
-def neon(points, m, closed=False):
-    pts = [Vector((p[0], p[1], H)) for p in points]
-    return tube(pts, [TR] * len(pts), m, verts=6, caps=False)
+def bake(objs, name, size=256):
+    P.bake(objs, os.path.join(ART, "textures", "mask_%s.jpg" % name), size, wide=0.12, edge=0.008, tight=0.02, samples=32)
 
 
-def fillet(cx, cy, a0, a1, r):
-    return arc((cx, cy), r, a0, a1)
-
-
-def wall_straight():
-    base, glow = wall_mats()
-    parts = [slab([(-0.5, -HW), (0.5, -HW), (0.5, HW), (-0.5, HW)], H, base),
-             neon([(-0.5, -D), (0.5, -D)], glow), neon([(-0.5, D), (0.5, D)], glow)]
-    simple(parts, "wall_straight")
-
-
-def wall_corner():
-    base, glow = wall_mats()
-    c = (0.5, 0.5)
-    poly = arc(c, 0.5 + HW, -90, -180) + arc(c, 0.5 - HW, -180, -90)
-    parts = [slab(poly, H, base), neon(arc(c, 0.5 - D, -90, -180), glow), neon(arc(c, 0.5 + D, -90, -180), glow)]
-    simple(parts, "wall_corner")
-
-
-def wall_t():
-    base, glow = wall_mats()
-    r = 0.5 - HW
-    poly = ([(-0.5, -HW), (0.5, -HW)] + fillet(0.5, 0.5, -90, -180, r) + fillet(-0.5, 0.5, 0, -90, r))
-    parts = [slab(poly, H, base), neon([(-0.5, -D), (0.5, -D)], glow),
-             neon(fillet(0.5, 0.5, -90, -180, 0.5 - D), glow), neon(fillet(-0.5, 0.5, 0, -90, 0.5 - D), glow)]
-    simple(parts, "wall_t")
-
-
-def wall_cross():
-    base, glow = wall_mats()
-    r = 0.5 - HW
-    poly = (fillet(0.5, -0.5, 180, 90, r) + fillet(0.5, 0.5, -90, -180, r) + fillet(-0.5, 0.5, 0, -90, r)
-            + fillet(-0.5, -0.5, 90, 0, r))
-    parts = [slab(poly, H, base)]
-    for cx, cy, a0, a1 in ((0.5, -0.5, 180, 90), (0.5, 0.5, -90, -180), (-0.5, 0.5, 0, -90), (-0.5, -0.5, 90, 0)):
-        parts.append(neon(fillet(cx, cy, a0, a1, 0.5 - D), glow))
-    simple(parts, "wall_cross")
-
-
-def wall_end():
-    base, glow = wall_mats()
-    poly = [(0.5, -HW), (0.5, HW)] + arc((0, 0), HW, 90, 270, 8)
-    u = [(0.5, D)] + arc((0, 0), D, 90, 270, 8) + [(0.5, -D)]
-    parts = [slab(poly, H, base), neon(u, glow)]
-    simple(parts, "wall_end")
-
-
-def wall_single():
-    base, glow = wall_mats()
-    poly = arc((0, 0), HW + 0.02, 0, 360, 16)[:-1]
-    parts = [slab(poly, H, base), torus(D, TR, (0, 0, H), glow, verts=16, minor=6)]
-    simple(parts, "wall_single")
-
-
-# ------------------------------------------------------------------ floor, pellets, power, gate
-
-def floor_tile():
-    """A dark glossy tile, its top at z = 0, with faint glowing lines along its four edges (neighbours form a grid)."""
-    floor = mat("floor", (0.018, 0.02, 0.04), 0.22, 0.1, coat=0.8)
-    line = mat("floor_grid", (0.08, 0.12, 0.3), 0.4, emit=0.6)
-    top = box((1.0, 1.0, 0.06), (0, 0, -0.03), floor, bevel=0.0)
-    bm = bmesh.new()
-    bm.from_mesh(top.data)
-    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.normal.z < -0.5], context="FACES")
-    bm.to_mesh(top.data)
-    bm.free()
-    w = 0.012
-    parts = [top]
-    for s in (-1, 1):
-        parts.append(box((1.0, w, 0.004), (0, s * (0.5 - w / 2), 0.0), line, bevel=0.0))
-        parts.append(box((w, 1.0 - 2 * w, 0.004), (s * (0.5 - w / 2), 0, 0.0), line, bevel=0.0))
-    for o in parts[1:]:  # only the top faces of the lines matter
-        bm = bmesh.new()
-        bm.from_mesh(o.data)
-        bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.normal.z < 0.5], context="FACES")
-        bm.to_mesh(o.data)
-        bm.free()
-    simple(parts, "floor_tile")
-
-
-PELLET_Z = 0.2
+def globe(z0, r, neck, material, segs=32):
+    """A bulb: a neck, then a ball of radius r."""
+    a0 = math.asin(min(neck / r, 1.0))
+    pts = [(z0, 0.0), (z0, neck)]
+    zc = z0 + r * math.cos(a0) + 0.02
+    for k in range(17):
+        a = math.pi - a0 - (math.pi - a0) * k / 16
+        pts.append((zc + r * math.cos(a), r * math.sin(a) if k < 16 else 0.0))
+    return up(pts, material, segs, smooth=80)
 
 
 def pellet():
-    simple([ico(0.07, (0, 0, PELLET_Z), mat("pellet", (1.0, 0.86, 0.72), 0.3, emit=5.0), sub=2)], "pellet")
+    brass = M("nickel")
+    s = up([(0, 0.0), (0, 0.125), (0.012, 0.13), (0.026, 0.122), (0.03, 0.088), (0.04, 0.078), (0.046, 0.083), (0.054, 0.076), (0.062, 0.083), (0.07, 0.076), (0.078, 0.083), (0.088, 0.078), (0.092, 0.066), (0.092, 0.0)], brass, 28)
+    stem = up([(0.085, 0.0), (0.085, 0.03), (0.1, 0.022), (0.14, 0.012), (0.15, 0.0)], M("tungsten"), 12)
+    parts = [s, stem, K.rod((0.02, 0, 0.08), (0.032, 0, 0.21), 0.0028, brass, verts=6), K.rod((-0.02, 0, 0.08), (-0.032, 0, 0.21), 0.0028, brass, verts=6)]
+    wire = [(-0.032 + 0.064 * i / 40, 0.005 * math.sin(i * 1.3), 0.21 + 0.005 * math.cos(i * 1.3) + 0.012 * math.sin(math.pi * i / 40)) for i in range(41)]
+    parts.append(tube(wire, [0.0014] * 41, M("tungsten"), verts=4, name="f"))
+    o = join(parts, "pellet")
+    bake([o], "pellet", 128)
+    pear = [(0.085, 0.0), (0.085, 0.062), (0.1, 0.064), (0.12, 0.071), (0.145, 0.083), (0.17, 0.091), (0.195, 0.094), (0.22, 0.09), (0.245, 0.077), (0.265, 0.055), (0.276, 0.03), (0.28, 0.0)]
+    b = join([up(pear, M("bulb_glass"), 22, smooth=80)], "bulb")
+    P.export_glb(o, "pellet", [(b, o)])
 
 
 def power():
-    """The power orb (root "power", centre 0.25 above the ground) and its child "halo", a ring pivoting on the orb's
-    centre: the game pulses the orb and spins or scales the halo."""
-    core = mat("power_glow", (1.0, 0.92, 0.8), 0.2, emit=8.0)
-    shell = mat("power_shell", (1.0, 0.55, 0.85), 0.1, coat=1.0, emit=2.0)
-    ring = mat("power_halo", (1.0, 0.5, 0.85), 0.3, emit=5.0)
-    c = Vector((0, 0, 0.25))
-    parts = [ico(0.2, c, shell, sub=2), ico(0.12, c + Vector((-0.07, -0.07, 0.1)), core, sub=1)]
-    root = join(parts, "power")
-    halo = join([torus(0.29, 0.018, c, ring, rot=(0.35, 0.2, 0), verts=24, minor=4)], "halo", pivot=c)
-    export(root, "power", [(halo, root)])
+    brass = M("brass_fit")
+    prof = [(0, 0.0), (0, 0.36), (0.02, 0.37), (0.04, 0.36), (0.05, 0.3), (0.1, 0.27), (0.13, 0.28), (0.15, 0.3), (0.165, 0.3), (0.17, 0.285), (0.12, 0.2), (0.11, 0.0)]
+    parts = [up(prof, brass, 48)]
+    for k in range(6):
+        a = TAU * k / 6 + 0.3
+        parts += P.screw((0.33 * math.cos(a), 0.33 * math.sin(a), 0.035), 0.022, brass, brass, turn=a * 1.7)
+    o = join(parts, "power")
+    bake([o], "power", 256)
+    b = join([globe(0.11, 0.26, 0.13, M("bulb_glass"), 40)], "bulb")
+    P.export_glb(o, "power", [(b, o)])
 
 
-def gate():
-    """The door of the spook den: a thin glowing bar across the cell along X, on two small posts at the cell edges."""
-    bar = mat("gate", (1.0, 0.45, 0.8), 0.3, emit=5.0)
-    post = mat("wall_base", (0.045, 0.06, 0.13), 0.2, 0.3, coat=1.0)
-    z = 0.18
-    parts = [rod((-0.5, 0, z), (0.5, 0, z), 0.035, bar, verts=6),
-             box((1.0, 0.03, 0.02), (0, 0, z - 0.07), bar, bevel=0.0)]
-    for s in (-1, 1):
-        parts.append(cyl(0.06, 0.26, (s * 0.46, 0, 0.13), post, verts=8, bevel=0.015))
-        parts.append(cyl(0.045, 0.02, (s * 0.46, 0, 0.265), bar, verts=8))
-    simple(parts, "gate")
+def clip():
+    steel, copper = M("nickel"), M("brass_fit")
+    post = [up([(0, 0.0), (0, 0.075), (0.01, 0.08), (0.02, 0.072), (0.024, 0.04), (0.03, 0.03), (0.15, 0.026), (0.17, 0.03), (0.19, 0.05), (0.2, 0.052), (0.23, 0.05), (0.232, 0.044), (0.232, 0.0)], steel, 48)]
+    post += P.screw((0.05, 0, 0.018), 0.013, steel, steel, turn=0.6)
+    wire = []
+    for i in range(65):                    # and copper wire twisted over it
+        a = TAU * 2 * i / 64
+        wire.append((-0.011 + 0.022 * i / 64, 0.0755 * math.cos(a), 0.3 + 0.0755 * math.sin(a)))
+    post.append(tube(wire, [0.0045] * 65, copper, verts=6, name="w"))
+    o = join(post, "clip")
+    bake([o], "clip", 256)
+    P.export_glb(o, "clip")
 
 
-# ------------------------------------------------------------------ fruits (bonus items, about 0.5 across)
+def bushing():
+    white = M("porcelain")
+    cup = up([(0, 0.0), (0, 0.142), (0.006, 0.15), (0.03, 0.152), (0.04, 0.146), (0.046, 0.128), (0.056, 0.121), (0.115, 0.117), (0.13, 0.112), (0.137, 0.103), (0.134, 0.095), (0.09, 0.09), (0.09, 0.0)], white, 56)
+    boot = up([(0.09, 0.0), (0.09, 0.094), (0.15, 0.09), (0.17, 0.086), (0.2, 0.082), (0.206, 0.078), (0.206, 0.0)], M("rubber"), 40)
+    o = join([cup, boot], "bushing")
+    bake([o], "bushing", 128)
+    P.export_glb(o, "bushing")
 
-FZ = 0.3  # the fruits float: their centre sits 0.3 above the ground
+
+def bolt():
+    brass = M("steel")
+    o = join(P.nut((0, 0, 0), (0, 0, 1), 0.1, brass, turn=0.4), "bolt")
+    bake([o], "bolt", 128)
+    P.export_glb(o, "bolt")
 
 
-def lathe(profile, material, segs=12, name="lathe"):
-    """A surface of revolution about Z from (r, z) pairs, top to bottom; the ends close on the axis."""
-    me = bpy.data.meshes.new(name)
-    bm = bmesh.new()
-    rings = []
-    for r, z in profile:
-        if r < 1e-4:
-            rings.append([bm.verts.new((0, 0, z))])
-        else:
-            rings.append([bm.verts.new((r * math.cos(2 * math.pi * k / segs), r * math.sin(2 * math.pi * k / segs), z))
-                          for k in range(segs)])
-    for r0, r1 in zip(rings, rings[1:]):
-        for k in range(segs):
-            q = [r0[k % len(r0)], r1[k % len(r1)], r1[(k + 1) % len(r1)], r0[(k + 1) % len(r0)]]
-            q = [v for i, v in enumerate(q) if v not in q[:i]]
-            if len(q) >= 3:
-                bm.faces.new(q)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    bm.to_mesh(me)
-    bm.free()
-    o = bpy.data.objects.new(name, me)
+def hood():
+    """A half pipe of brass over the way out at the side of the sign: in at one side, out at the other. Open towards +X."""
+    brass = M("old_brass")
+    v, f, S = [], [], 24
+    prof = [(1.35, 0.60), (1.37, 0.63), (1.35, 0.66), (1.31, 0.645), (1.27, 0.62), (0.75, 0.62), (0.73, 0.64), (0.69, 0.64), (0.67, 0.62), (0.12, 0.62), (0.03, 0.57), (0.0, 0.48), (0.0, 0.0)]
+    inner = [(1.35, 0.60), (0.1, 0.58), (0.06, 0.0)]
+    for rows in (prof, inner):
+        base = len(v)
+        for x, r in rows:
+            for k in range(S + 1):
+                a = math.pi * k / S
+                v.append((x, -r * math.cos(a), r * math.sin(a) * 1.45))
+        for i in range(len(rows) - 1):
+            for k in range(S):
+                q = base + i * (S + 1) + k
+                f.append((q, q + 1, q + S + 2, q + S + 1) if rows is prof else (q, q + S + 1, q + S + 2, q + 1))
+    me = bpy.data.meshes.new("h")
+    me.from_pydata(v, [], f)
+    o = bpy.data.objects.new("h", me)
     bpy.context.scene.collection.objects.link(o)
-    return K.finish(o, material, smooth=60)
+    parts = [K.finish(o, brass, smooth=50)]
+    for s in (-1, 1):                       # its feet, screwed down
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(0.7, s * 0.74, 0.02))
+        c = bpy.context.active_object
+        c.scale = (1.2, 0.26, 0.04)
+        bpy.ops.object.transform_apply(scale=True, location=True)
+        parts.append(K.finish(c, brass, 0.012, 2, 30))
+        for x in (0.25, 1.1):
+            parts += P.screw((x, s * 0.77, 0.04), 0.06, brass, brass, turn=x * 5 + s)
+    o = join(parts, "hood")
+    bake([o], "hood", 512)
+    P.export_glb(o, "hood")
 
 
-def leaf(base, direction, length, width, material, lift=0.3):
-    """A flat pointed leaf from base along direction (XY), tilted up by lift radians."""
-    shape = [(0.0, 0.0), (0.35, 0.5), (1.0, 0.0), (0.35, -0.5)]
-    o = prism([(x * length, y * width) for x, y in shape], 0.012, (0, 0, 0), material, rot=(R90, 0, 0), bevel=0.0)
-    o.rotation_euler = (0, -lift, math.atan2(direction[1], direction[0]))
-    o.location = base
+def hero():
+    glass, brass, glow = M("hero_glass"), M("brass_fit"), M("hero_glow")
+    R = 0.43
+    jaws = []
+    for sx, name in ((-1, "jaw_l"), (1, "jaw_r")):
+        v, f = [], []
+        N, L = 28, 28                       # half a ball: x of one sign
+        for i in range(N + 1):
+            a = math.pi * i / N
+            for j in range(L + 1):
+                b = math.pi * j / L
+                v.append((sx * R * math.sin(a) * math.sin(b), -R * math.sin(a) * math.cos(b), R * math.cos(a)))
+        for i in range(N):
+            for j in range(L):
+                q = i * (L + 1) + j
+                f.append((q, q + 1, q + L + 2, q + L + 1))
+        ball = mesh("b", v, f, glass, 80)
+        # brass only on the lips: behind the hinge the two halves slide into each other
+        rim = [(sx * 0.006, -R * 0.99 * math.sin(math.pi * k / 48), R * 0.99 * math.cos(math.pi * k / 48)) for k in range(49)]
+        jaws.append(join([ball, tube(rim, [0.012] * 49, brass, verts=8, name="r")], name))
+    pin = join([up([(R - 0.01, 0.0), (R - 0.01, 0.055), (R + 0.015, 0.06), (R + 0.025, 0.052), (R + 0.029, 0.03), (R + 0.036, 0.027), (R + 0.04, 0.0)], brass, 24)], "pin")
+    fil = []
+    for i in range(97):
+        u = i / 96
+        a = TAU * u * 7
+        fil.append((0.03 * math.cos(a), 0.03 * math.sin(a), -0.17 + 0.34 * u))
+    fila = join([tube(fil, [0.009] * 97, glow, verts=6, name="f")], "filament")
+    root = bpy.data.objects.new("hero", None)
+    bpy.context.scene.collection.objects.link(root)
+    P.export_glb(root, "hero", [(o, root) for o in (*jaws, pin, fila)])
+
+
+def spook():
+    glass, white, black = M("spook_glass"), M("enamel_white"), M("enamel_black")
+    v, f = [], []
+    S, rows = 72, []
+    for k in range(15):                    # the dome
+        a = math.pi / 2 * k / 14
+        rows.append((0.04 + 0.4 * math.cos(a), math.sin(a), 0.0))
+    for k in range(1, 9):                  # the sides, opening a little
+        u = k / 8
+        rows.append((0.04 - 0.4 * u, 1.0 + 0.13 * u * u, u))
+    rows += [(-0.385, 1.10, 1.0), (-0.37, 1.02, 1.0), (-0.3, 0.93, 0.8), (-0.1, 0.8, 0.3), (0.1, 0.5, 0.0), (0.15, 0.0, 0.0)]      # round the lip and inside
+    for y, r, w in rows:
+        for k in range(S):
+            a = TAU * k / S
+            c = math.cos(5 * a + math.pi / 2)
+            rr = r * (1.0 + 0.07 * w * w * c)
+            v.append((0.37 * rr * math.cos(a), y - 0.055 * w * w * c, 0.30 * rr * math.sin(a) + 0.3))
+    for i in range(len(rows) - 1):
+        for k in range(S):
+            f.append((i * S + k, i * S + (k + 1) % S, (i + 1) * S + (k + 1) % S, (i + 1) * S + k))
+    body = join([mesh("b", v, f, glass, 80)], "body")
+    kids = []
+    for sx, s in ((-1, "l"), (1, "r")):
+        for name, m, c, r in (("eye_", white, (sx * 0.145, 0.1, 0.535), (0.095, 0.12, 0.06)), ("pupil_", black, (sx * 0.145, 0.1, 0.578), (0.05, 0.06, 0.03))):
+            bpy.ops.mesh.primitive_uv_sphere_add(segments=28, ring_count=16, radius=1.0)
+            e = bpy.context.active_object
+            e.scale = r
+            bpy.ops.object.transform_apply(scale=True)
+            e = K.finish(e, m, smooth=80)
+            e.name = name + s
+            e.location = c
+            kids.append(e)
+    root = bpy.data.objects.new("spook", None)
+    bpy.context.scene.collection.objects.link(root)
+    P.export_glb(root, "spook", [(o, root) for o in (body, *kids)])
+
+
+def lathe_y(profile, material, at=(0, 0, 0), segs=40, lobes=0, deep=0.0):
+    """Turned about Y (up on the wall)."""
+    v, f = [], []
+    for y, r in profile:
+        for k in range(segs):
+            a = TAU * k / segs
+            q = r * (1 - deep * (0.5 + 0.5 * math.cos(lobes * a)) if lobes else 1)
+            v.append((at[0] + q * math.cos(a), at[1] + y, at[2] + q * math.sin(a)))
+    for i in range(len(profile) - 1):
+        for k in range(segs):
+            f.append((i * segs + k, i * segs + (k + 1) % segs, (i + 1) * segs + (k + 1) % segs, (i + 1) * segs + k))
+    return mesh("l", v, f, material, 80)
+
+
+def ball_profile(r, dent=0.12, sq=1.0):
+    out = []
+    for k in range(25):
+        a = math.pi * k / 24
+        out.append((r * sq * math.cos(a) - dent * r * math.exp(-(a / 0.35) ** 2), r * math.sin(a)))
+    return out
+
+
+def leaf(at, turn, size, material):
+    v, f = [], []
+    for i in range(13):
+        u = i / 12
+        w = 0.38 * size * math.sin(math.pi * u) ** 0.8
+        for s in (-1, 0, 1):
+            x, y = u * size, s * w
+            z = 0.1 * size * math.sin(math.pi * u) + (0.0 if s == 0 else 0.05 * size)
+            v.append((at[0] + x * math.cos(turn) - y * math.sin(turn), at[1] + x * math.sin(turn) + y * math.cos(turn), at[2] + z))
+    for i in range(12):
+        for s in (0, 1):
+            q = i * 3 + s
+            f.append((q, q + 1, q + 4, q + 3))
+    o = mesh("leaf", v, f, material, 80)
+    m = o.modifiers.new("t", "SOLIDIFY")
+    m.thickness = 0.02
     K.select(o)
-    bpy.ops.object.transform_apply(location=True, rotation=True)
+    bpy.ops.object.modifier_apply(modifier="t")
     return o
 
 
-def fruit_0():
-    """Crystal berry: a cluster of faceted magenta drupelets under a crown of green crystal leaves."""
-    berry = mat("fruit_berry", (0.95, 0.2, 0.55), 0.1, coat=1.0, emit=1.6)
-    shine = mat("fruit_berry_shine", (1.0, 0.75, 0.9), 0.1, emit=4.0)
-    green = mat("fruit_leaf", (0.3, 1.0, 0.45), 0.3, emit=1.5)
-    parts = []
-    c = Vector((0, 0, FZ - 0.02))
-    for k, (a, e, r) in enumerate([(0, 90, 0.0), (0, 30, 0.11), (72, 30, 0.11), (144, 30, 0.11), (216, 30, 0.11),
-                                   (288, 30, 0.11), (36, -20, 0.1), (108, -20, 0.1), (180, -20, 0.1), (252, -20, 0.1),
-                                   (324, -20, 0.1), (0, -90, 0.12)]):
-        d = Vector((math.cos(math.radians(a)) * math.cos(math.radians(e)),
-                    math.sin(math.radians(a)) * math.cos(math.radians(e)), math.sin(math.radians(e))))
-        p = c + d * r * 1.05 + Vector((0, 0, 0.1 if e == 90 else 0))
-        parts.append(ico(0.072, p, berry, sub=1, smooth=0))
-    parts.append(ico(0.03, c + Vector((-0.07, -0.1, 0.1)), shine, sub=1))
-    top = c + Vector((0, 0, 0.17))
-    for k in range(5):
-        a = math.radians(k * 72 + 18)
-        parts.append(leaf(top, (math.cos(a), math.sin(a)), 0.14, 0.07, green, lift=-0.35))
-    parts.append(rod(top, top + Vector((0.02, 0.0, 0.08)), 0.014, green, verts=5))
-    simple(parts, "fruit_0")
+def fruits():
+    def stalk(pts):
+        return tube(pts, [0.014] * len(pts), M("brass_fit"), verts=8, name="s")
+    def out(name, glass, metal):
+        reset_keep = join(glass, name)
+        P.export_glb(reset_keep, name, [(join(metal, "stalk"), reset_keep)])
+    reset()
+    out("fruit_0", [lathe_y(ball_profile(0.17), M("cherry_glass"), (-0.15, -0.14, 0.2)), lathe_y(ball_profile(0.17), M("cherry_glass"), (0.17, -0.2, 0.2)), leaf((0.06, 0.28, 0.2), 0.3, 0.26, M("leaf_glass"))],
+        [stalk([(-0.15, 0.0, 0.2), (-0.1, 0.15, 0.22), (0.05, 0.3, 0.2)]), stalk([(0.17, -0.06, 0.2), (0.15, 0.12, 0.22), (0.05, 0.3, 0.2)])])
+    reset()
+    pear = [(0.34, 0.0), (0.335, 0.05), (0.31, 0.09), (0.24, 0.115), (0.12, 0.14), (0.0, 0.2), (-0.1, 0.245), (-0.2, 0.25), (-0.28, 0.21), (-0.33, 0.12), (-0.32, 0.0)]
+    fine = []
+    for i in range(len(pear) - 1):
+        for k in range(4):
+            u = k / 4
+            p0, p1, p2, p3 = (pear[max(0, min(len(pear) - 1, i + d))] for d in (-1, 0, 1, 2))
+            fine.append(tuple(max(0.0 if c else -9, 0.5 * (2 * p1[c] + (p2[c] - p0[c]) * u + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * u * u + (3 * p1[c] - p0[c] - 3 * p2[c] + p3[c]) * u ** 3)) for c in (0, 1)))
+    fine.append(pear[-1])
+    out("fruit_1", [lathe_y(fine, M("pear_glass"), (0, -0.04, 0.26)), leaf((0.02, 0.34, 0.26), 0.25, 0.24, M("leaf_glass"))], [stalk([(0, 0.27, 0.26), (0.01, 0.36, 0.27), (0.05, 0.44, 0.27)])])
+    reset()
+    out("fruit_2", [lathe_y(ball_profile(0.28, 0.08, 0.95), M("orange_glass"), (0, -0.04, 0.29)), leaf((0.0, 0.22, 0.29), 0.5, 0.26, M("leaf_glass")), leaf((0.0, 0.22, 0.29), 2.5, 0.2, M("leaf_glass"))], [stalk([(0, 0.18, 0.29), (0, 0.27, 0.3)])])
+    reset()
+    out("fruit_3", [lathe_y(ball_profile(0.26, 0.15, 1.1), M("plum_glass"), (0, -0.05, 0.27)), leaf((0.0, 0.26, 0.27), 0.4, 0.28, M("leaf_glass"))], [stalk([(0, 0.18, 0.27), (0.01, 0.3, 0.28), (0.05, 0.4, 0.28)])])
 
 
-def star_points(r1, r2, n=5, rot=R90):
-    return [(math.cos(rot + k * math.pi / n) * (r1 if k % 2 == 0 else r2),
-             math.sin(rot + k * math.pi / n) * (r1 if k % 2 == 0 else r2)) for k in range(2 * n)]
-
-
-def fruit_1():
-    """Star plum: a violet plum with a golden star glowing on its crown."""
-    plum = mat("fruit_plum", (0.42, 0.14, 0.9), 0.15, coat=1.0, emit=0.9)
-    gold = mat("fruit_gold", (1.0, 0.8, 0.25), 0.25, emit=4.0)
-    green = mat("fruit_leaf", (0.3, 1.0, 0.45), 0.3, emit=1.5)
-    shine = mat("fruit_plum_shine", (0.85, 0.75, 1.0), 0.1, emit=3.0)
-    c = Vector((0, 0, FZ - 0.02))
-    body = sphere(0.2, c, plum, scale=(1.0, 0.95, 0.92), segs=16, rings=10)
-    for v in body.data.vertices:  # a dimple on top
-        if v.co.z > c.z + 0.16:
-            v.co.z -= 0.03
-    star = prism(star_points(0.13, 0.055), 0.04, (0, 0, 0), gold, rot=(R90, 0, 0), bevel=0.01, segs=1)
-    star.location = c + Vector((0, 0, 0.175))
-    star.rotation_euler = (-0.25, 0, 0)
-    parts = [body, star, sphere(0.04, c + Vector((-0.09, -0.12, 0.08)), shine, scale=(1, 0.5, 0.8), segs=8, rings=5),
-             rod(c + Vector((0, 0.02, 0.18)), c + Vector((0.03, 0.05, 0.28)), 0.015, green, verts=5),
-             leaf(c + Vector((0.03, 0.05, 0.26)), (1, 0.4), 0.13, 0.07, green, lift=0.3)]
-    simple(parts, "fruit_1")
-
-
-def fruit_2():
-    """Moon pear: a pale silver-blue pear with a crescent moon for a leaf."""
-    pear = mat("fruit_pear", (0.62, 0.82, 1.0), 0.15, coat=1.0, emit=1.1)
-    moon = mat("fruit_moon", (1.0, 0.95, 0.7), 0.25, emit=4.0)
-    stem = mat("fruit_stem", (0.35, 0.25, 0.2), 0.6)
-    b = FZ - 0.21
-    prof = [(0.0, b + 0.46), (0.035, b + 0.455), (0.065, b + 0.42), (0.085, b + 0.37), (0.1, b + 0.31),
-            (0.135, b + 0.24), (0.175, b + 0.17), (0.19, b + 0.1), (0.17, b + 0.04), (0.11, b + 0.005), (0.0, b)]
-    parts = [lathe(prof, pear, segs=14)]
-    top = Vector((0, 0, b + 0.455))
-    parts.append(rod(top - Vector((0, 0, 0.02)), top + Vector((0.03, 0.01, 0.07)), 0.014, stem, verts=5))
-    cres = arc((0, 0), 0.1, 40, 320, 10) + arc((0.05, 0), 0.075, 320, 40, 8)[1:-1]
-    m = prism([(p.x, p.y) for p in cres], 0.025, (0, 0, 0), moon, rot=(R90, 0, 0), bevel=0.006, segs=1)
-    m.rotation_euler = (-0.3, 0.0, 0.5)
-    m.location = top + Vector((0.1, -0.02, 0.02))
-    parts.append(m)
-    simple(parts, "fruit_2")
-
-
-def fruit_3():
-    """Sun gem: a faceted orange-red gem ringed by eight golden rays."""
-    gem = mat("fruit_sun", (1.0, 0.38, 0.08), 0.1, coat=1.0, emit=2.0)
-    gold = mat("fruit_gold", (1.0, 0.8, 0.25), 0.25, emit=4.0)
-    table = mat("fruit_sun_table", (1.0, 0.85, 0.5), 0.1, emit=5.0)
-    c = Vector((0, 0, FZ - 0.03))
-    crown = cyl(0.19, 0.08, c + Vector((0, 0, 0.04)), gem, r2=0.11, verts=8)
-    pav = cyl(0.19, 0.17, c + Vector((0, 0, -0.085)), gem, r2=0.0, verts=8, rot=(math.pi, 0, 0))
-    tab = cyl(0.105, 0.01, c + Vector((0, 0, 0.084)), table, verts=8)
-    for o in (crown, pav, tab):
-        K.select(o)
-        bpy.ops.object.shade_flat()
-    parts = [crown, pav, tab]
-    for k in range(8):
-        a = k * math.pi / 4 + math.pi / 8
-        d = Vector((math.cos(a), math.sin(a), 0))
-        ln = 0.07 if k % 2 else 0.05
-        parts.append(rod(c + d * 0.2, c + d * (0.2 + ln), 0.026, gold, r2=0.0, verts=4))
-    simple(parts, "fruit_3")
-
-
-# ------------------------------------------------------------------ main
-
-JOBS = {"wall_straight": wall_straight, "wall_corner": wall_corner, "wall_t": wall_t, "wall_cross": wall_cross,
-        "wall_end": wall_end, "wall_single": wall_single, "floor_tile": floor_tile, "pellet": pellet,
-        "power": power, "gate": gate, "fruit_0": fruit_0, "fruit_1": fruit_1, "fruit_2": fruit_2, "fruit_3": fruit_3}
+JOBS = {"pellet": pellet, "power": power, "clip": clip, "bushing": bushing, "hood": hood, "bolt": bolt, "hero": hero, "spook": spook, "fruits": fruits}
 
 if __name__ == "__main__":
-    args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ["."]
-    K.OUT = args[0]
-    os.makedirs(K.OUT, exist_ok=True)
+    args = sys.argv[sys.argv.index("--") + 1:]
+    ART = args[0]
+    K.OUT = os.path.join(ART, "models")
+    os.makedirs(os.path.join(ART, "textures"), exist_ok=True)
     for k, fn in JOBS.items():
         if not args[1:] or k in args[1:]:
             reset()

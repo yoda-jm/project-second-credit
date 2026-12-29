@@ -51,7 +51,7 @@ func _draw() -> void:
 	if e.phase == NightEngine.Phase.READY:
 		HudKit.banner(self, vp, vp.y * 0.5, "READY", "", HudKit.GOLD, 1.0, 1.0 + 0.1 * sin(_t * 8.0))
 	elif e.phase == NightEngine.Phase.CLEARED:
-		HudKit.banner(self, vp, vp.y * 0.5, "STAGE CLEAR", "", HudKit.GOOD, 1.0)
+		HudKit.banner(self, vp, vp.y * 0.82, "STAGE CLEAR", "", HudKit.GOOD, 1.0)
 	if game.over:
 		HudKit.banner(self, vp, vp.y * 0.5, "GAME OVER", "SCORE %d" % e.score, HudKit.BAD, 1.0)
 		if not game.demo:

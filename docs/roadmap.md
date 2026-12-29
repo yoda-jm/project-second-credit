@@ -39,7 +39,7 @@ game, and to polish each one to the same standard (3D, lighting, camera, juice).
 | 9 | Bomberman (1983) | *Blastyard* | Party battle for 1-4 players with bots, solo stages, sudden death |
 | 10 | Lode Runner (1983) | *Ingot Run* | Digging, guard hunting by shortest path, the free remakes' level format |
 | 11 | Sokoban (1982) | *Crate Keeper* | Puzzle solver for our levels, undo/redo, the standard .xsb format |
-| 12 | Pac-Man (1980) | *Nightbite* | Maze chase with four spirit temperaments, neon look |
+| 12 | Pac-Man (1980) | *Nightbite* | Maze chase with four spirit temperaments, on a neon sign bent round the maze at run time |
 | 13 | Arkanoid (1986) | *Prism Breaker* | Ball physics, capsules, a 3D neon arena; LBreakout2 level sets |
 | 14 | Qix (1981) | *Inkstorm* | Territory claiming with flood fill, a relief shader rising as land is claimed |
 | 15 | Lemmings (1991) | *Mossfolk* | Destructible pixel terrain as 3D rock, eight skills, recorded solutions |
@@ -64,7 +64,7 @@ game, and to polish each one to the same standard (3D, lighting, camera, juice).
 | 34 | Xenon 2 (1989) | *Biosurge* | Scrolling world from generated wall profiles, batched bullets, a shop, a dodging autopilot that predicts shots |
 | 35 | Gauntlet (1985) | *Four Torches* | Five authored crypts then generated dungeons, hordes on a shared distance map with ranks 1-3, 1-4 heroes with CPU companions that follow the players, many lights handed round |
 
-Photographic look (scanned materials, see [photoreal.md](photoreal.md)): games 11, 19, 26, 29 and 31 are done. Next: a
+Photographic look (scanned materials, see [photoreal.md](photoreal.md)): games 1, 2, 4, 5, 11, 12, 19, 26, 27, 29 and 31 are done. Next: a
 realistic character for games 11 and 19, better trees for 26 and 31, then the other games one at a time.
 
 Level compatibility: Crate Keeper reads `.xsb` collections, Ingot Run the free remakes' tile format, Prism Breaker

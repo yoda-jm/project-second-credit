@@ -1,4 +1,5 @@
-"""Nightbite (game 12) characters: the hero (a round glowing firefly with a clamshell mouth) and the spook (a floating
+"""(Kept for the helpers other games borrow; Nightbite itself is now built by nightbite_models.py.)
+Nightbite (game 12) characters: the hero (a round glowing firefly with a clamshell mouth) and the spook (a floating
 lantern-jellyfish, recoloured per chaser). Each has a small armature; actions are keyed with the Rig of
 blastyard_bombers.py and exported as one glTF animation per action.
 Original designs. Deterministic; output CC BY-SA 4.0; provenance: this script, no third-party assets.
@@ -25,6 +26,31 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import blastyard_models as K
 from blastyard_models import mat, sphere, ico, torus, rod, tube, prism, reset, flatten, R90
 from blastyard_bombers import Rig, merge, mirror, limb, FPS
+
+
+def lathe(profile, material, segs=12, name="lathe"):
+    """A surface of revolution about Z from (r, z) pairs, top to bottom; the ends close on the axis."""
+    me = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    rings = []
+    for r, z in profile:
+        if r < 1e-4:
+            rings.append([bm.verts.new((0, 0, z))])
+        else:
+            rings.append([bm.verts.new((r * math.cos(2 * math.pi * k / segs), r * math.sin(2 * math.pi * k / segs), z))
+                          for k in range(segs)])
+    for r0, r1 in zip(rings, rings[1:]):
+        for k in range(segs):
+            q = [r0[k % len(r0)], r1[k % len(r1)], r1[(k + 1) % len(r1)], r0[(k + 1) % len(r0)]]
+            q = [v for i, v in enumerate(q) if v not in q[:i]]
+            if len(q) >= 3:
+                bm.faces.new(q)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(o)
+    return K.finish(o, material, smooth=60)
 
 
 def aim(o, d, up_axis=(0, -1, 0)):

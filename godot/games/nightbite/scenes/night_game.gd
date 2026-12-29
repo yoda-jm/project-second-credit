@@ -15,6 +15,8 @@ var stage := 0
 var demo := false
 var demo_locked := false
 var over := false
+var first := 0            ## the stage to start at (--level=N, from 1)
+var last := 0             ## captures: only the last N pellets are left (--last=N)
 var high := 0
 var _acc := 0.0
 var _bot: NightBot
@@ -24,7 +26,7 @@ var _seed := 1
 func start(seed := -1) -> void:
 	_seed = seed if seed >= 0 else randi()
 	mazes = NightMaze.parse_file(FileAccess.get_file_as_string(FILE))
-	stage = 0
+	stage = first
 	over = false
 	_new_stage(3, 0)
 
@@ -34,6 +36,14 @@ func _new_stage(lives: int, score: int) -> void:
 	engine = NightEngine.new(m, stage, _seed + stage * 17, lives, score)
 	_bot = NightBot.new(_seed + stage)
 	stage_started.emit(engine)
+	if last > 0:
+		var c := engine.pellets.keys()
+		c.append_array(engine.powers.keys())
+		c.sort_custom(func(a, b): return Vector2(a - m.hero).length_squared() < Vector2(b - m.hero).length_squared())
+		for k in c.slice(last):
+			engine.event.emit("power" if engine.powers.has(k) else "pellet", {"cell": k})
+			engine.pellets.erase(k)
+			engine.powers.erase(k)
 
 
 func _process(delta: float) -> void:

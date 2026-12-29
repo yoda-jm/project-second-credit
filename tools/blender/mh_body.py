@@ -45,7 +45,7 @@ def _turn(a, b):
 
 
 class Body:
-    def __init__(self, sk, targets, curl=None, height=None):
+    def __init__(self, sk, targets, curl=None, height=None, thumb=0.55, across_palm=(0.55, 0.8)):
         v, self.vt, self.faces = _read_obj()
         for t, k in targets.items():
             for l in open(os.path.join(SRC, t + ".target")):
@@ -67,11 +67,11 @@ class Body:
                     ax = across
                     if f == 1:   # the thumb closes over the others
                         d = B["finger3-1." + X][0] - B["wrist." + X][0]
-                        ax = -d / np.linalg.norm(d) * 0.55 + across * 0.8
+                        ax = -d / np.linalg.norm(d) * across_palm[0] + across * across_palm[1]
                         ax /= np.linalg.norm(ax)
                     chain = ["finger%d-%d.%s" % (f, k, X) for k in (1, 2, 3)]
                     for k, name in enumerate(chain):
-                        R = np.array(Matrix.Rotation(math.radians(curl[k] * (0.55 if f == 1 else 1.0)) * s, 3, Vector(ax)))
+                        R = np.array(Matrix.Rotation(math.radians(curl[k] * (thumb if f == 1 else 1.0)) * s, 3, Vector(ax)))
                         o = B[name][0].copy()
                         w = np.zeros(n)
                         for m in chain[k:]:

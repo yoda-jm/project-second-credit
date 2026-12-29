@@ -61,7 +61,7 @@ nt.links.new(ramp.outputs["Color"], b.inputs["Base Color"])
 tile.data.materials.append(tm)
 
 # Gem: brilliant cut from the game's diamond model
-bpy.ops.wm.obj_import(filepath="godot/games/glimmerdeep/art/models/diamond.obj", forward_axis="NEGATIVE_Z", up_axis="Y")
+bpy.ops.import_scene.gltf(filepath="godot/games/glimmerdeep/art/models/gem.glb")
 gem = bpy.context.selected_objects[0]
 dims = max(gem.dimensions)
 gem.scale = [1.25 / dims] * 3

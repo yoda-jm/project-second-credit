@@ -12,6 +12,11 @@ Second Credit stands on the work of many people. Everything below is free and op
   thousands of caves alive.
 - The original *Boulder Dash* (1984) by Peter Liepa and Chris Gray, First Star Software, which inspired it.
   None of its code, graphics, sounds or caves are in this repo.
+- Published under CC BY 4.0, found through the Objaverse mirror of Sketchfab, then thinned and lit by us
+  (`tools/blender/glimmerdeep_scans.py`): "Mining trolley" and "Miners helmet with carbide lamp" by shannen_art, "Animated Flying
+  Fluttering Butterfly Loop" by LasquetiSpice (recoloured), "Firefly" by 1catalogue.
+- Boulders, stones, spade, lantern, soil, rock, bricks, iron, cloth and the cellar's light are Poly Haven scans (CC0); the miner is a
+  MakeHuman body (CC0) dressed by `tools/blender/glimmerdeep_miner.py`. Full list: `godot/games/glimmerdeep/art/textures/README.md`.
 
 ## Game 2 (Bastion Coast, working title)
 
@@ -128,8 +133,11 @@ Second Credit stands on the work of many people. Everything below is free and op
 - Inspired by *Pac-Man* (Namco, 1980) and the spirit of its *Championship Edition*. None of its code, graphics,
   sounds, music, mazes or characters are in this repo: our hero, our lantern spirits and their temperaments, our
   mazes and our sounds are original.
-- Characters and maze pieces are built by `tools/blender/nightbite_characters.py` and `nightbite_models.py`; sound
+- The bulbs, sockets and glass creatures are built by `tools/blender/nightbite_models.py`, the neon tubes by the game itself; sound
   effects and both music loops are synthesised by `tools/audio/`.
+- The photographed bricks, painted steel, street at night, wall lamp, breaker box, cables, pipe and hose come from Poly Haven, the iron
+  and scratches from ambientCG (all CC0 1.0), prepared by `tools/art_nightbite_textures.py` and `tools/blender/nightbite_scans.py`; the
+  full list is in `godot/games/nightbite/art/textures/README.md`.
 
 ## Game 13 (Prism Breaker, working title)
 
@@ -252,10 +260,13 @@ Second Credit stands on the work of many people. Everything below is free and op
 ## Game 27 (Marble Drift, working title)
 
 - Inspired by *Marble Madness* (Atari Games, 1984). None of its code, graphics, sounds, music or courses are in this
-  repo: the courses (made by `tools/marble_courses.py`), the steelie, the hoppers, the skies and the music are our own.
-- Models by `tools/blender/marbledrift_models.py`; skies and course surfaces written as shaders and code
-  (`godot/games/marbledrift/view3d/drift_sky.gd`, `shaders/`); sound effects and music by
-  `tools/audio/marbledrift_sfx.py` and `marbledrift_music.py`.
+  repo: the courses (made by `tools/marble_courses.py`), the marbles, the hoppers and the music are our own.
+- Models by `tools/blender/marbledrift_models.py`; the course and the glass and steel marbles are shaders of ours
+  (`godot/games/marbledrift/shaders/`); sound effects and music by `tools/audio/marbledrift_sfx.py` and
+  `marbledrift_music.py`.
+- Photographed veneers, cork, floors, surroundings and the objects standing round the courses come from Poly Haven and
+  ambientCG (all CC0 1.0), prepared by `tools/art_marbledrift_textures.py` and `tools/blender/marbledrift_scans.py`; the
+  full list is in `godot/games/marbledrift/art/textures/README.md`.
 
 ## Game 28 (Fuseflight, working title)
 

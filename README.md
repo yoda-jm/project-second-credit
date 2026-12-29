@@ -17,8 +17,8 @@ and Tetris Effect.
 > Status: thirty-five games are playable, in 3D with sound
 > and music, from **Glimmerdeep** (game 1) to **Four Torches** (game 35), all working titles. Download a build above, or run `tools/fetch-tools.sh`, then `.tools/bin/godot --path godot`.
 >
-> Eight of them have a newer, photographic look made from scanned materials: **Bastion Coast**, **Brassflow**, **Crate Keeper**, **Relic Run**,
-> **Lantern Links**, **Tinplate Turbo**, **Whisker Alley** and **Frostpeak Games**.
+> Eleven of them have a newer, photographic look made from scanned materials: **Glimmerdeep**, **Bastion Coast**, **Brassflow**, **Crate Keeper**, **Relic Run**,
+> **Lantern Links**, **Tinplate Turbo**, **Whisker Alley**, **Frostpeak Games**, **Marble Drift** and **Nightbite**.
 >
 > The macOS build is not notarised: right-click the app and choose Open the first time.
 
@@ -40,7 +40,7 @@ Games 1 to 8 are the ladder that built the stack; games 9 onwards follow the cat
 | 9 | Bomberman (1983): **Blastyard** | Party battle for 1-4 players with bots, solo stages, sudden death |
 | 10 | Lode Runner (1983): **Ingot Run** | Digging, guard hunting by shortest path, the free remakes' level format |
 | 11 | Sokoban (1982): **Crate Keeper** | Puzzle solver for our levels, undo/redo, the standard .xsb format |
-| 12 | Pac-Man (1980): **Nightbite** | Maze chase with four spirit temperaments, neon look |
+| 12 | Pac-Man (1980): **Nightbite** | Maze chase with four spirit temperaments, on a real neon sign: glass tubes on a brick wall, bulbs that go out as they are eaten |
 | 13 | Arkanoid (1986): **Prism Breaker** | Ball physics, capsules, a 3D neon arena; LBreakout2 level sets |
 | 14 | Qix (1981): **Inkstorm** | Territory claiming with flood fill, a relief shader rising as land is claimed |
 | 15 | Lemmings (1991): **Mossfolk** | Destructible pixel terrain as 3D rock, eight skills, recorded solutions |
@@ -55,7 +55,7 @@ Games 1 to 8 are the ladder that built the stack; games 9 onwards follow the cat
 | 24 | Blobby Volley (2000): **Jelly Spike** | Jelly-blob beach volleyball, a CPU that reads the ball, two players on one keyboard, a beach from noon to a moonlit luau |
 | 25 | Space Invaders (1978): **Nova Wardens** | The marching fleet (a ripple that quickens), eroding voxel shields, the mothership, a night coast whose alarm rises as the fleet descends |
 | 26 | Mini-Putt (1987), Zany Golf (1988): **Lantern Links** | Nine holes of mini-golf in a lantern garden from golden hour into the night: a windmill, a loop, a jump, glass pipes, bumpers; 1-4 players with CPU seats |
-| 27 | Marble Madness (1984): **Marble Drift** | A glass marble racing the clock down six floating courses: slopes, drops that shatter it, glass and rough floors, acid, a steelie and hoppers, a sky per course |
+| 27 | Marble Madness (1984): **Marble Drift** | A glass marble racing the clock down six courses: inlaid wooden slopes, drops that shatter it, glass and cork floors, acid, a steelie and hoppers, a real place round each course |
 | 28 | Bomb Jack (1984): **Fuseflight** | Leap and glide over five festival stages at night collecting fireworks, the lit fuse in order for double, walkers that take wing, the power star |
 | 29 | Pipe Mania (1989): **Brassflow** | Lead the glow from the boiler to the engine with brass pipe, in a steam workshop at night: pieces to turn, blocked cells, crosses for loops, fast flow |
 | 30 | Scorched Earth (1991): **Ridgefire** | Turn-based artillery for 2-4 tanks on ground that blasts carve and slump, wind, a weapon shop, a new landscape each round |

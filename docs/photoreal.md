@@ -1,7 +1,7 @@
 # The photographic look
 
-Eight games are rebuilt this way: Bastion Coast, Brassflow, Crate Keeper, Relic Run, Lantern Links, Tinplate Turbo, Whisker Alley
-and Frostpeak Games. The rules, levels
+Eleven games are rebuilt this way: Glimmerdeep, Bastion Coast, Brassflow, Crate Keeper, Relic Run, Lantern Links, Tinplate Turbo,
+Whisker Alley, Frostpeak Games, Marble Drift and Nightbite. The rules, levels
 and controls did not change; only what you see did.
 
 ## How it is made
@@ -36,6 +36,9 @@ Scores of the fourth critic, out of 10 (10 passes for a photograph):
 | Tinplate Turbo | 5.5 | 6.5 | Trees, canyon sand |
 | Bastion Coast | 5 | 6 | Level turf seen from above, trees, sails |
 
+Glimmerdeep got a single score for all its pictures: 5.5, 5.5, 5.5, then 6 from the fourth critic. Its weakest part is the miner's head.
+Marble Drift, seen from above and close up, by its four critics: 5 and 6, 5.5 and 6, 5 and 5.5, then 5.5 and 6.5. Its weakest part is the board's edge.
+Nightbite, the same way: 5.5 and 3.5, 5.5 and 4, 6 and 5, then 6 and 5. Its weakest part is the scanned things on the wall, soft beside the sign.
 Frostpeak Games was scored by event instead (before, fourth critic): speed skating 3, 5; ski jump 3, 5; biathlon 2.5, 5; bobsled 3, 6.
 Its weakest part is people seen close up, then bare snow.
 
@@ -48,7 +51,8 @@ the script that gives them their scanned surfaces; the launcher loads them on a 
 
 - 16.6 ms a frame at 1080p on the development GPU (`godot/tools/perf/perf_probe.tscn`), about 40 MB a pack.
 - Signs of play come first: an oil slick or a goal must be seen at a glance, even if a real one would not be.
-- Check the Compatibility renderer too: the web build uses it.
+- Check the Compatibility renderer too: the web build uses it. It hands colours over as they show on screen, not as light: a shader
+  that divides or multiplies by constants needs the `LIN` and `OUT` macros of the Glimmerdeep shaders, or it comes out washed or black.
 
 ## Learned on the way
 
@@ -84,8 +88,32 @@ the script that gives them their scanned surfaces; the launcher loads them on a 
 - Cut cloth by what it follows (its bone weights), not by where it is: a wide coat's hips were taken for its sleeves, and its hem tore.
 - Clothes need room: coats swelled 3 cm off the body looked painted on, 5 cm with a flared hem looks like down.
 - MakeHuman's base mesh and weights (CC0) on our own skeleton (`mh_body.py`) beat every body we modelled.
+- Clothes swelled off a body look inflated whatever noise is added. What worked: let them fall on it with Blender's cloth simulation,
+  cut 7 to 10% too long and held at the shoulders, waist and cuffs (`drape()` in `glimmerdeep_miner.py`). The folds then
+  follow every pose. Afterwards tuck the shirt under what covers it, or it comes through.
+- Ground that is dug: one fine sheet pushed back and forth by a small map, one texel a cell (`glimmerdeep/shaders/earth.gdshader`).
+  Read the map with a blurred cloud for its edges, or they look like the teeth of a comb.
+- Cut stones are followed ray by ray in the shader (`gem.gdshader`). Keep what their skin mirrors dim, or facets turn to white paper.
+- What is built for a last scene must be loaded with the level (`GlimmerFinale.warm()`), or the cut to it stutters.
 
 ## Clips and cards
 
 On the capture scene, `--from=N` saves only the end of a demo, `--jpg=1` writes the frames much faster and `--nohud=1` hides the HUD. Cards are 480 x 360 PNG
 (`godot/core/ui/cards/`), site posters 960 x 540 JPEG and loops 12 s of 960 x 540 VP9 at 30 fps (`site/media/`).
+- A small glass ball is a shader, not a model (`marbledrift/shaders/marble.gdshader`): bend the ray in, bend it out, and look up
+  what it meets on the course's own map and in the photograph of the place. What it shows must match the floor beside it square
+  for square: one wrong chequer inside made the whole ball look false until the third critic traced it.
+- When the map of the level is a texture, shadows, caustics and mirror images of a few balls can be worked out in the floor's shader. They are
+  sharp where they touch and cost almost nothing.
+- A pattern laid from above stretches on slopes: cut it along the slope.
+- Haze on dark varnish is too much specular from an even sky. Lower SPECULAR before touching the roughness.
+- A toy on a real floor needs its own shadow in view: raise the main light until it falls in the picture.
+- A game whose look was already glowing lines asks "what real thing glows like that?" before anything else: Nightbite's maze became a
+  neon sign, and glass, brass and brick did the rest. The first pictures were already believable.
+- Neon: a line of light h above a sheet lights it as h² / (h² + d²). `nightbite/view3d/neon.gd` adds up blurred copies of the tubes in the
+  right shares to get it, once per maze. Any other fall-off reads as a glow drawn by an image editor.
+- A tube is gas inside glass: colour at its edge, near white in its middle only, a dark thin wall, black paint at both ends.
+- A sharp cut in a shader (a light that stops counting past a plane, a cell or a distance) shows on glass as a hard contour: fade it.
+- Keep the reflection of the surroundings very blurred on painted metal. Bright windows broken up by a bump map look like peeling paint.
+- What glows needs something inside it to look at: a wound filament on two posts, worked out in the shader, did more for the hero
+  than all changes to its glass.
