@@ -12,7 +12,6 @@ void fragment() {
 	ALBEDO = c;
 	ROUGHNESS = mix(0.42, 0.78, b * 0.5 + pore * 0.5);
 	SPECULAR = 0.42;
-	SSS_STRENGTH = 0.12;
+	SSS_STRENGTH = 0.05;
 	NORMAL = normalize(NORMAL + vec3(b - 0.5, texture(t_cloud, UV * 23.0 + 0.5).r - 0.5, 0.0) * 0.22);
-	BACKLIGHT = vec3(0.1, 0.025, 0.012);
 }

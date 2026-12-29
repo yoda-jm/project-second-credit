@@ -26,11 +26,11 @@ void fragment() {
 	float cl = texture(t_cloud, r.xy * 1.3 + r.z).r;
 	float cf = texture(t_cloud, r.xy * 4.1 + r.z * 2.0 + 0.3).r;
 	vec3 col = t / mean * tint;
-	float worn = clamp((cf - 0.45) * 2.0 + fold * 0.5 - 0.2, 0.0, 1.0) * fade;
+	float worn = clamp((cf - 0.5) * 0.9 + fold * 0.5, 0.0, 1.0) * fade;
 	col = mix(col, vec3(dot(col, vec3(0.33))) * 1.7 + tint * 0.5, worn * 0.7);
 	float knee = exp(-pow((r.y - 0.49 + (cl - 0.5) * 0.2) / 0.075, 2.0)) * smoothstep(0.02, -0.05, r.z);
 	float hem = smoothstep(0.34, 0.1, r.y + (cl - 0.5) * 0.3);
-	float dirt = clamp((knee * 0.9 + hem * 0.9 + smoothstep(0.55, 0.75, cl) * 0.35) * (0.1 + 1.3 * cf) , 0.0, 1.0) * mud;
+	float dirt = clamp((knee * 1.1 + hem * 1.2 + 0.22) * (0.25 + 1.0 * cf * cf) , 0.0, 1.0) * mud;
 	col = mix(col, mud_col * (0.6 + 0.8 * cf), dirt);
 	ALBEDO = col;
 	vec3 N = normalize(NORMAL);

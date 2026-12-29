@@ -1,9 +1,9 @@
 shader_type spatial;
-render_mode cull_disabled, depth_prepass_alpha;
+render_mode cull_disabled, depth_prepass_alpha, alpha_to_coverage;
 // Beard and hair in layers (UV2.y: 0 at the skin, 1 at the tips): each keeps fewer and thinner hairs than the one below,
 // and they thin out toward the cheek (UV2.x: 0 at the edge).
-uniform vec3 dark : source_color = vec3(0.13, 0.1, 0.08);
-uniform vec3 pale : source_color = vec3(0.55, 0.48, 0.42);
+uniform vec3 dark : source_color = vec3(0.2, 0.15, 0.115);
+uniform vec3 pale : source_color = vec3(0.58, 0.5, 0.43);
 varying vec3 p;
 void vertex() { p = VERTEX; }
 float h(vec2 x) { return fract(sin(dot(x, vec2(127.1, 311.7))) * 43758.5); }
@@ -23,9 +23,14 @@ void fragment() {
 	float layer = UV2.y;
 	float edge = UV2.x;
 	float keep = smoothstep(0.0, 0.5, s.x - layer * 0.55 - (1.0 - edge) * 0.75 + (layer < 0.1 ? 0.75 * edge : 0.0));
+	float far = clamp(fwidth(ang) * 90.0, 0.0, 1.0);      // from afar the hairs run together
+	keep = mix(keep, smoothstep(0.15, 0.75, edge) * mix(1.0, 0.45, layer), far);
+	s.y = mix(s.y, 0.5, far * 0.7);
 	float shade = mix(0.45, 1.25, layer);
 	ALBEDO = mix(dark, pale, s.y * s.y * 0.8) * shade;
 	ALPHA = keep;
+	ALPHA_ANTIALIASING_EDGE = 0.3;
+	ALPHA_TEXTURE_COORDINATE = vec2(ang * 260.0, p.y * 60.0);
 	NORMAL = normalize(NORMAL + vec3((s.y - 0.5) * 0.7, 0.0, 0.0));
 	ROUGHNESS = 0.55;
 	SPECULAR = 0.25;

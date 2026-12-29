@@ -13,7 +13,7 @@ varying vec3 wn;
 void vertex() { p = VERTEX; wn = NORMAL; }
 void fragment() {
 	vec3 w = pow(abs(normalize(wn)), vec3(4.0)); w /= w.x + w.y + w.z;
-	vec2 a = p.xy * 0.42, b = p.zy * 0.42, c = p.xz * 0.42;
+	vec2 a = p.xy * 0.7, b = p.zy * 0.7, c = p.xz * 0.7;
 	vec3 r = texture(t_rock, a).rgb * w.z + texture(t_rock, b).rgb * w.x + texture(t_rock, c).rgb * w.y;
 	vec3 rn = texture(t_rock_n, a).rgb * w.z + texture(t_rock_n, b).rgb * w.x + texture(t_rock_n, c).rgb * w.y;
 	vec3 g = texture(t_grit, p.xz * 0.6).rgb, gn = texture(t_grit_n, p.xz * 0.6).rgb;

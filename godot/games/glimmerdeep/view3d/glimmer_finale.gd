@@ -178,7 +178,7 @@ func _trolley() -> void:
 	mm.use_colors = true
 	mm.mesh = _gem
 	var spots: Array[Vector3] = []        # side by side, as stones settle: none through another
-	var step := SIZE * 1.95
+	var step := SIZE * 1.72
 	var row := 0
 	var z := -_bin.z + SIZE
 	while z < _bin.z - SIZE * 0.6:
@@ -194,7 +194,7 @@ func _trolley() -> void:
 		if _rng.randf() < 0.25:
 			lean = lean * Basis(Vector3.RIGHT, PI)
 		mm.set_instance_transform(i, Transform3D(lean.scaled(Vector3.ONE * SIZE * _rng.randf_range(0.72, 1.12)), spots[i]))
-		mm.set_instance_color(i, Color(1, 1, 1, _rng.randf_range(0.45, 0.85)))      # those below get less light
+		mm.set_instance_color(i, Color(_rng.randf_range(0.75, 1.0), 0.95, _rng.randf_range(0.88, 1.0), _rng.randf_range(0.4, 0.85)))      # those below get less light
 	var bed := MultiMeshInstance3D.new()
 	bed.multimesh = mm
 	bed.material_override = _gem_mat
@@ -220,7 +220,8 @@ func _people() -> void:
 	_light.omni_attenuation = 0.8
 	_light.light_size = 0.03
 	_light.shadow_enabled = true
-	_light.shadow_bias = 0.03
+	_light.shadow_bias = 0.05
+	_light.shadow_normal_bias = 3.0
 	add_child(_light)
 	var back := SpotLight3D.new()       # daylight from the mouth of the gallery, far behind
 	back.light_color = Color(0.62, 0.75, 1.0)
@@ -228,9 +229,17 @@ func _people() -> void:
 	back.spot_range = 12.0
 	back.spot_angle = 38.0
 	back.shadow_enabled = true
+	back.shadow_bias = 0.06
+	back.shadow_normal_bias = 3.0
 	back.position = Vector3(5.6, 2.3, 0.6)
 	add_child(back)
 	back.look_at_from_position(back.position + FAR, Vector3(0, 0.8, -0.2) + FAR)
+	var glint := OmniLight3D.new()      # what the gems throw back up at his face
+	glint.light_color = Color(0.7, 0.88, 1.0)
+	glint.light_energy = 0.55
+	glint.omni_range = 1.6
+	glint.position = Vector3(-0.75, 1.32, 0.35)
+	add_child(glint)
 	var spare := _load("helmet", 0.34)
 	(spare[0] as Node3D).position = Vector3(1.32, 0.02, 0.75)
 	(spare[0] as Node3D).rotation = Vector3(0.0, -0.7, 0.12)

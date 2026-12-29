@@ -29,10 +29,21 @@ def person(sk):
     arms = np.isin(bone, ["arm.L", "arm.R", "forearm.L", "forearm.R", "clavicle.L", "clavicle.R"])
     legs = np.isin(bone, ["thigh.L", "thigh.R", "shin.L", "shin.R", "hips", "spine", "chest"])
     crease = lambda p, k=1.0: k * (0.013 * noise.noise(Vector((p.x * 8, p.y * 8, p.z * 19)) + seed) * f(p) + 0.005 * noise.noise(p * 13 + seed))
+    def finer(o):      # enough points for real folds
+        bpy.context.view_layer.objects.active = o
+        m = o.modifiers.new("s", "SUBSURF"); m.levels = 1
+        bpy.ops.object.modifier_apply(modifier="s")
+    def pleats(p, k, long=(0, 0, 1)):
+        """Folds where the cloth is squeezed: ridges across the limb, sharp on top and soft below, never straight."""
+        q = p + noise.noise_vector(p * 7 + seed) * 0.035
+        r = 1.0 - abs(noise.noise(Vector((q.x * 6, q.y * 6, q.z * 24)) + seed)) * 2.4
+        t = 1.0 - abs(noise.noise(Vector((q.x * 15, q.y * 11, q.z * 9)) - seed)) * 2.6
+        return k * (0.011 * max(r, -0.6) * (0.25 + f(p)) + 0.005 * max(t, -0.6))
     # the shirt, sleeves rolled above the elbow
     s = b.mesh("shirt", ~head & ~foot & ~hand & (V[:, 2] > 0.95) & (V[:, 2] < 1.56), linen)
     D._soften(s, 5, lambda p: p.z < 1.45)
-    D._swell(s, lambda p: 0.012 + crease(p, 1.3))
+    finer(s)
+    D._swell(s, lambda p: 0.012 + (crease(p, 1.0) + pleats(p, 1.0)) * (1.0 if abs(p.x) > 0.19 else 0.35 + 0.65 * smoothstep(1.14, 1.26, p.z)))
     arm_of = D.on_arm(s)
     from mathutils.kdtree import KDTree
     kd = KDTree(len(arm_of))
@@ -52,7 +63,7 @@ def person(sk):
     bm.to_mesh(s.data); bm.free()
     D._rest_uv(s, f)
     for X, sg in (("L", 1), ("R", -1)):      # the rolls
-        for r, up in ((0.011, 0.0), (0.012, 0.02)):
+        for r, up in ((0.008, 0.0), (0.012, 0.02)):
             D._hem(s, r, linen, "~arm." + X, lambda p: p.x * sg > 0.195 and elbow - 0.06 < p.z < elbow + 0.04, ell=(1.6, 0.8))
             break
     D._hem(s, 0.006, linen, "~body", lambda p: p.z > 1.42)
@@ -60,7 +71,13 @@ def person(sk):
     t = b.mesh("dungarees", legs | (np.isin(bone, ["clavicle.L", "clavicle.R"]) & (V[:, 2] < 1.4)), denim)
     D._still(t)
     D._soften(t, 6)
-    D._swell(t, lambda p: (0.024 if p.z < 0.9 else 0.021 if p.z < 1.02 else 0.022) + 0.014 * smoothstep(0.45, 0.2, p.z) + crease(p, 1.5 if p.z < 1.0 else 0.5))
+    finer(t)
+    D._swell(t, lambda p: pleats(p, 1.25 if p.z < 1.02 else 0.4) + (0.034 if p.z < 0.9 else 0.034 if p.z < 1.02 else 0.03) + 0.014 * smoothstep(0.45, 0.2, p.z) + crease(p, 1.5 if p.z < 1.0 else 0.5))
+    side = {g.index: (1 if g.name.endswith(".L") else -1) for g in t.vertex_groups if g.name[:5] in ("thigh", "shin.", "foot.")}
+    for v in t.data.vertices:                # wide legs, but each on its own side
+        k = max(v.groups, key=lambda g: g.weight).group if v.groups else -1
+        if v.co.z < 0.76 and k in side:
+            v.co.x = side[k] * max(v.co.x * side[k], 0.007 + 0.024 * smoothstep(0.5, 0.25, v.co.z))
     def bib(p):
         front = p.y < 0.0
         top = 1.315 if front else 1.14

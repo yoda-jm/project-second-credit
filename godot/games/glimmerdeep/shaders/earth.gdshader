@@ -65,7 +65,7 @@ void fragment() {
 	vec3 n = normalize(wn);
 	float w = pow(clamp(n.z, 0.0, 1.0), 3.0);                 // how much the surface faces us
 	vec2 uf = wp.xy * 0.2;
-	vec2 us = (abs(n.x) > abs(n.y) ? wp.zy : wp.xz) * 0.24;   // the walls of a tunnel
+	vec2 us = (abs(n.x) > abs(n.y) ? wp.zy : wp.xz) * 0.42;   // the walls of a tunnel
 	vec2 dx = abs(n.x) > abs(n.y) ? dFdx(wp.zy) : dFdx(wp.xz);
 	vec2 dy = abs(n.x) > abs(n.y) ? dFdy(wp.zy) : dFdy(wp.xz);
 	float cl = texture(t_cloud, wp.xy * 0.07).r;
@@ -79,8 +79,8 @@ void fragment() {
 	vec3 g_n = texture(t_grit_n, wp.xy * 0.33 + 0.21).rgb * 2.0 - 1.0;
 	vec3 r = texture(t_rock, wp.xy * 0.13).rgb;
 	vec3 r_n = texture(t_rock_n, wp.xy * 0.13).rgb * 2.0 - 1.0;
-	vec3 s = textureGrad(t_soil, us, dx * 0.24, dy * 0.24).rgb;
-	vec3 s_n = textureGrad(t_soil_n, us, dx * 0.24, dy * 0.24).rgb * 2.0 - 1.0;
+	vec3 s = textureGrad(t_soil, us, dx * 0.42, dy * 0.42).rgb;
+	vec3 s_n = textureGrad(t_soil_n, us, dx * 0.42, dy * 0.42).rgb * 2.0 - 1.0;
 
 	// everything brought to the same middle brightness, then given the cave's colours
 	soil = soil / vec3(0.2, 0.09, 0.05);
@@ -88,7 +88,8 @@ void fragment() {
 	vec3 g1 = g / vec3(0.13, 0.11, 0.08);
 	vec3 r1 = r / vec3(0.24, 0.16, 0.1);
 	soil = mix(vec3(dot(soil, vec3(0.34, 0.36, 0.3))), soil, 0.6);
-	s = mix(vec3(dot(s, vec3(0.34, 0.36, 0.3))), s, 0.6);
+	s = mix(vec3(dot(s, vec3(0.34, 0.36, 0.3))), s, 0.75);
+	s *= 0.7 + 0.6 * texture(t_cloud, us * 1.7).r;      // torn by the spade: lumps and hollows
 	float stony = smoothstep(0.62 - grit * 0.45, 0.8 - grit * 0.3, bed * 0.3 + cf * 0.42 + cl * 0.42);
 	vec3 front = mix(soil * soil_tint, g1 * mix(soil_tint, vec3(0.26, 0.24, 0.22), 0.45), stony);
 	vec3 front_n = mix(soil_n * vec3(1.5, 1.5, 1.0), g_n * vec3(1.3, 1.3, 1.0), stony);
@@ -104,7 +105,7 @@ void fragment() {
 	vec3 nn = n;
 	nn.xy += front_n.xy * w;
 	vec3 side = abs(n.x) > abs(n.y) ? vec3(0.0, s_n.y, s_n.x) : vec3(s_n.x, 0.0, s_n.y);
-	nn += side * (1.0 - w) * 1.3;
+	nn += side * (1.0 - w) * 2.2;
 	nn = normalize(nn);
 
 	// deep in a tunnel, close to its sides, little light comes in

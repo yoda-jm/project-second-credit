@@ -10,6 +10,7 @@ uniform vec3 key_dir = vec3(-0.45, 0.62, 0.64);
 uniform vec3 key_col : source_color = vec3(1.0, 0.95, 0.86);
 uniform vec3 lamp_pos = vec3(0.0);
 uniform vec3 lamp_col : source_color = vec3(1.0, 0.8, 0.5);
+uniform float mirror = 0.3;       // how bright what its skin reflects is: the dark of the cave, more than the lit room
 uniform int bounces = 6;
 
 varying vec3 op;
@@ -81,8 +82,8 @@ void fragment() {
 	if (dot(n, d) > 0.0) { n = -n; }
 	vec3 lamp = lamp_pos - centre;
 	float c0 = clamp(-dot(n, d), 0.0, 1.0);
-	float fr = 0.172 + 0.828 * pow(1.0 - c0, 5.0);
-	vec3 col = sky(reflect(d, n), lamp) * fr;
+	float fr = 0.172 + 0.6 * pow(1.0 - c0, 5.0);
+	vec3 col = min(sky(reflect(d, n), lamp), vec3(2.5)) * fr * mirror;
 	vec3 left = vec3(1.0 - fr);
 	d = refract(d, n, 1.0 / IOR);
 	vec3 absorb = -log(max(body * inst.rgb, vec3(0.02)));

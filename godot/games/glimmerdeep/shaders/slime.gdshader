@@ -17,14 +17,15 @@ float height(vec2 p, out float occ) {
 	for (int i = 0; i < 2; i++) {        // swollen vesicles, each breathing in its own time
 		vec2 g = p * (i == 0 ? 2.3 : 4.7) + float(i) * 3.7;
 		vec2 c = floor(g);
-		float best = 1.0;
+		float near = 0.0;
 		for (int y = -1; y <= 1; y++) { for (int x = -1; x <= 1; x++) {
 			vec2 o = c + vec2(float(x), float(y));
 			vec2 h = fract(sin(vec2(dot(o, vec2(12.99, 78.2)), dot(o, vec2(39.3, 11.1)))) * 4375.5);
 			float beat = 0.85 + 0.15 * sin(TIME * (1.0 + h.x) * 1.4 + h.y * 6.28);
-			best = min(best, length(g - o - 0.2 - 0.6 * h) / beat);
+			vec2 r = (g - o - 0.2 - 0.6 * h) / beat;
+			near += exp(-dot(r, r) * 5.0);
 		} }
-		cells += sqrt(max(1.0 - best * best, 0.0)) * (i == 0 ? 0.2 : 0.07);
+		cells += min(near, 1.6) * (i == 0 ? 0.16 : 0.05);
 	}
 	return -0.55 + s * (0.72 + cells);
 }

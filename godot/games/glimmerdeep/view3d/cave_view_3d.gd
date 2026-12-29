@@ -540,7 +540,7 @@ func _read_cave(engine: CaveEngine, fresh := false) -> void:
 				if kind == Kind.DIRT:
 					v = 1.0
 				elif kind in WALLS or kind == Kind.OTHER:
-					v = 0.5
+					v = 0.66 if kind == Kind.STEEL else 0.52
 				elif kind == Kind.AMOEBA:
 					v = 0.12
 				var texel := (i / engine.w + MARGIN.y) * tw + i % engine.w + MARGIN.x
@@ -640,13 +640,13 @@ func _process(delta: float) -> void:
 				var rest := Basis(Vector3(_hash(id, 1.0) - 0.5, 1.0, _hash(id, 2.0) - 0.5).normalized(), _hash(id, 3.0) * TAU)
 				var tone := 0.62 + 0.42 * _hash(id, 4.0)
 				pos.y += hop
-				_add("boulder_%d" % (id % BOULDERS), Transform3D((Basis(Vector3.BACK, roll) * rest).scaled(Vector3.ONE * (0.9 + 0.14 * _hash(id, 6.0))), pos), Color(tone, tone, tone))
+				_add("boulder_%d" % (id % BOULDERS), Transform3D((Basis(Vector3.BACK, roll) * rest).scaled(Vector3.ONE * (0.86 + 0.19 * _hash(id, 6.0))), pos), Color(tone, tone, tone))
 			Kind.DIAMOND:
 				var id := _id_at(i)
 				var turn := _time * 0.9 + id * 2.4
 				var b := Basis(Vector3.RIGHT, 0.62) * Basis(Vector3.BACK, 0.16 * sin(id * 1.7)) * Basis(Vector3.UP, turn) * Basis.from_scale(Vector3.ONE * 0.4)
 				pos.y += hop + 0.1
-				_add("gem", Transform3D(b, pos + Vector3(0, 0, 0.12)), Color.WHITE)
+				_add("gem", Transform3D(b, pos + Vector3(0, 0, 0.12)), Color(0.8 + 0.2 * _hash(id, 7.0), 0.95, 0.9 + 0.1 * _hash(id, 8.0)))
 			Kind.FIREFLY, Kind.BUTTERFLY:
 				var fly := "firefly" if kind == Kind.FIREFLY else "butterfly"
 				var seed_ := _hash(_id_at(i), 5.0)
@@ -755,7 +755,7 @@ func _draw_walls(engine: CaveEngine) -> void:
 					_brick_cell(x, y, wall, w, h)
 				3:
 					var turn := (int(_hash(x, y) * 4.0)) * PI * 0.5
-					_add("iron", Transform3D(Basis(Vector3.BACK, turn), Vector3(x, -y, 0)), Color.WHITE)
+					_add("iron", Transform3D(Basis.from_euler(Vector3((_hash(y, x) - 0.5) * 0.05, (_hash(x, y + 9.0) - 0.5) * 0.05, turn + (_hash(x + 5.0, y) - 0.5) * 0.02)), Vector3(x, -y, -0.03 * _hash(y + 3.0, x))), Color.WHITE)
 	for n in _counts:
 		if (n as String).begins_with("brick") or (n as String).begins_with("half") or n in ["mortar", "iron"]:
 			(_mm[n] as MultiMeshInstance3D).multimesh.visible_instance_count = _counts[n]
@@ -793,7 +793,7 @@ func _brick_cell(x: int, y: int, wall: PackedByteArray, w: int, h: int) -> void:
 	var left: bool = solid.call(x - 1, y)
 	var right: bool = solid.call(x + 1, y)
 	var magic := 1.0 if wall[y * w + x] == 2 else 0.0
-	_add("mortar", Transform3D(Basis.from_scale(Vector3(1.0 if left and right else 0.97, 0.965, 0.955)), Vector3(x + (0.0 if left == right else (0.012 if right else -0.012)), -y, 0)), Color.WHITE)
+	_add("mortar", Transform3D(Basis.from_scale(Vector3(1.0 if left and right else 0.97, 0.965, 0.9)), Vector3(x + (0.0 if left == right else (0.012 if right else -0.012)), -y, 0)), Color.WHITE)
 	var behind: bool = not solid.call(x, y - 1) or not left or not right     # the second row shows from above and from the sides
 	for r in 5:
 		var py := -y + 0.4 - r * 0.2
@@ -809,8 +809,8 @@ func _brick_cell(x: int, y: int, wall: PackedByteArray, w: int, h: int) -> void:
 				var px: float = x + s[0]
 				var a := _hash(px * 7.3 + row * 3.0, py * 9.1)
 				var b := _hash(py * 5.7, px * 3.3 + row)
-				var jut := (a - 0.5) * 0.035 + (0.03 if b > 0.93 else 0.0)
-				var xf := Transform3D(Basis.from_euler(Vector3((b - 0.5) * 0.03, (a - 0.5) * 0.05, (_hash(a, b) - 0.5) * 0.03)), Vector3(px, py, 0.25 - row * 0.5 + jut))
+				var jut := (a - 0.5) * 0.05 + (0.03 if b > 0.93 else 0.0)
+				var xf := Transform3D(Basis.from_euler(Vector3((b - 0.5) * 0.06, (a - 0.5) * 0.08, (_hash(a, b) - 0.5) * 0.06)), Vector3(px, py, 0.25 - row * 0.5 + jut))
 				var n := "brick_%d" % (int(a * 91.0) % 3) if s[1] else "half_%d" % (int(a * 91.0) % 2)
 				_add(n, xf, Color.WHITE, Color(int(b * 31.99), 0.7 + 0.55 * a, int(a * 37.0) % 4, magic))
 

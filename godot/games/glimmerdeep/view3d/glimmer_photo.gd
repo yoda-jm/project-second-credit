@@ -24,7 +24,7 @@ const SCANS := {
 	"boulder_2": {"gain": 0.72, "saturation": 0.8, "tint": Color(0.93, 0.93, 0.95), "dust": 0.45, "bump": 1.3, "grain": 0.9, "grain_scale": 0.9},
 	"boulder_3": {"gain": 1.5, "saturation": 0.25, "tint": Color(0.98, 0.96, 0.94), "dust": 0.45, "bump": 1.2},
 	"pebble": {"gain": 0.8, "saturation": 0.6, "dust": 0.35},
-	"shovel": {"metal": 1.0}, "lantern": {"metal": 1.0, "gain": 1.1}, "trolley": {"metal": 1.0, "dust": 0.25, "gain": 1.25, "grain": 0.85, "grain_scale": 1.6}, "trolley1": {"metal": 1.0, "dust": 0.15},
+	"shovel": {"metal": 1.0}, "lantern": {"metal": 1.0, "gain": 1.1}, "trolley": {"metal": 1.0, "dust": 0.25, "gain": 1.35, "grain": 0.6, "grain_scale": 1.6}, "trolley1": {"metal": 1.0, "dust": 0.15},
 	"trolley2": {"metal": 1.0, "dust": 0.15}, "helmet": {"metal": 1.0}, "helmet1": {"metal": 1.0},
 }
 
@@ -153,7 +153,7 @@ static func material_for(src: Material, mask: String) -> Material:
 	if CLOTH.has(n):
 		return cloth(n)
 	if n == "rail_top":
-		return _plain(Color(0.6, 0.58, 0.56), 0.28, 1.0)
+		return _plain(Color(0.86, 0.83, 0.8), 0.42, 0.85)
 	if n == "skin":
 		return simple("miner_skin", {"t_skin": tex("skin.jpg"), "t_cloud": tex("cloud.jpg")})
 	if n == "beard":
