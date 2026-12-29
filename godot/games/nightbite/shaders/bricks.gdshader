@@ -22,7 +22,7 @@ void fragment() {
 	vec3 col = mix(a, b, pick);
 	vec3 tn = mix(texture(t_brick_nrm, uv).rgb, texture(t_brick_nrm, uv + vec2(0.5, 0.0)).rgb, pick) * 2.0 - 1.0;
 	float rgh = texture(t_brick_rgh, uv).r;
-	col *= 0.55 + 0.75 * big;
+	col = mix(vec3(dot(col, vec3(0.35, 0.5, 0.15))), col, 0.72) * (0.4 + 0.75 * big);
 	// damp: darker and shinier, in runs down the wall
 	float run = texture(t_detail, vec2(p.x * 0.06, p.y * 0.006) + 0.17).b;
 	float wet = smoothstep(0.38, 0.7, run * 0.7 + mid * 0.5);
@@ -31,11 +31,11 @@ void fragment() {
 	vec2 q = p - board * 0.5;
 	float under = smoothstep(4.0, 0.0, q.y - board.y * 0.5) * step(board.y * 0.5, q.y) * smoothstep(board.x * 0.5 + margin, board.x * 0.5, abs(q.x));
 	col = mix(col, col * vec3(0.55, 0.42, 0.34), under * smoothstep(0.35, 0.65, texture(t_detail, vec2(p.x * 0.21, p.y * 0.012)).b));
-	vec3 n = normalize(vec3(tn.x * 1.25, 1.0, -tn.y * 1.25));
+	vec3 n = normalize(vec3(tn.x * 0.85, 1.0, -tn.y * 0.85));
 	// the sheet stands off the wall and keeps its light from what is right behind it
 	vec2 o = max(abs(q) - board * 0.5 - margin, 0.0);
 	float away = length(o);
-	float seen = smoothstep(0.0, 2.2, away) * 0.92 + 0.08;
+	float seen = smoothstep(0.1, 2.0, away) * 0.97 + 0.03;
 	vec3 light = neon * neon_on * tubes_on(p, n, 1.2, 1) * seen * 3.4;
 	vec3 v = normalize(wpos - CAMERA_POSITION_WORLD);
 	vec3 r = reflect(v, n);
@@ -43,13 +43,13 @@ void fragment() {
 	float f = 0.03 + 0.5 * pow(1.0 - clamp(dot(-v, n), 0.0, 1.0), 5.0);
 	// the shine of the tubes on damp brick, drawn out towards them
 	vec2 to = -normalize(q + 1e-4);
-	float glint = pow(clamp(dot(normalize(vec3(to.x, 0.35, to.y) - v), n), 0.0, 1.0), mix(8.0, 40.0, wet));
-	vec3 spec = neon * neon_on * light_map(p).g * seen * glint * (0.15 + wet * 1.3) + env(r, 3.0 + rough * 4.0) * f * (0.3 + wet);
+	float glint = pow(clamp(dot(normalize(vec3(to.x, 0.35, to.y) - v), n), 0.0, 1.0), mix(6.0, 18.0, wet));
+	vec3 spec = neon * neon_on * light_map(p).g * seen * glint * (0.08 + wet * 0.5) + env(r, 3.0 + rough * 4.0) * f * (0.3 + wet);
 	ALBEDO = OUT(col);
 	ROUGHNESS = clamp(rough, 0.25, 1.0);
 	SPECULAR = 0.25 + 0.25 * wet;
 	EMISSION = OUT(col * light + spec);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
-	AO = mix(0.25, 1.0, smoothstep(0.0, 3.0, away));
+	AO = mix(0.25, 1.0, smoothstep(0.0, 1.6, away));
 	AO_LIGHT_AFFECT = 0.7;
 }

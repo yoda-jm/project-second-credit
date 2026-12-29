@@ -15,7 +15,7 @@ dest_files=["res://.godot/imported/sheet_nrm.jpg-0aae14c2cf0f72db200fcda0295ef93
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.85
 compress/uastc_level=0

@@ -9,10 +9,10 @@ const E = preload("res://games/nightbite/engine/night_engine.gd")
 const M := "res://games/nightbite/art/models/"
 ## linear light of the gas, the ground paint, the paint under the walls
 const NEON := {
-	"violet": [Vector3(0.50, 0.10, 1.0), Vector3(0.012, 0.010, 0.030), Vector3(0.10, 0.035, 0.20)],
-	"cyan": [Vector3(0.05, 0.72, 1.0), Vector3(0.008, 0.016, 0.026), Vector3(0.01, 0.10, 0.15)],
-	"pink": [Vector3(1.0, 0.07, 0.30), Vector3(0.026, 0.010, 0.016), Vector3(0.20, 0.018, 0.06)],
-	"green": [Vector3(0.10, 1.0, 0.28), Vector3(0.008, 0.020, 0.014), Vector3(0.012, 0.12, 0.05)],
+	"violet": [Vector3(0.50, 0.10, 1.0), Vector3(0.030, 0.026, 0.055), Vector3(0.075, 0.035, 0.14)],
+	"cyan": [Vector3(0.05, 0.72, 1.0), Vector3(0.022, 0.036, 0.050), Vector3(0.015, 0.080, 0.115)],
+	"pink": [Vector3(1.0, 0.07, 0.30), Vector3(0.050, 0.026, 0.034), Vector3(0.150, 0.025, 0.055)],
+	"green": [Vector3(0.10, 1.0, 0.28), Vector3(0.022, 0.044, 0.032), Vector3(0.018, 0.095, 0.045)],
 }
 const SPIRITS: Array[Vector3] = [Vector3(1.0, 0.035, 0.02), Vector3(1.0, 0.16, 0.42), Vector3(0.05, 0.75, 1.0), Vector3(1.0, 0.38, 0.03)]
 const SCARED := Vector3(0.02, 0.06, 1.0)
@@ -23,6 +23,7 @@ const FINALE := 7.0        ## NightEngine.CLEARED_TIME
 @export var game: NightGame
 
 var camera: Camera3D
+var _lens: CameraAttributesPractical
 var _env: Environment
 var _was := []
 var _board: Node3D
@@ -68,22 +69,37 @@ func _ready() -> void:
 	var we := WorldEnvironment.new()
 	we.environment = _env
 	add_child(we)
-	var street := SpotLight3D.new()              # the street lamp, high on the left
+	var street := SpotLight3D.new()              # the night sky over the street
 	street.position = Vector3(-16, 22, -20)
-	street.light_color = Color(1.0, 0.68, 0.38)
-	street.light_energy = 4.0
+	street.light_color = Color(0.62, 0.74, 1.0)
+	street.light_energy = 1.3
 	street.spot_range = 70.0
 	street.spot_angle = 40.0
 	street.spot_attenuation = 0.8
 	street.light_size = 0.4
 	street.shadow_enabled = true
 	street.shadow_blur = 1.4
+	if Look.compat():
+		street.shadow_bias = 0.4
+		street.shadow_normal_bias = 3.0
 	add_child(street)
 	street.look_at(Vector3(9, 0, 9), Vector3(0, 0, -1))
 	camera = Camera3D.new()
 	camera.fov = 30
 	camera.current = true
 	add_child(camera)
+	_lens = CameraAttributesPractical.new()
+	camera.attributes = _lens
+	_lens.dof_blur_amount = 0.07
+	var film := ColorRect.new()
+	film.set_anchors_preset(Control.PRESET_FULL_RECT)
+	film.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	film.material = ShaderMaterial.new()
+	(film.material as ShaderMaterial).shader = load(NightPhoto.SH + "film.gdshader")
+	var under := CanvasLayer.new()
+	under.layer = -1
+	under.add_child(film)
+	add_child(under)
 	_fx = NightEffects.new()
 	add_child(_fx)
 	_was = Photo.smooth_view(get_viewport())
@@ -205,6 +221,14 @@ func _on_stage(e: NightEngine) -> void:
 			hoods.append(Transform3D(Basis(), Vector3(-0.72, 0, y + 0.5)))
 			hoods.append(Transform3D(Basis(Vector3.UP, PI), Vector3(m.w + 0.72, 0, y + 0.5)))
 	_many("hood", "hood", hoods)
+	var bolts: Array[Transform3D] = []
+	for k in 8:
+		for s in [-1.0, 1.0]:
+			var u := lerpf(-0.42, m.w + 0.42, k / 7.0)
+			bolts.append(Transform3D(Basis(Vector3.UP, rnd.randf() * TAU), Vector3(u, 0, m.h * 0.5 + s * (m.h * 0.5 + 0.42))))
+			if k > 0 and k < 7:
+				bolts.append(Transform3D(Basis(Vector3.UP, rnd.randf() * TAU), Vector3(m.w * 0.5 + s * (m.w * 0.5 + 0.42), 0, u)))
+	_many("bolt", "bolt", bolts)
 	# the gate: a thin tube of its own, warm white
 	var row := {}
 	for c in m.gate:
@@ -436,15 +460,24 @@ func _place_camera(e: NightEngine, done: float) -> void:
 	var dist := need / tan(deg_to_rad(camera.fov * 0.5))
 	var c := Vector3(m.w * 0.5, 0, m.h * 0.5 + 0.1)
 	var j := Vector3(sin(_time * 50.0), 0, cos(_time * 43.0)) * _shake * _shake * (0.3 if Settings.camera_shake else 0.0)
-	var from := c + Vector3(0, 0.95, 0.26).normalized() * dist
+	var from := c + Vector3(0, 0.95, 0.21).normalized() * dist
 	var to := c
 	var near := smoothstep(0.3, 3.6, done)
 	if near > 0.0:                                 # down to the hero, among the tubes
 		var h := _hero.position
-		var side := -1.0 if h.x > m.w * 0.5 else 1.0
-		var turn := done * 0.05
-		var eye := h + Vector3(side * (1.7 - turn), 2.3, 2.9 - turn)
+		var f := Vector3(e.hero["dir"].x, 0, e.hero["dir"].y)      # from the side it bites on
+		var turn := done * 0.09 - 0.3
+		var eye := h + (f * 1.5 + Vector3(0, 0, 1.6)).rotated(Vector3.UP, turn) + Vector3(0, 2.3, 0)
 		from = from.lerp(eye, 1.0 - pow(1.0 - near, 2.2))
 		to = to.lerp(h, smoothstep(0.0, 0.6, near))
 	camera.position = from + j
+	var sharp := near > 0.5 and not Look.compat()
+	_lens.dof_blur_far_enabled = sharp
+	_lens.dof_blur_near_enabled = sharp
+	if sharp:
+		var d := camera.position.distance_to(_hero.position)
+		_lens.dof_blur_far_distance = d + 0.5
+		_lens.dof_blur_far_transition = 3.0
+		_lens.dof_blur_near_distance = d - 0.6
+		_lens.dof_blur_near_transition = 1.2
 	camera.look_at(to + j, Vector3(0, 0, -1) if near < 0.001 else Vector3(0, 0.0, -1.0))

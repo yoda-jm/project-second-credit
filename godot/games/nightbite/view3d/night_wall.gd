@@ -12,7 +12,7 @@ const THINGS := [
 	["set_cable_long", -17.4, 10.6, 0.0, 1.0, 0.0], ["set_cable_long", -17.4, 20.0, 0.0, 1.0, 0.0],
 	["set_cable_mid", -12.6, -0.6, 90.0, 1.0, 0.0], ["set_cable_mid", -16.0, -3.3, 0.0, 1.0, 0.0],
 	["set_cable_switch", 14.2, 3.4, 0.0, 1.0, 0.0], ["set_cable_long", 14.2, -4.8, 0.0, 1.0, 0.0], ["set_cable_long", 14.2, 11.6, 0.0, 1.0, 0.0],
-	["set_hose", -14.6, 8.9, 0.0, 0.9, 0.0],
+	["set_hose", -14.8, 11.2, 0.0, 0.9, 0.0],
 ]
 
 
@@ -23,3 +23,22 @@ static func build(root: Node3D, size: Vector2) -> void:
 		n.transform = Transform3D(b.scaled(Vector3.ONE * float(t[4])), Vector3(size.x * 0.5 + t[1], BACK + t[5], size.y * 0.5 + t[2]))
 		root.add_child(n)
 		NightPhoto.dress(n)
+	var lamp := OmniLight3D.new()                # the lamp by the box is on: old warm light through its cage
+	lamp.position = Vector3(size.x * 0.5 - 15.6, BACK + 3.9, size.y * 0.5 - 6.4)
+	lamp.light_color = Color(1.0, 0.63, 0.3)
+	lamp.light_energy = 6.0
+	lamp.omni_range = 16.0
+	lamp.omni_attenuation = 1.3
+	lamp.light_size = 0.25
+	root.add_child(lamp)
+	var bulb := MeshInstance3D.new()
+	var ball := SphereMesh.new()
+	ball.radius = 0.62
+	ball.height = 1.5
+	bulb.mesh = ball
+	var hot := StandardMaterial3D.new()
+	hot.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	hot.albedo_color = Color(2.6, 1.5, 0.6)
+	bulb.material_override = hot
+	bulb.position = Vector3(size.x * 0.5 - 15.6, BACK + 1.2, size.y * 0.5 - 6.4)
+	root.add_child(bulb)

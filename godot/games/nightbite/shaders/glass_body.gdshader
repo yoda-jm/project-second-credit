@@ -2,7 +2,7 @@ shader_type spatial;
 // Nightbite: blown glass with a light inside: the hero, the spirits, the fruit. The ray is bent into the body; how near it passes
 // to the light, and through how much coloured glass, give its colour; the skin mirrors the street, the tubes and the bulbs.
 // CC BY-SA 4.0.
-render_mode unshaded, cull_back;
+render_mode unshaded, cull_disabled;
 #include "res://games/nightbite/shaders/night.gdshaderinc"
 uniform vec3 tint = vec3(1.0, 0.45, 0.08);
 uniform float glow = 1.0;
@@ -11,6 +11,9 @@ uniform float heart_r = 0.2;
 uniform float size = 0.42;
 uniform float skirt = 0.0;          // a spirit's hem, waving
 uniform float seed = 0.0;
+uniform float clear = 1.0;          // the bulb inside is seen through the skin
+uniform float milk = 0.25;          // or the skin itself is opal and glows
+uniform float tinted = 0.0;
 varying vec3 wpos;
 varying vec3 wnrm;
 varying flat vec3 org;
@@ -33,16 +36,22 @@ void fragment() {
 	vec3 to = org + heart - wpos;
 	float along = max(dot(to, d), 0.0);
 	float off = length(to - d * along);
-	float thick = clamp(-dot(n, d), 0.0, 1.0);              // how much glass is behind
-	vec3 through = pow(tint, vec3(0.35 + 1.5 * thick));
-	float core = exp(-off * off / (heart_r * heart_r * 0.22));
-	float halo = exp(-off / (size * 0.7));
-	vec3 inner = through * (halo * 1.25 + 0.12) * glow + mix(tint, vec3(1.0, 0.8, 0.6), 0.2) * core * glow * 1.8;
-	// what lies behind, bent and tinted: the sheet, lit
+	float path = clamp(-dot(n, d), 0.0, 1.0) * 2.0;           // through how much coloured glass
+	vec3 through = pow(tint, vec3(0.22 + 0.5 * path));
+	// a small frosted bulb inside, with its own shape: it moves against the skin as the eye moves
+	float in_r = heart_r * 0.72;
+	float hit = smoothstep(in_r, in_r * 0.93, off);
+	float k = sqrt(max(1.0 - off * off / (in_r * in_r), 0.0));
+	vec3 lampc = mix(vec3(1.0, 0.62, 0.3), tint / max(tint.r, max(tint.g, tint.b)), tinted);
+	vec3 bulb = lampc * (0.55 + 1.5 * k * k) + vec3(1.0, 0.85, 0.6) * pow(k, 9.0) * 1.8;
+	float halo = exp(-off / (size * 0.5));
+	// what lies behind, bent and tinted: the sheet lit by the tubes, and the tubes themselves
 	vec2 q = wpos.xz + d.xz * (wpos.y / max(-d.y, 0.25));
-	vec3 back = neon * neon_on * light_map(q).r * 0.55 + vec3(0.01);
-	inner += back * through * 0.8;
-	inner += movers_on(wpos, -n) * through * 0.02;
+	vec3 back = neon * neon_on * light_map(q).r * 0.35 + lights_in(wpos, d, 1.5) * 0.5 + vec3(0.006);
+	vec3 inner = through * mix(back + lampc * halo * 0.85 * glow, bulb * glow, hit * clear);
+	inner += tint * glow * milk * (0.35 + 0.65 * halo) * (1.0 - 0.55 * path * 0.5);
+	float seeds = smoothstep(0.985, 1.0, hash2(floor((wpos.xz - org.xz) * 90.0) + 7.0).x) * smoothstep(0.3, 0.7, ndv);
+	inner *= 1.0 + seeds * 0.5;
 	vec3 r = reflect(v, n);
 	float f = 0.045 + 0.955 * pow(1.0 - ndv, 5.0);
 	vec3 shine = env(r, 0.5) * f * 1.6 + lights_in(wpos, r, 1.0) * f * 1.2;
@@ -50,6 +59,18 @@ void fragment() {
 	vec3 l = normalize(vec3(-0.35, 0.75, -0.6));
 	float win = smoothstep(0.988, 0.993, dot(r, l));
 	shine += vec3(1.0, 0.86, 0.68) * win * 0.9;
-	float rim = smoothstep(0.35, 0.05, ndv);
-	ALBEDO = OUT(mix(inner, inner * 0.35 + tint * 0.1 * glow, rim * 0.7) + shine);
+	float rim = smoothstep(0.5, 0.18, ndv);                   // the wall of the glass, seen on edge: dark, deep in colour, then a bright line
+	float line = smoothstep(0.2, 0.12, ndv) * smoothstep(0.02, 0.1, ndv);
+	vec3 wall = tint * tint * (0.10 * glow + dot(back, vec3(0.3)) * 0.5) + tint * line * (0.25 * glow + 0.6 * light_map(wpos.xz).r * neon_on * neon);
+	if (!FRONT_FACING) {                                      // the inside of an open half: its far wall, lit by the bulb
+		vec3 m = -n;
+		vec3 l2 = org + heart - wpos;
+		float lit_in = max(dot(m, normalize(l2)), 0.0) / (0.35 + dot(l2, l2) * 5.0);
+		vec3 rr = reflect(v, m);
+		float fi = 0.06 + 0.9 * pow(1.0 - abs(dot(v, m)), 5.0);
+		inner = tint * (0.10 + 1.5 * lit_in) * glow + back * tint * 0.6;
+		wall = inner;
+		shine = (env(rr, 1.5) + lights_in(wpos, rr, 1.5)) * fi;
+	}
+	ALBEDO = OUT(mix(inner, wall, rim * 0.85) + shine);
 }

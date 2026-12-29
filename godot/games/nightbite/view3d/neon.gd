@@ -9,7 +9,7 @@ const HIGH := 0.3          ## the tube's middle above the sheet
 const THICK := 0.072
 const FINE := 8            ## samples a cell
 const AREA := 48           ## cells across the picture of the light
-const SIDES := 10
+const SIDES := 14
 
 var loops: Array[PackedVector2Array] = []
 var sdf: Image
@@ -145,7 +145,7 @@ func mesh(rnd: RandomNumberGenerator) -> ArrayMesh:
 				score = s
 				best = i
 		var path := PackedVector3Array()
-		var gap := 2                                        # samples left between its two ends
+		var gap := 3                                        # samples left between its two ends
 		for i in range(gap, n - gap):
 			var q := lp[(best + i) % n]
 			path.append(Vector3(q.x, HIGH, q.y))
@@ -195,14 +195,16 @@ func _sweep(path: PackedVector3Array, seed: float, held: bool) -> void:
 		var tan := (path[mini(i + 1, path.size() - 1)] - path[maxi(i - 1, 0)]).normalized()
 		side = (side - tan * side.dot(tan)).normalized()
 		var bi := tan.cross(side)
+		var turn := (path[mini(i + 2, path.size() - 1)] - path[i]).normalized().dot((path[i] - path[maxi(i - 2, 0)]).normalized()) if i > 0 and i < path.size() - 1 else 1.0
+		var bend := clampf((1.0 - turn) * 4.0, 0.0, 1.0)
 		for k in SIDES + 1:
 			var a := TAU * k / SIDES
 			var nv := side * cos(a) + bi * sin(a)
-			v.append(path[i] + nv * THICK)
+			v.append(path[i] + nv * THICK * (1.0 - 0.09 * bend))
 			nn.append(nv)
 			uv.append(Vector2(u, float(k) / SIDES))
 			uv2.append(Vector2(len, 0))
-			col.append(Color(seed, 0, 0))
+			col.append(Color(seed, bend, 0))
 		if i > 0:
 			var l := path[i].distance_to(path[i - 1])
 			u += l

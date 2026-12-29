@@ -28,11 +28,9 @@ void fragment() {
 	vec3 fine = texture(t_detail, p.yx * 0.31 + 0.3).rgb;
 	float px = length(fwidth(p)) * 0.7;
 	float sd = texture(t_sdf, (p + 1.0) / (board + 2.0)).r;
-	float body = face ? smoothstep(px + 0.006, -px - 0.006, sd - 0.2 + (fine.b - 0.5) * 0.012) : 0.0;
-	float line = face ? smoothstep(px + 0.006, 0.0, abs(sd - 0.4) - 0.012) * 0.6 : 0.0;
+	float body = face ? smoothstep(px + 0.006, -px - 0.006, sd - 0.17 + (fine.b - 0.5) * 0.03 + (det.g - 0.5) * 0.04) : 0.0;
 	float wear = smoothstep(0.62, 0.8, det.b * 0.6 + fine.b * 0.35 + det.r * 0.5);
 	vec3 col = mix(paint, fill, body * (1.0 - wear * 0.8));
-	col = mix(col, fill * 0.8, line * (1.0 - wear));
 	col *= 0.25 + 1.5 * s.r;
 	// rust: from the scan, and running down from the screws and the edge
 	vec2 half_b = board * 0.5 + margin;
@@ -47,16 +45,30 @@ void fragment() {
 	col *= 1.0 - gap * 0.9;
 	vec3 tn = texture(t_sheet_nrm, uv + 0.13).rgb * 2.0 - 1.0;
 	vec3 n = wn;
+	// up close: orange peel, hair scratches, dust
+	float close = smoothstep(0.03, 0.006, px);
+	vec3 peel = texture(t_detail, p * 1.9).rgb;
+	vec3 peel2 = texture(t_detail, p.yx * 1.9 + vec2(0.014, 0.0)).rgb;
+	vec3 hair = texture(t_detail, vec2(p.x * 0.35 + p.y * 0.12, p.y * 4.0)).rgb;
+	float scratch = smoothstep(0.7, 0.86, hair.b) * close;
+	float dust = smoothstep(0.45, 0.75, peel.b * 0.6 + fine.b * 0.5) * close;
+	col = mix(col, vec3(0.16, 0.15, 0.14), dust * 0.10 + scratch * 0.14);
 	if (face) {
-		n = normalize(vec3(tn.x * 0.5 + (fine.r - 0.5) * 0.02, 1.0, -tn.y * 0.5 + (det.b - 0.5) * 0.03));
+		n = normalize(vec3(tn.x * 0.35 + (fine.r - 0.5) * 0.02 + (peel.b - 0.5) * 0.10 * close, 1.0, -tn.y * 0.35 + (det.b - 0.5) * 0.03 + (peel2.b - 0.5) * 0.10 * close));
 		n = normalize(n + vec3(sin(p.x * 0.9 + p.y * 0.23), 0.0, sin(p.y * 0.7)) * 0.012);      // sheet steel is never flat
 	}
-	float rough = mix(0.22 + det.g * 0.2 + det.r * 0.15, 0.85, rust);
+	float rough = mix(0.22 + det.g * 0.2 + det.r * 0.15, 0.85, rust) + dust * 0.25 + scratch * 0.2;
 	vec3 light = neon * neon_on * tubes_on(p, n, 0.25, 0) * 2.6;
 	light += bulbs_on(wpos, n) * 0.16;
 	light += movers_on(wpos, n) * 0.35;
-	// at the foot of every bulb and clip: a little dark
-	float s0 = bulb_at(ivec2(floor(p)));
+	float shade = 1.0;                                    // a body over the sheet keeps the tubes' light off it
+	for (int i = 0; i < 6; i++) {
+		vec2 o = p - movers[i].xz - vec2(0.0, 0.05);
+		if (movers[i].w > 0.0) { shade *= 1.0 - 0.6 * exp(-dot(o, o) * 7.0); }
+	}
+	light *= shade;
+	vec2 cell = fract(p) - 0.5;
+	light *= 1.0 - 0.6 * exp(-dot(cell, cell) * 60.0) * step(0.01, bulb_at(ivec2(floor(p))) + 0.02) * float(face) * step(0.45, sd);
 	vec3 v = normalize(wpos - CAMERA_POSITION_WORLD);
 	vec3 r = reflect(v, n);
 	float f = 0.045 + 0.955 * pow(1.0 - clamp(dot(-v, n), 0.0, 1.0), 5.0);

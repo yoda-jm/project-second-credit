@@ -64,10 +64,14 @@ def globe(z0, r, neck, material, segs=32):
 
 def pellet():
     brass = M("brass_fit")
-    s = up([(0, 0.0), (0, 0.125), (0.014, 0.13), (0.03, 0.125), (0.034, 0.1), (0.06, 0.095), (0.066, 0.1), (0.08, 0.1), (0.086, 0.09), (0.086, 0.0)], brass, 24)
-    o = join([s], "pellet")
+    s = up([(0, 0.0), (0, 0.125), (0.012, 0.13), (0.026, 0.122), (0.03, 0.088), (0.04, 0.078), (0.046, 0.083), (0.054, 0.076), (0.062, 0.083), (0.07, 0.076), (0.078, 0.083), (0.088, 0.078), (0.092, 0.066), (0.092, 0.0)], brass, 28)
+    parts = [s, K.rod((0.02, 0, 0.08), (0.032, 0, 0.21), 0.004, brass, verts=6), K.rod((-0.02, 0, 0.08), (-0.032, 0, 0.21), 0.004, brass, verts=6)]
+    wire = [(-0.032 + 0.064 * i / 40, 0.008 * math.sin(i * 1.3), 0.21 + 0.008 * math.cos(i * 1.3) + 0.012 * math.sin(math.pi * i / 40)) for i in range(41)]
+    parts.append(tube(wire, [0.003] * 41, brass, verts=5, name="f"))
+    o = join(parts, "pellet")
     bake([o], "pellet", 128)
-    b = join([globe(0.075, 0.095, 0.05, M("bulb_glass"), 20)], "bulb")
+    pear = [(0.085, 0.0), (0.085, 0.062), (0.1, 0.064), (0.12, 0.071), (0.145, 0.083), (0.17, 0.091), (0.195, 0.094), (0.22, 0.09), (0.245, 0.077), (0.265, 0.055), (0.276, 0.03), (0.28, 0.0)]
+    b = join([up(pear, M("bulb_glass"), 22, smooth=80)], "bulb")
     P.export_glb(o, "pellet", [(b, o)])
 
 
@@ -99,9 +103,18 @@ def clip():
 
 def bushing():
     white = M("porcelain")
-    o = join([up([(0, 0.0), (0, 0.16), (0.02, 0.17), (0.04, 0.165), (0.06, 0.13), (0.1, 0.12), (0.12, 0.1), (0.12, 0.0)], white, 32)], "bushing")
+    cup = up([(0, 0.0), (0, 0.142), (0.006, 0.15), (0.03, 0.152), (0.04, 0.146), (0.046, 0.128), (0.056, 0.121), (0.115, 0.117), (0.13, 0.112), (0.137, 0.103), (0.134, 0.095), (0.09, 0.09), (0.09, 0.0)], white, 56)
+    boot = up([(0.09, 0.0), (0.09, 0.094), (0.15, 0.09), (0.17, 0.086), (0.2, 0.082), (0.206, 0.078), (0.206, 0.0)], M("rubber"), 40)
+    o = join([cup, boot], "bushing")
     bake([o], "bushing", 128)
     P.export_glb(o, "bushing")
+
+
+def bolt():
+    brass = M("steel")
+    o = join(P.nut((0, 0, 0), (0, 0, 1), 0.1, brass, turn=0.4), "bolt")
+    bake([o], "bolt", 128)
+    P.export_glb(o, "bolt")
 
 
 def hood():
@@ -139,7 +152,7 @@ def hood():
 
 
 def hero():
-    glass, brass, gold, glow = M("hero_glass"), M("brass_fit"), M("gold_cup"), M("hero_glow")
+    glass, brass, glow = M("hero_glass"), M("brass_fit"), M("hero_glow")
     R = 0.43
     jaws = []
     for sx, name in ((-1, "jaw_l"), (1, "jaw_r")):
@@ -155,20 +168,8 @@ def hero():
                 q = i * (L + 1) + j
                 f.append((q, q + 1, q + L + 2, q + L + 1))
         ball = mesh("b", v, f, glass, 80)
-        # the cut face: a flat rim, then a gilded cup
-        v, f = [], []
-        rows = [(R, 0.0), (R * 0.985, 0.012), (R * 0.9, 0.012), (R * 0.86, 0.006), (R * 0.8, 0.05), (R * 0.62, 0.12), (R * 0.35, 0.165), (0.0, 0.175)]
-        S = 48
-        for r, d in rows:
-            for k in range(S):
-                a = TAU * k / S
-                v.append((sx * d if r < R * 0.985 else sx * 0.002, r * math.cos(a), r * math.sin(a)))
-        for i in range(len(rows) - 1):
-            for k in range(S):
-                f.append((i * S + k, i * S + (k + 1) % S, (i + 1) * S + (k + 1) % S, (i + 1) * S + k))
-        cup = mesh("c", v, f, gold, 50)
         rim = [(sx * 0.006, R * 0.99 * math.cos(TAU * k / 64), R * 0.99 * math.sin(TAU * k / 64)) for k in range(65)]
-        jaws.append(join([ball, cup, tube(rim, [0.016] * 65, brass, verts=8, name="r")], name))
+        jaws.append(join([ball, tube(rim, [0.016] * 65, brass, verts=8, name="r")], name))
     pin = join([up([(R - 0.01, 0.0), (R - 0.01, 0.075), (R + 0.02, 0.08), (R + 0.032, 0.07), (R + 0.036, 0.04), (R + 0.045, 0.036), (R + 0.05, 0.0)], brass, 24)], "pin")
     fil = []
     for i in range(97):
@@ -286,7 +287,7 @@ def fruits():
     out("fruit_3", [lathe_y(ball_profile(0.26, 0.15, 1.1), M("plum_glass"), (0, -0.05, 0.27)), leaf((0.0, 0.26, 0.27), 0.4, 0.28, M("leaf_glass"))], [stalk([(0, 0.18, 0.27), (0.01, 0.3, 0.28), (0.05, 0.4, 0.28)])])
 
 
-JOBS = {"pellet": pellet, "power": power, "clip": clip, "bushing": bushing, "hood": hood, "hero": hero, "spook": spook, "fruits": fruits}
+JOBS = {"pellet": pellet, "power": power, "clip": clip, "bushing": bushing, "hood": hood, "bolt": bolt, "hero": hero, "spook": spook, "fruits": fruits}
 
 if __name__ == "__main__":
     args = sys.argv[sys.argv.index("--") + 1:]

@@ -9,8 +9,8 @@ const IRON := Color(0.362, 0.362, 0.37)
 const KINDS := {
 	"brass_fit": {"scan": "iron", "mean": IRON, "metallic": 1.0, "scale": 3.0, "tint": Color(1.6, 1.15, 0.52), "contrast": 0.8, "rough_lo": 0.2, "rough_hi": 0.55, "bump": 0.3, "edge": 0.5,
 		"edge_col": Color(0.95, 0.76, 0.42), "edge_rough": 0.2, "dirt": 1.0, "dirt_col": Color(0.05, 0.03, 0.012), "tarnish": 0.4, "tarnish_col": Color(0.4, 0.3, 0.18), "scratches": 0.4},
-	"gold_cup": {"scan": "iron", "mean": IRON, "metallic": 1.0, "scale": 2.0, "tint": Color(2.0, 1.3, 0.5), "contrast": 0.4, "rough_lo": 0.18, "rough_hi": 0.4, "bump": 0.2, "edge": 0.0, "dirt": 0.0},
-	"porcelain": {"tint": Color(0.82, 0.8, 0.74), "rough_lo": 0.12, "rough_hi": 0.3, "edge": 0.0, "dirt": 1.0, "dirt_col": Color(0.12, 0.08, 0.05), "contact": 0.5},
+	"porcelain": {"tint": Color(0.13, 0.062, 0.035), "rough_lo": 0.08, "rough_hi": 0.24, "edge": 0.3, "edge_col": Color(0.4, 0.26, 0.17), "edge_rough": 0.15, "dirt": 1.0, "dirt_col": Color(0.03, 0.02, 0.015), "contact": 0.6},
+	"rubber": {"tint": Color(0.014, 0.014, 0.016), "rough_lo": 0.45, "rough_hi": 0.7, "edge": 0.0, "dirt": 0.6, "dirt_col": Color(0.05, 0.045, 0.04)},
 	"enamel_white": {"tint": Color(0.95, 0.94, 0.9), "rough_lo": 0.06, "rough_hi": 0.16, "edge": 0.0, "dirt": 0.0},
 	"enamel_black": {"tint": Color(0.012, 0.012, 0.016), "rough_lo": 0.05, "rough_hi": 0.12, "edge": 0.0, "dirt": 0.0},
 	"steel": {"scan": "iron", "mean": IRON, "metallic": 1.0, "scale": 0.6, "tint": Color(0.9, 0.9, 0.92), "rough_lo": 0.35, "rough_hi": 0.7, "bump": 0.5, "dirt": 0.5},
@@ -68,6 +68,10 @@ static func glass(id: String) -> ShaderMaterial:
 	m.set_shader_parameter("heart", g[1])
 	m.set_shader_parameter("heart_r", g[2])
 	m.set_shader_parameter("size", g[3])
+	if id != "hero_glass":
+		m.set_shader_parameter("clear", 0.35)
+		m.set_shader_parameter("milk", 0.75)
+		m.set_shader_parameter("tinted", 0.8)
 	return m
 
 
@@ -102,6 +106,8 @@ static func scan(id: String) -> StandardMaterial3D:
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		m.roughness = 0.06
 		return m
+	if id.contains("hose"):
+		m.albedo_color = Color(0.7, 0.7, 0.7)
 	if ResourceLoader.exists(T + id + "_col.jpg"):
 		m.albedo_texture = tex(id + "_col.jpg")
 	if id.contains("bulb"):
