@@ -272,6 +272,7 @@ func _on_stage(e: NightEngine) -> void:
 		if glass:
 			_bulbs = mm
 			out.material_override = _surface("bulb", neon)
+			src.set_surface_override_material(0, null)      # or the server looks for it after pel is freed
 			out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		else:
 			out.material_override = src.get_surface_override_material(0)
