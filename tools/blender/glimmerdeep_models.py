@@ -1,356 +1,272 @@
-"""Procedural models for game 1 (Glimmerdeep), built in Blender and exported as OBJ for Godot.
-
-Run: blender -b --factory-startup -P tools/blender/glimmerdeep_models.py -- godot/games/glimmerdeep/art/models
-Every model is one grid cell (1 x 1 m), centred on the origin, Z up in Blender (Y up in the OBJ files).
-Deterministic: fixed random seeds, so the output only changes when this script does.
-Licence of the generated models: CC BY-SA 4.0 (like all project assets). Provenance: this script.
+"""Glimmerdeep's own models: what is built rather than scanned.
+  brick_0..2, half_0..1  hand-made bricks with worn, chipped edges, one course high (0.2) and half a cell long, laid by the game
+  tubbing                a cast-iron panel of the shaft's lining: flanges, ribs and bolts, with its baked wear mask
+  portal, leaf           the way out: a timber set (posts, cap, sill, wedges) and its plank door with iron straps
+  gem                    a round brilliant (57 facets, the numbers of shaders/gem.gdshader), girdle radius 1, table up
+Everything faces -Y (the camera), a cell is 1 x 1 x 1 about the origin. Surfaces: UV2 for boards, scans by name in the game.
+Deterministic; output CC BY-SA 4.0; provenance: this script.
+Run: blender -b --factory-startup -P tools/blender/glimmerdeep_models.py -- <models> <textures> [name ...]
 """
-import bpy, bmesh, math, random, sys, os
-from mathutils import Vector, noise
+import bpy, bmesh, math, os, random, sys
+from mathutils import Matrix, Vector, noise
 
-out_dir = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else "."
-os.makedirs(out_dir, exist_ok=True)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import blastyard_models as K
+import photoreal as P
 
-
-def reset():
-    bpy.ops.object.select_all(action="SELECT")
-    bpy.ops.object.delete()
-    for block in (bpy.data.meshes, bpy.data.materials):
-        for b in list(block):
-            block.remove(b)
+OUT, TEX = sys.argv[sys.argv.index("--") + 1:][:2]
+WANT = sys.argv[sys.argv.index("--") + 3:]
+K.OUT = OUT
 
 
-def finish(obj, name, smooth=False, bevel=0.0, segments=2):
-    obj.name = name
-    bpy.context.view_layer.objects.active = obj
-    obj.select_set(True)
-    if bevel > 0:
-        m = obj.modifiers.new("bevel", "BEVEL")
-        m.width = bevel
-        m.segments = segments
-        m.limit_method = "ANGLE"
-        bpy.ops.object.modifier_apply(modifier=m.name)
-    if smooth:
-        bpy.ops.object.shade_smooth()
-    else:
-        bpy.ops.object.shade_flat()
+def mat(name):
+    return bpy.data.materials.get(name) or bpy.data.materials.new(name)
 
 
-def export(name):
-    for o in bpy.context.scene.objects:
-        o.select_set(o.name == name)
-    bpy.ops.wm.obj_export(filepath=os.path.join(out_dir, name + ".obj"), export_selected_objects=True,
-                          export_materials=False, export_uv=True, export_normals=True,
-                          forward_axis="NEGATIVE_Z", up_axis="Y", apply_modifiers=True)
-    print("exported", name)
-
-
-def bm_to_obj(bm, name):
+def obj(bm, name, material, smooth=True):
     me = bpy.data.meshes.new(name)
     bm.to_mesh(me)
     bm.free()
-    obj = bpy.data.objects.new(name, me)
-    bpy.context.collection.objects.link(obj)
-    return obj
+    o = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(o)
+    me.materials.append(mat(material))
+    for p in me.polygons:
+        p.use_smooth = smooth
+    return o
 
 
-# ---------- boulder: a lumpy, faceted rock ----------
-def boulder():
-    """A chiselled rock: convex hull of random points on a squashed ellipsoid, bevelled edges."""
-    reset()
-    random.seed(11)
-    bm = bmesh.new()
-    for i in range(90):
-        z = random.uniform(-1, 1)
-        a = random.uniform(0, 2 * math.pi)
-        r = math.sqrt(1 - z * z)
-        k = random.uniform(0.86, 1.0)
-        bm.verts.new((0.44 * r * math.cos(a) * k, 0.4 * r * math.sin(a) * k, 0.38 * z * k))
-    bmesh.ops.convex_hull(bm, input=bm.verts[:])
-    obj = bm_to_obj(bm, "boulder")
-    finish(obj, "boulder", bevel=0.02, segments=2)
-    m = obj.modifiers.new("sub", "SUBSURF")
-    m.levels = 1
-    bpy.ops.object.modifier_apply(modifier=m.name)
-    for v in obj.data.vertices:
-        v.co += v.normal * (0.018 * noise.noise(v.co * 7.0) + 0.006 * noise.noise(v.co * 23.0))
-    bpy.ops.object.shade_flat()
-    export("boulder")
-
-
-# ---------- diamond: a brilliant-cut gem ----------
-def diamond():
-    """A round brilliant: octagonal table, star and kite facets in the crown, pointed pavilion."""
-    reset()
-    bm = bmesh.new()
-    n = 8
-    table = [bm.verts.new((0.19 * math.cos(2 * math.pi * i / n), 0.19 * math.sin(2 * math.pi * i / n), 0.2)) for i in range(n)]
-    crown = [bm.verts.new((0.3 * math.cos(2 * math.pi * (i + 0.5) / n), 0.3 * math.sin(2 * math.pi * (i + 0.5) / n), 0.13))
-             for i in range(n)]
-    girdle = [bm.verts.new((0.38 * math.cos(2 * math.pi * i / (2 * n)), 0.38 * math.sin(2 * math.pi * i / (2 * n)), 0.03))
-              for i in range(2 * n)]
-    mid = [bm.verts.new((0.2 * math.cos(2 * math.pi * i / n), 0.2 * math.sin(2 * math.pi * i / n), -0.2)) for i in range(n)]
-    tip = bm.verts.new((0, 0, -0.4))
-    bm.faces.new(table)
-    for i in range(n):
-        j = (i + 1) % n
-        bm.faces.new([table[i], crown[i], table[j]])                       # star facets
-        bm.faces.new([table[i], girdle[2 * i], girdle[2 * i + 1], crown[i]])  # kite (bezel)
-        bm.faces.new([crown[i], girdle[2 * i + 1], girdle[(2 * i + 2) % (2 * n)]])
-        bm.faces.new([crown[i], girdle[(2 * i + 2) % (2 * n)], table[j]])
-        bm.faces.new([girdle[2 * i], mid[i], girdle[2 * i + 1]])
-        bm.faces.new([girdle[2 * i + 1], mid[i], mid[j], girdle[(2 * i + 2) % (2 * n)]])
-        bm.faces.new([mid[i], tip, mid[j]])
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    obj = bm_to_obj(bm, "diamond")
-    finish(obj, "diamond")
-    export("diamond")
-
-
-# ---------- dirt: a soft block with a crumbly surface ----------
-def dirt():
-    reset()
-    bpy.ops.mesh.primitive_cube_add(size=0.98)
-    obj = bpy.context.active_object
-    m = obj.modifiers.new("sub", "SUBSURF")
-    m.levels = 2  # the texture carries the detail; keep the instanced block light
-    m.subdivision_type = "SIMPLE"
-    bpy.ops.object.modifier_apply(modifier=m.name)
-    for v in obj.data.vertices:
-        d = noise.noise(v.co * 7.0) * 0.035 + noise.noise(v.co * 17.0) * 0.015
-        v.co += v.normal * d
-    finish(obj, "dirt", smooth=True, bevel=0.0)
-    export("dirt")
-
-
-# ---------- brick wall: six bricks with mortar gaps ----------
-def brick():
-    reset()
-    objs = []
-    rows = [(-0.25, [(-0.25, 0.47), (0.25, 0.47)]), (0.25, [(-0.375, 0.22), (0.125, 0.47), (0.435, 0.11)])]
-    rows[1] = (0.25, [(-0.385, 0.2), (0.0, 0.52), (0.385, 0.2)])
-    for z, bricks in rows:
-        for x, width in bricks:
-            bpy.ops.mesh.primitive_cube_add(size=1, location=(x, 0, z))
-            b = bpy.context.active_object
-            b.scale = (width, 0.96, 0.46)
-            bpy.ops.object.transform_apply(scale=True)
-            objs.append(b)
-    for o in objs:
-        o.select_set(True)
-    bpy.context.view_layer.objects.active = objs[0]
-    bpy.ops.object.join()
-    finish(bpy.context.active_object, "brick", bevel=0.035, segments=2)
-    export("brick")
-
-
-# ---------- steel: riveted armour plate ----------
-def steel():
-    reset()
-    bpy.ops.mesh.primitive_cube_add(size=0.99)
-    base = bpy.context.active_object
-    finish(base, "steel", bevel=0.06, segments=3)
-    parts = [base]
-    for sx in (-1, 1):
-        for sz in (-1, 1):
-            bpy.ops.mesh.primitive_uv_sphere_add(segments=10, ring_count=6, radius=0.06, location=(sx * 0.32, -0.5, sz * 0.32))
-            parts.append(bpy.context.active_object)
-    bpy.ops.mesh.primitive_cube_add(size=1, location=(0, -0.5, 0))
-    plate = bpy.context.active_object
-    plate.scale = (0.46, 0.04, 0.46)
-    bpy.ops.object.transform_apply(scale=True)
-    parts.append(plate)
-    for o in parts:
-        o.select_set(True)
-    bpy.context.view_layer.objects.active = base
-    bpy.ops.object.join()
-    base.name = "steel"
-    bpy.ops.object.shade_flat()
-    export("steel")
-
-
-# ---------- hero: a small round miner robot with a head lamp ----------
-def hero():
-    """A chunky little miner: round body, big head, helmet with a lamp, goggles, backpack and boots.
-    Facing -Y in Blender (towards the camera in the game)."""
-    reset()
-    parts = []
-
-    mats = {}
-
-    def mat(name, color, emission=0.0, rough=0.5, metal=0.0):
-        if name not in mats:
-            m = bpy.data.materials.new(name)
-            m.use_nodes = True
-            b = m.node_tree.nodes["Principled BSDF"]
-            b.inputs["Base Color"].default_value = (*color, 1)
-            b.inputs["Roughness"].default_value = rough
-            b.inputs["Metallic"].default_value = metal
-            if emission > 0:
-                b.inputs["Emission Color"].default_value = (*color, 1)
-                b.inputs["Emission Strength"].default_value = emission
-            mats[name] = m
-        return mats[name]
-
-    current = {"m": None}
-
-    def add(obj, scale=None):
-        if scale:
-            obj.scale = scale
-            bpy.ops.object.transform_apply(scale=True)
-        obj.data.materials.append(current["m"])
-        parts.append(obj)
-
-    def use(name, color, **kw):
-        current["m"] = mat(name, color, **kw)
-
-    use("overalls", (0.85, 0.35, 0.08), rough=0.7)
-
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=12, radius=0.2, location=(0, 0, -0.15))
-    add(bpy.context.active_object, (1.0, 0.85, 1.05))                       # body
-    use("skin", (0.95, 0.7, 0.55), rough=0.6)
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=12, radius=0.21, location=(0, -0.01, 0.16))
-    add(bpy.context.active_object)                                           # head
-    use("helmet", (1.0, 0.78, 0.1), rough=0.3, metal=0.1)
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=12, radius=0.225, location=(0, 0, 0.22))
-    helmet = bpy.context.active_object
-    bm = bmesh.new()
-    bm.from_mesh(helmet.data)
-    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z < -0.02], context="VERTS")
-    bm.to_mesh(helmet.data)
-    bm.free()
-    add(helmet)                                                              # helmet dome
-    bpy.ops.mesh.primitive_cylinder_add(vertices=28, radius=0.25, depth=0.03, location=(0, -0.02, 0.215))
-    add(bpy.context.active_object)                                           # brim
-    use("lamp", (1.0, 0.95, 0.7), emission=6.0)
-    bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.055, depth=0.07, location=(0, -0.22, 0.3),
-                                        rotation=(math.radians(90), 0, 0))
-    add(bpy.context.active_object)                                           # lamp
-    for sx in (-1, 1):
-        use("goggles", (0.15, 0.15, 0.18), rough=0.3, metal=0.6)
-        bpy.ops.mesh.primitive_torus_add(major_radius=0.055, minor_radius=0.018, location=(sx * 0.08, -0.19, 0.15),
-                                         rotation=(math.radians(90), 0, 0), major_segments=16, minor_segments=6)
-        add(bpy.context.active_object)                                       # goggles
-        use("eyes", (0.05, 0.05, 0.08), rough=0.1)
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=0.04, location=(sx * 0.08, -0.18, 0.15))
-        add(bpy.context.active_object)                                       # eyes
-        use("overalls", (0.85, 0.35, 0.08), rough=0.7)
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=0.07, location=(sx * 0.2, -0.02, -0.12))
-        add(bpy.context.active_object, (0.8, 0.8, 1.3))                     # arms
-        use("boots", (0.3, 0.18, 0.1), rough=0.8)
-        bpy.ops.mesh.primitive_cube_add(size=1, location=(sx * 0.1, -0.05, -0.4))
-        add(bpy.context.active_object, (0.13, 0.2, 0.09))                   # boots
-    use("backpack", (0.4, 0.42, 0.45), rough=0.6, metal=0.3)
-    bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0.17, -0.1))
-    add(bpy.context.active_object, (0.26, 0.12, 0.3))                       # backpack
-    for o in parts:
-        o.select_set(True)
+def join(parts, name):
+    bpy.ops.object.select_all(action="DESELECT")
+    for p in parts:
+        p.select_set(True)
     bpy.context.view_layer.objects.active = parts[0]
-    bpy.ops.object.join()
-    obj = bpy.context.active_object
-    m = obj.modifiers.new("bevel", "BEVEL")
-    m.width = 0.015
-    m.segments = 2
-    m.limit_method = "ANGLE"
-    bpy.ops.object.modifier_apply(modifier=m.name)
-    finish(obj, "hero", smooth=True)
-    bpy.ops.export_scene.gltf(filepath=os.path.join(out_dir, "hero.glb"), use_selection=True, export_format="GLB",
-                              export_yup=True, export_apply=True)
-    print("exported hero.glb")
+    if len(parts) > 1:
+        bpy.ops.object.join()
+    o = bpy.context.view_layer.objects.active
+    o.name = o.data.name = name
+    return o
 
 
-# ---------- firefly: glowing core with four fins ----------
-def firefly():
-    reset()
-    parts = []
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=0.2)
-    core = bpy.context.active_object
-    parts.append(core)
-    for a in range(4):
-        ang = a * math.pi / 2 + math.pi / 4
-        bpy.ops.mesh.primitive_cone_add(vertices=4, radius1=0.08, depth=0.28,
-                                        location=(0.25 * math.cos(ang), 0, 0.25 * math.sin(ang)),
-                                        rotation=(0, math.pi / 2 - ang, 0))
-        parts.append(bpy.context.active_object)
-    for o in parts:
-        o.select_set(True)
-    bpy.context.view_layer.objects.active = core
-    bpy.ops.object.join()
-    finish(bpy.context.active_object, "firefly")
-    export("firefly")
+def save(o, name, colours=False):
+    bpy.ops.object.select_all(action="DESELECT")
+    o.select_set(True)
+    bpy.context.view_layer.objects.active = o
+    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name + ".glb"), use_selection=True, export_apply=True, export_animations=False, export_yup=True,
+                              export_normals=True, export_tangents=False, export_vertex_color="ACTIVE" if colours else "NONE")
+    print("exported", name, len(o.data.polygons))
 
 
-# ---------- butterfly: body and two wings (wings flap in Godot by scaling X) ----------
-def butterfly():
-    reset()
+# ---------------------------------------------------------------- bricks
+
+def brick(name, length, seed):
+    rnd = random.Random(seed)
+    w, h, d = length - 0.016, 0.2 - 0.017, 0.5
     bm = bmesh.new()
-    for side in (-1, 1):
-        pts = [(0.02 * side, 0, 0.05), (0.42 * side, 0, 0.36), (0.44 * side, 0, -0.05), (0.3 * side, 0, -0.32),
-               (0.03 * side, 0, -0.08)]
-        vs = [bm.verts.new(p) for p in pts]
-        f = bm.faces.new(vs if side > 0 else list(reversed(vs)))
-    bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=0.03)
-    obj = bm_to_obj(bm, "butterfly")
-    bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=0.045, depth=0.5)
-    body = bpy.context.active_object
-    body.select_set(True)
-    obj.select_set(True)
-    bpy.context.view_layer.objects.active = obj
-    bpy.ops.object.join()
-    finish(obj, "butterfly")
-    export("butterfly")
+    nx = 7 if length > 0.3 else 4
+    # a box whose faces carry a few points near the edges, so they can wear unevenly
+    r = 0.014
+    xs = [-w / 2, -w / 2 + r] + [-w / 2 + r + (w - 2 * r) * (i + 1) / (nx - 1) for i in range(nx - 2)] + [w / 2 - r, w / 2]
+    zs = [-h / 2, -h / 2 + r, 0.0, h / 2 - r, h / 2]
+    ys = [-d / 2, -d / 2 + r, -d / 6, d / 2]
+    grid = {}
+    def v(i, j, k):
+        if (i, j, k) not in grid:
+            grid[i, j, k] = bm.verts.new((xs[i], ys[k], zs[j]))
+        return grid[i, j, k]
+    I, J, L = len(xs) - 1, len(zs) - 1, len(ys) - 1
+    uv = bm.loops.layers.uv.new("UVMap")
+    def face(q, flat):
+        f = bm.faces.new([v(*c) for c in q])
+        for l in f.loops:
+            p = l.vert.co
+            l[uv].uv = flat(p)
+    front = lambda p: (p.x / w + 0.5, p.z / h + 0.5)
+    top = lambda p: (p.x / w + 0.5, (p.y + d / 2) / d * 0.9 + 0.05)
+    side = lambda p: ((p.y + d / 2) / d * 0.9 + 0.05, p.z / h + 0.5)
+    for i in range(I):
+        for j in range(J):
+            face(((i, j, 0), (i + 1, j, 0), (i + 1, j + 1, 0), (i, j + 1, 0)), front)
+        for k in range(L):
+            face(((i, J, k), (i + 1, J, k), (i + 1, J, k + 1), (i, J, k + 1)), top)
+            face(((i, 0, k + 1), (i + 1, 0, k + 1), (i + 1, 0, k), (i, 0, k)), top)
+    for j in range(J):
+        for k in range(L):
+            face(((I, j, k), (I, j, k + 1), (I, j + 1, k + 1), (I, j + 1, k)), side)
+            face(((0, j, k + 1), (0, j, k), (0, j + 1, k), (0, j + 1, k + 1)), side)
+    off = Vector((rnd.uniform(0, 90), rnd.uniform(0, 90), rnd.uniform(0, 90)))
+    for (i, j, k), q in grid.items():
+        n = (i in (0, I)) + (j in (0, J)) + (k == 0)
+        p = q.co.copy()
+        wear = 0.5 + 0.5 * noise.noise(p * 11 + off)
+        chip = max(0.0, noise.noise(p * 6 + off * 2) - 0.28)
+        if n >= 2:         # rounded edges, knocked about here and there
+            s = r * (0.45 + 0.6 * wear) + 0.05 * chip
+            if i in (0, I): q.co.x -= math.copysign(s, p.x) * 0.7
+            if j in (0, J): q.co.z -= math.copysign(s, p.z) * 0.7
+            if k == 0: q.co.y += s * 0.7
+        elif n == 1:
+            b = 0.004 * noise.noise(p * 9 + off * 3)
+            if k == 0: q.co.y += b + 0.012 * chip
+            elif j in (0, J): q.co.z += b
+            else: q.co.x += b
+    save(obj(bm, name, "brick"), name)
 
 
-# ---------- amoeba: a wobbly blob ----------
-def amoeba():
-    reset()
-    bm = bmesh.new()
-    bmesh.ops.create_icosphere(bm, subdivisions=3, radius=0.5)
-    for v in bm.verts:
-        v.co *= 1.0 + 0.12 * noise.noise(v.co * 4.0 + Vector((3, 1, 2)))
-    obj = bm_to_obj(bm, "amoeba")
-    finish(obj, "amoeba", smooth=True)
-    export("amoeba")
+# ---------------------------------------------------------------- the iron lining
 
-
-# ---------- exit: a stone arch around a portal ----------
-def exit_gate():
-    """A stone archway: two pillars with bases and capitals, a round arch of voussoirs with a keystone."""
-    reset()
+def tubbing():
     parts = []
-    for sx in (-1, 1):
-        for (z, sxz, sz) in ((-0.44, 0.2, 0.08), (-0.1, 0.14, 0.6), (0.22, 0.2, 0.06)):
-            bpy.ops.mesh.primitive_cube_add(size=1, location=(sx * 0.36, 0, z))
-            o = bpy.context.active_object
-            o.scale = (sxz, 0.7, sz)
-            bpy.ops.object.transform_apply(scale=True)
-            parts.append(o)
-    stones = 7
-    for i in range(stones):
-        a = math.pi * (i + 0.5) / stones
-        key = i == stones // 2
-        bpy.ops.mesh.primitive_cube_add(size=1, location=(0.36 * math.cos(a), 0, 0.25 + 0.3 * math.sin(a)),
-                                        rotation=(0, -(a - math.pi / 2), 0))
-        o = bpy.context.active_object
-        o.scale = (0.13 if not key else 0.16, 0.72 if not key else 0.8, 0.14 if not key else 0.2)
-        bpy.ops.object.transform_apply(scale=True)
+    def bar(x0, x1, z0, z1, y0, y1, bevel=0.012):
+        bpy.ops.mesh.primitive_cube_add(size=1, location=((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2))
+        o = bpy.context.object
+        o.scale = (x1 - x0, y1 - y0, z1 - z0)
+        bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+        m = o.modifiers.new("b", "BEVEL"); m.width = bevel; m.segments = 2; m.limit_method = "ANGLE"
+        bpy.ops.object.modifier_apply(modifier="b")
+        o.data.materials.append(mat("iron"))
         parts.append(o)
+    e = 0.497
+    bar(-e, e, -e, e, -0.33, 0.5)                          # the skin of the panel
+    for s in (-1, 1):                                      # flanges all round, a cross of ribs
+        a, b = sorted((s * e, s * (e - 0.075)))
+        bar(a, b, -e, e, -0.5, -0.3)
+        bar(-e, e, a, b, -0.498, -0.3)
+    bar(-0.025, 0.025, -0.43, 0.43, -0.42, -0.3)
+    bar(-0.43, 0.43, -0.025, 0.025, -0.415, -0.3)
+    for sx in (-1, 1):                                     # gussets in the corners
+        for sz in (-1, 1):
+            bm = bmesh.new()
+            c = [Vector((sx * 0.43, 0, sz * 0.43)), Vector((sx * 0.43, 0, sz * 0.27)), Vector((sx * 0.27, 0, sz * 0.43))]
+            lo = [bm.verts.new(p + Vector((0, -0.31, 0))) for p in c]
+            hi = [bm.verts.new(p + Vector((0, -0.385, 0))) for p in c]
+            bm.faces.new(lo); bm.faces.new(hi)
+            for i in range(3):
+                bm.faces.new((lo[i], lo[(i + 1) % 3], hi[(i + 1) % 3], hi[i]))
+            bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+            parts.append(obj(bm, "gusset", "iron", False))
+    k = 0
+    for s in (-1, 1):                                      # bolts along the flanges
+        for t in (-0.33, 0.0, 0.33):
+            for p in ((s * 0.459, t), (t, s * 0.459)):
+                parts += P.nut((p[0], -0.497, p[1]), (0, -1, 0), 0.024, mat("iron"), turn=k * 0.7, segs=10)
+                k += 1
     for o in parts:
-        o.select_set(True)
-    bpy.context.view_layer.objects.active = parts[0]
-    bpy.ops.object.join()
-    finish(bpy.context.active_object, "exit", bevel=0.02)
-    export("exit")
+        o.data.materials.clear(); o.data.materials.append(mat("iron"))
+    P.bake(parts, os.path.join(TEX, "mask_tubbing.jpg"), size=512, edge=0.02)
+    o = join(parts, "tubbing")
+    save(o, "tubbing")
 
 
-# ---------- portal: the glowing disc inside the exit ----------
+# ---------------------------------------------------------------- the way out
+
+def beam(size, loc, rot=(0, 0, 0), along=0, seed=0, material="timber", rough=0.012):
+    """A hewn beam: a bevelled box with wavering faces; UV2 runs along the grain."""
+    bpy.ops.mesh.primitive_cube_add(size=1)
+    o = bpy.context.object
+    o.scale = size
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    bm = bmesh.new(); bm.from_mesh(o.data)
+    n = max(3, int(size[along] / 0.09))
+    bmesh.ops.subdivide_edges(bm, edges=[e for e in bm.edges if abs((e.verts[0].co - e.verts[1].co)[along]) > 1e-4], cuts=n)
+    bm.to_mesh(o.data); bm.free()
+    m = o.modifiers.new("b", "BEVEL"); m.width = min(size) * 0.12; m.segments = 2; m.limit_method = "ANGLE"
+    bpy.ops.object.modifier_apply(modifier="b")
+    off = Vector((seed * 3.7, seed * 1.3, seed * 7.1))
+    for v in o.data.vertices:
+        d = noise.noise_vector(v.co * 5 + off) * rough
+        d[along] *= 0.3
+        v.co += d
+    lay = o.data.uv_layers.new(name="Decal", do_init=False)
+    a, (b, c) = along, [i for i in range(3) if i != along]
+    for poly in o.data.polygons:
+        side = b if abs(poly.normal[c]) > abs(poly.normal[b]) else c
+        for li in poly.loop_indices:
+            p = o.data.vertices[o.data.loops[li].vertex_index].co
+            lay.data[li].uv = (p[a] * 0.75 + seed * 0.37, p[side] * 0.75 + seed * 0.61 + 0.2 * (side == b))
+        poly.use_smooth = True
+    o.data.materials.clear(); o.data.materials.append(mat(material))
+    o.matrix_world = Matrix.Translation(loc) @ Matrix.Rotation(rot[1], 4, "Y") @ Matrix.Rotation(rot[0], 4, "X") @ Matrix.Rotation(rot[2], 4, "Z")
+    return o
+
+
+def flat(o):
+    """Boards everywhere else: UV2 straight from the front."""
+    P.decal(o, lambda p, n: (p.x * 0.75, p.z * 0.75) if abs(n.y) > 0.5 else (p.y * 0.75, (p.x + p.z) * 0.75))
+    return o
+
+
 def portal():
-    reset()
-    bpy.ops.mesh.primitive_circle_add(vertices=32, radius=0.3, fill_type="TRIFAN", location=(0, 0, 0.05),
-                                      rotation=(math.radians(90), 0, 0))
-    finish(bpy.context.active_object, "portal", smooth=True)
-    export("portal")
+    parts = [beam((0.15, 0.17, 0.86), (-0.42, -0.34, -0.06), (0, 0.03, 0), 2, 1), beam((0.15, 0.17, 0.86), (0.42, -0.34, -0.06), (0, -0.035, 0), 2, 2),
+             beam((1.06, 0.2, 0.15), (0.0, -0.36, 0.43), (0, 0.008, 0), 0, 3), beam((0.98, 0.16, 0.07), (0.0, -0.33, -0.47), (0, 0, 0), 0, 4),
+             beam((0.13, 0.15, 0.86), (-0.41, 0.2, -0.06), (0, 0, 0), 2, 5), beam((0.13, 0.15, 0.86), (0.41, 0.2, -0.06), (0, 0, 0), 2, 6),
+             beam((1.0, 0.16, 0.13), (0.0, 0.2, 0.43), (0, 0, 0), 0, 7)]
+    for i in range(5):     # lagging over the caps
+        parts.append(beam((0.17, 0.75, 0.035), (-0.4 + i * 0.2, -0.05, 0.515 - 0.008 * (i % 2)), (0, 0, 0), 1, 8 + i, rough=0.006))
+    for s in (-1, 1):      # wedges and iron dogs at the joints
+        parts.append(beam((0.05, 0.15, 0.03), (s * 0.4, -0.36, 0.362), (0, s * 0.15, 0), 0, 14 + s, rough=0.004))
+        d = [flat(o) for o in P.nut((s * 0.42, -0.462, 0.43), (0, -1, 0), 0.028, mat("iron_dark"), turn=s, segs=12)]
+        parts += d
+    P.bake(parts, os.path.join(TEX, "mask_portal.jpg"), size=1024, edge=0.02)
+    save(join(parts, "portal"), "portal")
 
 
-for build in (boulder, diamond, dirt, brick, steel, hero, firefly, butterfly, amoeba, exit_gate, portal):
-    build()
+def leaf():
+    parts = []
+    for i in range(5):
+        parts.append(beam((0.136, 0.045, 0.79 - 0.01 * (i % 2)), (-0.276 + i * 0.138, 0, 0.0), (0, 0.004 * (i - 2), 0), 2, 20 + i, rough=0.005))
+    for z in (0.24, -0.24):
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(0, -0.032, z))
+        o = bpy.context.object; o.scale = (0.67, 0.018, 0.07)
+        bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+        m = o.modifiers.new("b", "BEVEL"); m.width = 0.005; m.segments = 2
+        bpy.ops.object.modifier_apply(modifier="b")
+        o.data.materials.append(mat("iron_dark")); parts.append(flat(o))
+        for i in range(5):
+            parts += [flat(q) for q in P.nut((-0.276 + i * 0.138, -0.041, z), (0, -1, 0), 0.016, mat("iron_dark"), turn=i, segs=10)]
+    pts = P.bend([(0.24, -0.03, 0.07), (0.24, -0.085, 0.05), (0.24, -0.085, -0.05), (0.24, -0.03, -0.07)], 5)
+    cu = bpy.data.curves.new("handle", "CURVE"); cu.dimensions = "3D"; cu.bevel_depth = 0.011; cu.bevel_resolution = 3
+    sp = cu.splines.new("POLY"); sp.points.add(len(pts) - 1)
+    for q, p in zip(sp.points, pts):
+        q.co = (*p, 1)
+    h = bpy.data.objects.new("handle", cu); bpy.context.scene.collection.objects.link(h)
+    bpy.ops.object.select_all(action="DESELECT"); h.select_set(True); bpy.context.view_layer.objects.active = h
+    bpy.ops.object.convert(target="MESH")
+    h = bpy.context.object; h.data.materials.append(mat("iron_dark")); parts.append(flat(h))
+    P.bake(parts, os.path.join(TEX, "mask_leaf.jpg"), size=512, edge=0.015)
+    save(join(parts, "leaf"), "leaf")
+
+
+# ---------------------------------------------------------------- the diamond
+
+def gem():
+    """Facets as planes (n, d), cut out of a block one after the other. Keep in step with gem.gdshader."""
+    planes = [((0, 0, 1), 0.302)]
+    def ring(n, start, slope, d):
+        for i in range(n):
+            a = (i + start) * math.tau / n
+            planes.append(((math.sin(slope) * math.cos(a), math.sin(slope) * math.sin(a), math.cos(slope)), d))
+    rad = math.radians
+    ring(8, 0.0, rad(34.0), math.sin(rad(34.0)) * 1.0 + math.cos(rad(34.0)) * 0.02)          # bezels
+    ring(8, 0.5, rad(21.0), 0.4905)                                                            # stars
+    ring(16, 0.5, rad(41.5), math.sin(rad(41.5)) * 0.985 + math.cos(rad(41.5)) * 0.02)       # upper halves
+    ring(8, 0.0, rad(180 - 41.0), math.sin(rad(41.0)) * 1.0 + math.cos(rad(41.0)) * 0.02)    # pavilion mains
+    ring(16, 0.5, rad(180 - 42.6), math.sin(rad(42.6)) * 0.985 + math.cos(rad(42.6)) * 0.02) # lower halves
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=48, radius1=1.0, radius2=1.0, depth=3.0)
+    for n, d in planes:
+        r = bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=Vector(n) * d, plane_no=n, clear_outer=True, dist=1e-5)
+        e = [x for x in r["geom_cut"] if isinstance(x, bmesh.types.BMEdge)]
+        if e:
+            bmesh.ops.contextual_create(bm, geom=e)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    zs = [v.co.z for v in bm.verts]
+    print("gem: height", round(min(zs), 3), round(max(zs), 3), "faces", len(bm.faces))
+    save(obj(bm, "gem", "gem", False), "gem")
+
+
+JOBS = {"brick_0": lambda: brick("brick_0", 0.5, 1), "brick_1": lambda: brick("brick_1", 0.5, 2), "brick_2": lambda: brick("brick_2", 0.5, 3),
+        "half_0": lambda: brick("half_0", 0.25, 4), "half_1": lambda: brick("half_1", 0.25, 5), "tubbing": tubbing, "portal": portal, "leaf": leaf, "gem": gem}
+for k, fn in JOBS.items():
+    if not WANT or k in WANT:
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        fn()

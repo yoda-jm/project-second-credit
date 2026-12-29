@@ -7,6 +7,9 @@ const E = preload("res://games/glimmerdeep/engine/cave_elements.gd")
 
 var _pool: Array[CPUParticles3D] = []
 var _next := 0
+var _stones: Array[CPUParticles3D] = []
+var _next_stone := 0
+var soil := Color(0.5, 0.33, 0.2)      ## the colour of this cave's earth
 var _flashes: Array[OmniLight3D] = []
 var _next_flash := 0
 
@@ -23,6 +26,34 @@ func _ready() -> void:
 		p.mesh = q
 		add_child(p)
 		_pool.append(p)
+	var small := StandardMaterial3D.new()
+	small.vertex_color_use_as_albedo = true
+	small.albedo_texture = GlimmerPhoto.tex("grit_col.jpg")
+	small.albedo_color = Color(1.5, 1.5, 1.5)
+	small.roughness = 1.0
+	var shrink := Curve.new()
+	shrink.add_point(Vector2(0, 1))
+	shrink.add_point(Vector2(0.7, 1))
+	shrink.add_point(Vector2(1, 0))
+	for i in 16:
+		var p := CPUParticles3D.new()
+		p.one_shot = true
+		p.emitting = false
+		p.explosiveness = 0.92
+		p.local_coords = false
+		p.mesh = CaveView3D._mesh_from_scene(CaveView3D.MODELS + "pebble_%d.glb" % (i % CaveView3D.PEBBLES))
+		p.material_override = small
+		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+		p.emission_sphere_radius = 0.3
+		p.direction = Vector3(0, 0.6, 0.8)
+		p.spread = 75.0
+		p.gravity = Vector3(0, -9, 0)
+		p.angle_min = -180.0
+		p.angle_max = 180.0
+		p.particle_flag_rotate_y = true
+		p.scale_amount_curve = shrink
+		add_child(p)
+		_stones.append(p)
 	for i in 6:
 		var l := OmniLight3D.new()
 		l.light_energy = 0.0
@@ -55,6 +86,22 @@ func burst(pos: Vector3, color: Color, amount: int, speed: float, life: float, s
 	p.emitting = true
 
 
+## Clods of earth or chips of stone, thrown and falling: real little stones, not pictures of dust.
+func clods(pos: Vector3, tone: Color, amount: int, speed: float, life: float, size: float) -> void:
+	var p := _stones[_next_stone]
+	_next_stone = (_next_stone + 1) % _stones.size()
+	p.position = pos
+	p.amount = amount
+	p.lifetime = life
+	p.initial_velocity_min = speed * 0.25
+	p.initial_velocity_max = speed
+	p.scale_amount_min = size * 0.3
+	p.scale_amount_max = size
+	p.color = tone
+	p.restart()
+	p.emitting = true
+
+
 func flash(pos: Vector3, color: Color, energy: float) -> void:
 	var l := _flashes[_next_flash]
 	_next_flash = (_next_flash + 1) % _flashes.size()
@@ -74,31 +121,31 @@ func on_event(ev: Array, engine: CaveEngine) -> void:
 		"eat":
 			var el: int = ev[1]
 			if el == E.DIAMOND or el == E.FLYING_DIAMOND:
-				burst(pos, Color(0.4, 0.95, 1.0), 30, 4.0, 0.7, 1.0, 2.5, -2.0, "glow")
-				flash(pos, Color(0.4, 0.9, 1.0), 3.0)
+				burst(pos, Color(0.6, 0.95, 1.0), 16, 2.4, 0.5, 0.35, 2.5, -3.0, "glow")
+				flash(pos, Color(0.5, 0.9, 1.0), 2.0)
 			elif (E.FLAGS[el] & E.P_DIRT) != 0:
-				burst(pos, Color(0.42, 0.3, 0.2, 0.8), 12, 1.8, 0.7, 1.6, 0.0, -1.5, "smoke")
+				clods(pos, soil, 22, 2.6, 0.65, 0.13)
+				burst(pos, Color(soil * 0.55, 0.16), 6, 0.7, 0.9, 2.6, 0.0, -0.4, "smoke")
 		"effect":
 			if not ev[4]:
 				return
 			var el: int = ev[1]
 			if el == E.STONE or el == E.STONE_F or el == E.MEGA_STONE:
-				burst(pos + Vector3(0, -0.45, 0), Color(0.55, 0.5, 0.45, 0.7), 10, 1.4, 0.7, 1.6, 0.0, -1.0, "smoke")
+				clods(pos + Vector3(0, -0.45, 0), soil * 0.9, 9, 1.8, 0.5, 0.08)
+				burst(pos + Vector3(0, -0.45, 0), Color(soil * 0.6, 0.16), 5, 0.9, 0.9, 2.2, 0.0, -0.3, "smoke")
 			elif el == E.DIAMOND or el == E.DIAMOND_F:
-				burst(pos, Color(0.5, 0.95, 1.0), 6, 1.5, 0.4, 0.6, 2.0, -2.0)
+				burst(pos, Color(0.6, 0.95, 1.0), 4, 1.2, 0.35, 0.3, 2.0, -2.0)
 		"explosion":
 			if (E.FLAGS[ev[1]] & E.P_PLAYER) != 0:
-				burst(pos, Color(1.0, 0.8, 0.3), 90, 10.0, 1.4, 1.0, 4.0, -6.0, "glow")
-				burst(pos, Color(0.9, 0.15, 0.1), 40, 3.0, 1.2, 4.0, 2.5, -1.0, "glow")
-				flash(pos, Color(1.0, 0.25, 0.1), 16.0)
-			burst(pos, Color(1.0, 0.55, 0.15), 24, 2.5, 0.5, 4.0, 3.0, 0.5, "glow")
-			burst(pos, Color(1.0, 0.8, 0.4), 50, 7.0, 0.8, 0.8, 3.0, -5.0, "glow")
-			burst(pos, Color(0.28, 0.26, 0.25, 0.85), 24, 1.6, 2.2, 4.5, 0.0, 1.0, "smoke")
-			flash(pos, Color(1.0, 0.6, 0.25), 9.0)
+				flash(pos, Color(1.0, 0.35, 0.12), 14.0)
+			clods(pos, soil * 0.6, 60, 7.5, 1.1, 0.2)
+			burst(pos, Color(1.0, 0.7, 0.3), 36, 7.0, 0.7, 0.3, 3.0, -6.0, "glow")
+			burst(pos, Color(0.13, 0.115, 0.1, 0.4), 16, 1.5, 2.0, 5.0, 0.0, 0.7, "smoke")
+			flash(pos, Color(1.0, 0.6, 0.25), 10.0)
 		"sound":
 			if ev[1] == "crack" and engine.gate_open:
 				for y in engine.h:
 					for x in engine.w:
 						var e := engine.map[y * engine.w + x]
 						if e == E.OUTBOX or e == E.PRE_OUTBOX:
-							flash(Vector3(x, -y, 0.3), Color(0.4, 1.0, 0.6), 8.0)
+							flash(Vector3(x, -y, 0.3), Color(1.0, 0.85, 0.6), 8.0)

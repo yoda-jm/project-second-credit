@@ -12,6 +12,11 @@ Second Credit stands on the work of many people. Everything below is free and op
   thousands of caves alive.
 - The original *Boulder Dash* (1984) by Peter Liepa and Chris Gray, First Star Software, which inspired it.
   None of its code, graphics, sounds or caves are in this repo.
+- Published under CC BY 4.0, found through the Objaverse mirror of Sketchfab, then thinned and lit by us
+  (`tools/blender/glimmerdeep_scans.py`): "Mining trolley" and "Miners helmet with carbide lamp" by shannen_art, "Animated Flying
+  Fluttering Butterfly Loop" by LasquetiSpice (recoloured), "Firefly" by 1catalogue.
+- Boulders, stones, spade, lantern, soil, rock, bricks, iron, cloth and the cellar's light are Poly Haven scans (CC0); the miner is a
+  MakeHuman body (CC0) dressed by `tools/blender/glimmerdeep_miner.py`. Full list: `godot/games/glimmerdeep/art/textures/README.md`.
 
 ## Game 2 (Bastion Coast, working title)
 

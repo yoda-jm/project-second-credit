@@ -15,8 +15,12 @@ const GAMES: Array[Dictionary] = [
 		## objects floating behind the launcher when this game is selected: [mesh, material, share];
 		## "dress" (optional) names the game's script whose dress(root, model name) gives its models their scanned surfaces,
 		## and "lit" (0 to 1, optional) how much of the extra light for scanned surfaces they get
-		"props": [["res://games/glimmerdeep/art/models/diamond.obj", "gem", 0.6],
-			["res://games/glimmerdeep/art/models/boulder.obj", "rock", 0.4]],
+		"dress": "res://games/glimmerdeep/view3d/glimmer_photo.gd",
+		"props": [["res://games/glimmerdeep/art/models/gem.glb", "model", 0.42],
+			["res://games/glimmerdeep/art/models/boulder_0.glb", "model", 0.2],
+			["res://games/glimmerdeep/art/models/helmet.glb", "model", 0.14],
+			["res://games/glimmerdeep/art/models/lantern.glb", "model", 0.12],
+			["res://games/glimmerdeep/art/models/trolley.glb", "model", 0.12]],
 	},
 	{
 		"id": "bastion",

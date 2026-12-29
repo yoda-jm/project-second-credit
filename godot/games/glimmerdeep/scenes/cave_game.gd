@@ -32,6 +32,7 @@ var demo_locked := false  ## captures: the demo cannot be taken over by input
 var score := 0
 var bonus_pending := false
 var finished := false
+var linger_ms := 3500.0  ## how long a finished cave stays on screen (the view asks for more when it has something to show)
 ## Fraction (0..1) of the current engine frame that has elapsed: views use it to interpolate movement.
 var frame_progress := 0.0
 
@@ -117,6 +118,7 @@ func restart() -> void:
 	bonus_pending = false
 	_elapsed_ms = 0.0
 	_finished_ms = 0.0
+	linger_ms = 3500.0
 	frame_progress = 0.0
 	countdown_left = countdown_seconds
 	cave_started.emit(engine)
@@ -126,6 +128,9 @@ func restart() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not event.is_pressed() or event.is_echo():
+		return
+	if finished and linger_ms > 3500.0 and _finished_ms > 900.0 and not demo_locked and (event is InputEventKey or event is InputEventJoypadButton or event is InputEventMouseButton):
+		linger_ms = 0.0     # any key goes on to the next cave
 		return
 	var dir := _event_dir(event)
 	if dir != D.STILL:
@@ -198,8 +203,8 @@ func _process(delta: float) -> void:
 			countdown_tick.emit(after)
 		return
 	if finished:
-		_finished_ms += delta * 1000.0
-		if _finished_ms > 3500.0 and auto_restart:
+		_finished_ms += delta * 1000.0 / maxf(Engine.time_scale, 0.01)     # the slow motion does not lengthen it
+		if _finished_ms > linger_ms and auto_restart:
 			_after_cave()
 		return
 	_elapsed_ms += delta * 1000.0
