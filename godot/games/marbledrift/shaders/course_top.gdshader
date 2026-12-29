@@ -65,10 +65,10 @@ void fragment() {
 	float rough = 0.2;
 	float metal = 0.0;
 	float coat = 1.0;
-	vec2 tilt = (h - 0.5) * 0.012;                         // no tile lies quite level
+	vec2 tilt = (h - 0.5) * 0.022;                         // no tile lies quite level
 	vec3 emit = vec3(0.0);
 	float joint = min(min(near.x, near.y), min(near.z, near.w));
-	float gap = line(joint, 0.007, px);
+	float gap = line(joint, 0.004 + 0.006 * texture(t_detail, p * 0.11).b, px);
 
 	if (k == 0 || k == 4) {
 		if (k == 4) {
@@ -85,15 +85,18 @@ void fragment() {
 		}
 		vec3 n = texture(t_pale_nrm, (par < 0.5 ? p.yx : p) * 0.23 + h * 7.0).rgb * 2.0 - 1.0;
 		tilt += n.xy * 0.03;
-		rough = 0.17 + 0.1 * fine.b;
+		rough = 0.22 + 0.1 * fine.b + 0.05 * h.x;
 		// worn along the middle of the way, where everything rolls: the lacquer is duller there
 		col = mix(col, vec3(0.018, 0.01, 0.006), gap * 0.85);
 	} else if (k == 6) {
-		vec2 q = p * 0.42;
-		col = LIN(texture(t_cork, q).rgb) * vec3(0.5, 0.42, 0.36);
+		vec2 q = p * 0.2;
+		col = LIN(texture(t_cork, q).rgb);
+		col = mix(vec3(dot(col, vec3(0.3, 0.55, 0.15))), col, 0.75);
+		col = max(vec3(0.36, 0.21, 0.09) + (col - vec3(0.36, 0.21, 0.09)) * 1.5, vec3(0.02)) * vec3(0.62, 0.62, 0.5);
+		col *= 0.75 + 0.5 * texture(t_cork, p * 0.021).g;
 		vec3 n = texture(t_cork_nrm, q).rgb * 2.0 - 1.0;
 		tilt = n.xy * 0.9;
-		rough = 0.85;
+		rough = 0.8;
 		coat = 0.0;
 		gap = 0.0;
 	} else if (k == 1) {
@@ -108,6 +111,18 @@ void fragment() {
 		col = mix(col, vec3(0.02, 0.012, 0.007), gap * 0.9 * step(0.02, 9.0));
 	} else {
 		// the acid: a thin green liquid moving in its tray
+		vec3 ray = normalize(wpos - CAMERA_POSITION_WORLD);
+		float sink = 0.07;                                     // the liquid stands below the rim
+		vec2 lp = p + ray.xz / max(-ray.y, 0.15) * sink;
+		float in_wall = kind_at(ivec2(floor(lp))) == 3 ? 0.0 : 1.0;
+		vec2 lf = fract(lp);
+		float edge = 9.0;
+		ivec2 li = ivec2(floor(lp));
+		if (kind_at(li + ivec2(-1, 0)) != 3) { edge = min(edge, lf.x); }
+		if (kind_at(li + ivec2(1, 0)) != 3) { edge = min(edge, 1.0 - lf.x); }
+		if (kind_at(li + ivec2(0, -1)) != 3) { edge = min(edge, lf.y); }
+		if (kind_at(li + ivec2(0, 1)) != 3) { edge = min(edge, 1.0 - lf.y); }
+		p = lp;
 		vec2 q = p * 1.7;
 		float t = TIME * 0.55;
 		vec2 g = vec2(0.0);
@@ -129,10 +144,21 @@ void fragment() {
 		float bd = length(fract(p * 3.0) - 0.3 - bh * 0.4) - 0.2 * age * bh.x;
 		float bub = smoothstep(0.03, 0.0, abs(bd)) * step(age, 0.94) * step(0.5, bh.y);
 		emit += vec3(0.2, 0.5, 0.1) * bub * 0.35;
+		float men = smoothstep(0.05, 0.0, edge);
+		tilt += (f - 0.5) * men * 0.8;
+		col = mix(col, vec3(0.012, 0.05, 0.004), men * 0.6) * (0.55 + 0.45 * smoothstep(0.0, 0.5, edge));
+		emit = emit * smoothstep(0.0, 0.3, edge) + vec3(0.2, 0.32, 0.12) * line(abs(edge - 0.018), 0.008, px) * (amb_col.g + 0.3) * 0.6;
 		rough = 0.05;
+		if (in_wall > 0.5) {
+			col = vec3(0.16, 0.10, 0.035);
+			emit = vec3(0.0);
+			rough = 0.4;
+			tilt = vec2(0.0);
+		}
+		p = UV;
 		gap = 0.0;
 	}
-	// strips of brass: over the drop, and between one floor and another
+	// strips of brass, pinned every so often: over the drop, and between one floor and another
 	float strip = k == 1 ? 0.0 : max(line(abs(rim - 0.045), 0.045, px), line(other, k == 3 ? 0.07 : 0.028, px));
 	if (strip > 0.001) {
 		float along = abs(slope.x) > 0.5 ? p.y : p.x;
@@ -142,6 +168,12 @@ void fragment() {
 		col = mix(col, brass, strip);
 		metal = strip;
 		rough = mix(rough, 0.24 + b * 0.2 + fine.r * 0.15, strip);
+		if (rim < 0.1) {
+			float pin = length(vec2((fract(along / 2.0 + 0.25) - 0.5) * 2.0, rim - 0.045));
+			col *= 1.0 - 0.75 * line(abs(pin - 0.026), 0.005, px);
+			float butt = abs(fract(along / 6.0 + 0.1) - 0.5) * 6.0;
+			col *= 1.0 - 0.8 * line(butt, 0.006, px);
+		}
 		coat *= 1.0 - strip;
 		emit *= 1.0 - strip;
 		tilt = mix(tilt, slope * smoothstep(0.05, 0.0, rim) * 0.8 + (fine.xy - 0.4) * 0.03, strip);
@@ -154,7 +186,7 @@ void fragment() {
 	float shade = 1.0 - 0.5 * exp(-wall * 5.0);
 	vec2 bl = ball_light(wpos);
 	col *= shade * bl.x;
-	emit += (metal > 0.5 ? vec3(0.4, 0.3, 0.16) : min(col / max(bl.x, 0.2) * 1.4, vec3(1.0))) * LIN(glass_col) * sun_col * bl.y * 0.8;
+	emit += (metal > 0.5 ? vec3(0.4, 0.3, 0.16) : min(col / max(bl.x, 0.2) * 0.9 + 0.12, vec3(1.0))) * LIN(glass_col) * sun_col * bl.y * 0.7;
 	vec3 n = normalize(wn + tx * tilt.x + tz * tilt.y);
 	// the marbles stand mirrored in the lacquer
 	vec3 wv = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);

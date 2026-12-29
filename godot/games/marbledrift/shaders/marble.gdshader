@@ -17,7 +17,7 @@ void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 // what a ray leaving the marble at p (from its centre, world axes) meets
 vec3 meets(vec3 c, vec3 p, vec3 d, float lod) {
 	vec3 o = c + p;
-	if (d.y < -0.02) {
+	if (d.y < -0.005) {
 		float t = (floor_y - o.y) / d.y;
 		if (t > -0.05) {
 			vec2 q = o.xz + d.xz * max(t, 0.0);
@@ -25,7 +25,7 @@ vec3 meets(vec3 c, vec3 p, vec3 d, float lod) {
 			if (s.a > 0.0) {
 				float r = length(q - c.xz);
 				float near = 1.0 - exp(-r * 4.0) * 0.75;       // its own shade
-				return mix(s.rgb * near, env(d, lod + 1.0), smoothstep(14.0, 30.0, r));
+				return mix(s.rgb * near, env(vec3(d.x, abs(d.y), d.z), lod + 1.5), smoothstep(2.0, 9.0, r));
 			}
 		}
 		return env(d, max(lod, 4.0)) * 0.7;
@@ -65,36 +65,58 @@ void fragment() {
 		vec3 lo = ln, ld = d * turn;
 		vec3 through = vec3(1.0), gather = vec3(0.0);
 		vec3 lsun = sun_dir * turn;
-		const int N = 44;
+		// the vanes are two sheets, one across the other: the ray is followed until it passes from one side to the other
+		const int N = 22;
 		float st = len / float(N);
-		float jit = fract(52.98 * fract(dot(FRAGCOORD.xy, vec2(0.0671, 0.00584))));
-		for (int i = 0; i < N; i++) {
-			vec3 q = lo + ld * st * (float(i) + 0.3 + 0.4 * jit);
+		vec2 was = vec2(0.0);
+		for (int i = 0; i <= N; i++) {
+			vec3 q = lo + ld * st * float(i);
 			float a = q.z * 1.9;                                    // the twist given while the glass was hot
 			vec2 s = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * q.xy;
-			float w = 0.52 * sqrt(max(1.0 - q.z * q.z * 1.25, 0.0));
-			float ripple = 0.05 * sin(s.x * 7.0 + q.z * 5.0);
-			float th = 0.03 * (1.0 - 0.6 * abs(s.x) / 0.7);
-			float in1 = smoothstep(th + st * 0.5, th, abs(s.y + ripple)) * smoothstep(w, w - 0.05, abs(s.x));
-			float in2 = smoothstep(th + st * 0.5, th, abs(s.x - ripple)) * smoothstep(w * 0.7, w * 0.7 - 0.05, abs(s.y));
-			vec3 cc = mix(LIN(vane_a), LIN(vane_c), smoothstep(0.26, 0.30, abs(s.x)));
-			cc = mix(cc, LIN(vane_b), step(in1, in2));
-			float o = clamp(max(in1, in2), 0.0, 1.0) * 0.6;
-			if (o > 0.01) {
-				vec3 g = in1 > in2 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
-				float side = 0.55 + 0.45 * abs(dot(vec3(cos(a) * g.x - sin(a) * g.y, sin(a) * g.x + cos(a) * g.y, 0.0), lsun));
-				gather += through * cc * (sun_col * side * 0.8 + amb_col * 0.9) * o;
-				through *= 1.0 - o;
+			vec2 now = vec2(s.y + 0.07 * sin(s.x * 5.0 + q.z * 3.0), s.x - 0.06 * sin(s.y * 6.0 - q.z * 3.5));
+			if (i > 0) {
+				for (int k = 0; k < 2; k++) {
+					float f0 = k == 0 ? was.x : was.y, f1 = k == 0 ? now.x : now.y;
+					if (f0 * f1 > 0.0) { continue; }
+					vec3 h = q - ld * st * (f1 / (f1 - f0 + 1e-5 * sign(f1 - f0 + 1e-9)));
+					float b = h.z * 1.9;
+					vec2 u = mat2(vec2(cos(b), sin(b)), vec2(-sin(b), cos(b))) * h.xy;
+					float x = k == 0 ? u.x : u.y;
+					float w = (k == 0 ? 0.56 : 0.40) * sqrt(max(1.0 - h.z * h.z * 1.2, 0.0)) * (1.0 + 0.06 * sin(h.z * 11.0 + float(k)));
+					float soft = 0.012 + fwidth(x) * 0.5;
+					float o = smoothstep(w, w - soft * 2.0, abs(x));
+					if (o < 0.01) { continue; }
+					// streaks drawn out along the glass, denser in the middle
+					float streak = 0.5 + 0.5 * sin(x * 60.0 + sin(h.z * 4.0) * 3.0) * sin(x * 23.0 + 1.0);
+					vec3 cc;
+					if (k == 0) { cc = mix(LIN(vane_a), LIN(vane_c), smoothstep(0.24, 0.27, abs(x))); o *= mix(0.97, 0.88, streak); }
+					else { cc = LIN(vane_b); o *= mix(0.97, 0.84, streak); }
+					cc *= 0.75 + 0.35 * streak;
+					vec3 g = k == 0 ? vec3(-sin(b), cos(b), 0.0) : vec3(cos(b), sin(b), 0.0);       // the sheet's face
+					g = normalize(g + vec3(0.0, 0.0, 0.5 * sin(x * 5.0 + h.z * 3.0)));
+					float lit = abs(dot(g, lsun));
+					float wrap = dot(g, -ld) * dot(g, lsun) > 0.0 ? 1.0 : 0.45;                              // or shone through from behind
+					float sheen = pow(abs(dot(g, normalize(lsun - ld))), 40.0) * 0.5;
+					float deep = exp(-max(1.0 - length(h), 0.0) * 0.5);
+					gather += through * (cc * (sun_col * lit * wrap * 0.9 + amb_col * 0.75) + sheen * sun_col * 0.3) * o * deep;
+					through *= 1.0 - o;
+				}
 			}
+			was = now;
 		}
-		// a few seeds of air
-		for (int i = 0; i < 5; i++) {
+		// a few seeds of air: each a tiny lens, dark at its rim, with the light in it
+		for (int i = 0; i < 6; i++) {
 			vec2 h1 = hash2(vec2(float(i), 1.7)), h2 = hash2(vec2(float(i), 8.1));
-			vec3 b = (vec3(h1, h2.x) - 0.5) * 1.1;
-			float br = 0.018 + 0.03 * h2.y;
+			vec3 b = (vec3(h1, h2.x) - 0.5) * 1.15;
+			float br = 0.01 + 0.022 * h2.y * h2.y;
 			vec3 e = b - lo;
 			float m = length(e - ld * dot(e, ld)) / br;
-			if (m < 1.0 && dot(e, ld) > 0.0) { gather += through * smoothstep(0.55, 0.95, m) * 0.5 * amb_col; through *= 1.0 - 0.5 * smoothstep(0.6, 1.0, m); }
+			if (m < 1.0) {
+				vec3 bn = normalize(ld * dot(e, ld) - e);
+				float rimd = smoothstep(0.45, 1.0, m);
+				gather += through * (pow(max(dot(bn, lsun), 0.0), 12.0) * sun_col * 1.2 + (1.0 - m) * 0.25 * amb_col);
+				through *= 1.0 - 0.7 * rimd;
+			}
 		}
 		vec3 p2 = n + d * len;                    // where it leaves
 		vec3 out_d = refract(d, -p2, IOR);

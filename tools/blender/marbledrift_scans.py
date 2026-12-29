@@ -23,7 +23,7 @@ JOBS = {
     "clock": ("alarm_clock_01", 7000, 512), "sungka": ("sungka_board", 7000, 512), "spectacles": ("round_spectacles", 5000, 512),
     "pot": ("planter_pot_clay", 4000, 1024), "watering": ("watering_can_metal_01", 8000, 1024), "gnome": ("garden_gnome", 9000, 1024),
     "trowel": ("trowel_01", 3000, 512), "gloves": ("garden_gloves_01", 7000, 512), "apple": ("food_apple_01", 1500, 512), "fern": ("fern_02", 14000, 1024),
-    "goblets": ("brass_goblets", 8000, 512), "bottles": ("wine_bottles_01", 9000, 1024), "lemon": ("lemon", 2000, 512), "lighter": ("vintage_lighter", 4000, 512),
+    "goblets": ("brass_goblets", 8000, 512), "lemon": ("lemon", 2000, 512), "lighter": ("vintage_lighter", 4000, 512),
     "candle": ("brass_candleholders", 8000, 512), "watch": ("vintage_pocket_watch", 7000, 512),
     "wrench": ("adjustable_wrench", 4000, 512), "spanner": ("combination_wrench", 2500, 512), "vice": ("bench_vice_01", 9000, 1024), "pipe_wrench": ("pipe_wrench", 5000, 512),
     "hammer": ("cross_pein_hammer", 3000, 512), "oil": ("small_oil_can_01", 5000, 512),
@@ -64,7 +64,7 @@ def build(name, scan, tris, size):
         bsdf = next((x for x in mat.node_tree.nodes if x.type == "BSDF_PRINCIPLED"), None)
         got = []
         for key, sock in (("col", "Base Color"), ("nrm", "Normal"), ("arm", "Roughness")):
-            img = source(bsdf.inputs[sock]) if bsdf else None
+            img = source(bsdf.inputs[sock]) if bsdf and not any(g in pic for g in ("glass", "alpha")) else None      # plain glass in the game
             if img:
                 cut = key == "col" and bsdf.inputs["Alpha"].is_linked
                 picture(img, os.path.join(ART, "textures", "scan_%s_%s.%s" % (pic, key, "png" if cut else "jpg")), size if key != "arm" else size // 2)

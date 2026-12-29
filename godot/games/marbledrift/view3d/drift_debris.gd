@@ -24,9 +24,14 @@ func _pool(kind: String, count: int) -> Dictionary:
 		m.rim_enabled = true
 		mi.material_override = m
 	else:
-		var q := QuadMesh.new()
-		q.size = Vector2(0.11, 0.07)
-		mm.mesh = q
+		var st := SurfaceTool.new()          # a curled strip
+		st.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+		for i in 7:
+			var a := (i / 6.0 - 0.5) * 2.0
+			for s in [-0.03, 0.03]:
+				st.set_normal(Vector3(sin(a), cos(a), 0))
+				st.add_vertex(Vector3(sin(a) * 0.065, cos(a) * 0.065 - 0.05, s + a * 0.008))
+		mm.mesh = st.commit()
 		var m := StandardMaterial3D.new()
 		m.vertex_color_use_as_albedo = true
 		m.vertex_color_is_srgb = true
@@ -56,7 +61,7 @@ func burst(kind: String, at: Vector3, vel: Vector3, amount: int, speed: float, l
 		s["next"] = (k + 1) % mm.instance_count
 		var d := Vector3(randf_range(-1, 1), randf_range(-0.2, 1.3), randf_range(-1, 1)).normalized()
 		s["bits"] = s["bits"].filter(func(b): return b["i"] != k)
-		s["bits"].append({"i": k, "p": at + d * 0.15, "v": vel * 0.45 + d * speed * randf_range(0.3, 1.0), "b": Basis.from_euler(Vector3(randf(), randf(), randf()) * TAU),
+		s["bits"].append({"i": k, "p": at + (d * 0.15 if kind == "shard" else Vector3(randf_range(-2.6, 2.6), randf_range(0.0, 3.2), randf_range(-2.6, 2.6))), "v": vel * 0.45 + d * speed * randf_range(0.3, 1.0), "b": Basis.from_euler(Vector3(randf(), randf(), randf()) * TAU),
 			"ax": Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)).normalized(), "w": randf_range(4, 18), "t": life * randf_range(0.7, 1.0),
 			"s": randf_range(0.45, 1.5) if kind == "shard" else randf_range(0.7, 1.2), "ph": randf() * TAU})
 		mm.set_instance_color(k, colours[randi() % colours.size()])

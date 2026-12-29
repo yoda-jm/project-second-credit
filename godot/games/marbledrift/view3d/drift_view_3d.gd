@@ -154,7 +154,8 @@ func _build_course(c: DriftCourse, map: Texture2D) -> void:
 			var b := Vector3(x + 1, c.vertex(x + 1, z) + lift, z)
 			var cc := Vector3(x, c.vertex(x, z + 1) + lift, z + 1)
 			var d := Vector3(x + 1, c.vertex(x + 1, z + 1) + lift, z + 1)
-			_quad(st["course_glass" if k == "=" else "course_top"], a, b, d, cc)
+			var nn := [_corner_normal(c, x, z, x, z), _corner_normal(c, x, z, x + 1, z), _corner_normal(c, x, z, x + 1, z + 1), _corner_normal(c, x, z, x, z + 1)]
+			_quad(st["course_glass" if k == "=" else "course_top"], a, b, d, cc, nn)
 			for ed in [[Vector2i(0, -1), a, b], [Vector2i(1, 0), b, d], [Vector2i(0, 1), d, cc], [Vector2i(-1, 0), cc, a]]:
 				var nb: Vector2i = ed[0]
 				var nk := c.kind(x + nb.x, z + nb.y)
@@ -169,9 +170,12 @@ func _build_course(c: DriftCourse, map: Texture2D) -> void:
 						if nk in ["_", "="]:
 							_side(st["course_side"], p0 - Vector3(0, 1.5, 0), p1 - Vector3(0, 1.5, 0), 0.0, SLAB, Color(0, 0, 0))
 				elif nk in ["_", "="]:
-					_side(st["course_side"], p0, p1, 0.0, SLAB, Color(0, 0, 0))
+					var t := Vector2i(-nb.y, nb.x)      # along the edge, from p0 to p1
+					var go := func(s: Vector2i) -> float: return 1.0 if not c.kind(x + s.x, z + s.y) in ["_", "="] and c.kind(x + s.x + nb.x, z + s.y + nb.y) in ["_", "="] else 0.0
+					_side(st["course_side"], p0, p1, 0.0, SLAB, Color(0, 0, 0), Vector2(go.call(-t), go.call(t)))
 	for k in st:
-		(st[k] as SurfaceTool).generate_normals()
+		if k == "course_side":
+			(st[k] as SurfaceTool).generate_normals()
 		var mesh: ArrayMesh = st[k].commit()
 		if mesh.get_surface_count() == 0:
 			continue
@@ -185,19 +189,43 @@ func _build_course(c: DriftCourse, map: Texture2D) -> void:
 		_stage.add_child(mi)
 
 
-func _quad(st: SurfaceTool, a: Vector3, b: Vector3, d: Vector3, c: Vector3) -> void:
+func _cell_normal(c: DriftCourse, x: int, z: int) -> Vector3:
+	var g := c.gradient(Vector2(x + 0.5, z + 0.5))
+	return Vector3(-g.x, 1.0, -g.y).normalized()
+
+
+## The normal of cell (x, z) at the vertex (vx, vz): rounded with the neighbours that go on nearly level with it, but a real
+## fold stays a fold.
+func _corner_normal(c: DriftCourse, x: int, z: int, vx: int, vz: int) -> Vector3:
+	var me := _cell_normal(c, x, z)
+	var sum := me
+	for q in [Vector2i(vx - 1, vz - 1), Vector2i(vx, vz - 1), Vector2i(vx - 1, vz), Vector2i(vx, vz)]:
+		if (q.x == x and q.y == z) or c.kind(q.x, q.y) in ["_", "#"]:
+			continue
+		var n := _cell_normal(c, q.x, q.y)
+		if n.dot(me) > 0.985:
+			sum += n
+	return sum.normalized()
+
+
+func _quad(st: SurfaceTool, a: Vector3, b: Vector3, d: Vector3, c: Vector3, nn: Array) -> void:
+	var ns := [nn[0], nn[1], nn[2], nn[0], nn[2], nn[3]]
+	var i := -1
 	for p in [a, b, d, a, d, c]:
+		i += 1
+		st.set_normal(ns[i])
 		st.set_color(Color(0, 0, 0))
 		st.set_uv(Vector2(p.x, p.z))
 		st.set_uv2(Vector2.ZERO)
 		st.add_vertex(p)
 
 
-func _side(st: SurfaceTool, p0: Vector3, p1: Vector3, top: float, deep: float, col: Color) -> void:
+func _side(st: SurfaceTool, p0: Vector3, p1: Vector3, top: float, deep: float, col: Color, ends := Vector2(1, 1)) -> void:
 	var u0 := p0.x + p0.z                 # runs on from cell to cell
 	var u1 := p1.x + p1.z
 	for q in [[p0, u0, top], [p1, u1, deep], [p1, u1, top], [p0, u0, top], [p0, u0, deep], [p1, u1, deep]]:
-		st.set_color(col)
+		var first: bool = q[1] == u0       # how far it is to a corner at either end
+		st.set_color(Color(col.r, (0.0 if first else 1.0) if ends.x < 0.5 else 1.0, (1.0 if first else 0.0) if ends.y < 0.5 else 1.0))
 		st.set_uv(Vector2(q[1], q[0].y - q[2]))
 		st.set_uv2(Vector2(q[2], 0))
 		st.add_vertex(q[0] - Vector3(0, q[2], 0))
@@ -217,7 +245,7 @@ func _build_props(c: DriftCourse) -> void:
 		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_stage.add_child(ring)
 		var glow := MeshInstance3D.new()       # what lights up when it is passed: a thread of light in the brass
-		glow.mesh = _ring_mesh(c, r, 0.018, 0.012)
+		glow.mesh = _ring_mesh(c, r, 0.013, 0.012)
 		var gm := StandardMaterial3D.new()
 		gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		gm.albedo_color = Color(0.05, 0.03, 0.015)
@@ -293,6 +321,11 @@ func _ring_mesh(c: DriftCourse, at: Vector2, wide := 0.05, up := 0.006) -> Array
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var n := 72
 	var r := D.GATE_R - 0.1
+	var g := c.gradient(at)
+	for i in n:                   # nobody would bend a ring over a fold: there the lamps do alone
+		var p := at + Vector2(cos(TAU * i / n), sin(TAU * i / n)) * r
+		if absf(c.height_at(p) - c.height_at(at) - g.dot(p - at)) > 0.12:
+			return ArrayMesh.new()
 	var pts := []
 	for i in n + 1:
 		var a := TAU * i / n
@@ -324,7 +357,7 @@ func _light_gates(delta: float) -> void:
 		for l in g["lights"]:
 			l.light_energy = 2.0 * v
 			l.visible = v > 0.05
-		g["ring"].albedo_color = Color(0.05 + 3.2 * v, 0.03 + 1.6 * v, 0.015 + 0.55 * v)
+		g["ring"].albedo_color = Color(0.06 + 1.25 * v, 0.035 + 0.72 * v, 0.018 + 0.3 * v)
 
 
 func _on_event(kind: String, d: Dictionary) -> void:
@@ -355,7 +388,7 @@ func _on_event(kind: String, d: Dictionary) -> void:
 			_roll_at = e.ball["pos"]
 			_roll_v = e.ball["vel"] * Vector3(1, 0, 1)
 			_from = [_cam_pos, _cam_look, camera.fov]
-			_debris.burst("paper", _roll_at + Vector3(0, 2.6, 0), Vector3.ZERO, 120, 3.2, 7.0,
+			_debris.burst("paper", _roll_at + Vector3(0, 2.6, 0), Vector3.ZERO, 130, 0.8, 7.0,
 				[Color(0.75, 0.12, 0.08), Color(0.85, 0.65, 0.2), Color(0.88, 0.84, 0.74), Color(0.15, 0.32, 0.4), Color(0.82, 0.78, 0.66)])
 
 
@@ -477,8 +510,8 @@ func _place_camera(delta: float, snap := false) -> void:
 	camera.position = _cam_pos + j
 	camera.look_at(_cam_look, Vector3.UP)
 	camera.fov = 40.0
-	_lens.dof_blur_far_distance = dist + 5.5
-	_lens.dof_blur_far_transition = 16.0
+	_lens.dof_blur_far_distance = dist + 3.0
+	_lens.dof_blur_far_transition = 20.0
 	_lens.dof_blur_near_enabled = false
 	_lens.dof_blur_amount = 0.055
 
@@ -499,8 +532,8 @@ func _finale_camera() -> void:
 	camera.look_at(_cam_look, Vector3.UP)
 	camera.fov = lerpf(40.0, 34.0, k)
 	var d := _cam_pos.distance_to(m)
-	_lens.dof_blur_far_distance = lerpf(24.0, d + 0.35, k)
-	_lens.dof_blur_far_transition = lerpf(16.0, 5.0, k)
+	_lens.dof_blur_far_distance = lerpf(22.0, d + 0.2, k)
+	_lens.dof_blur_far_transition = lerpf(20.0, 3.2, k)
 	_lens.dof_blur_near_enabled = k > 0.6
 	_lens.dof_blur_near_distance = d * 0.62
 	_lens.dof_blur_near_transition = d * 0.35

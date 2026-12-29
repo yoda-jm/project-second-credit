@@ -32,29 +32,31 @@ void fragment() {
 	vec3 tz = normalize(vec3(0.0, 0.0, 1.0) - wn * wn.z);
 	vec3 n = edge_face ? wn : normalize(wn + tx * bow.x + tz * bow.y);
 	vec3 behind = LIN(textureLod(t_screen, SCREEN_UV + bow * 0.08, 2.2 + det.g).rgb);
-	float fres = 0.04 + 0.96 * pow(1.0 - clamp(dot(n, wv), 0.0, 1.0), 5.0);
+	float fres = 0.07 + 0.93 * pow(1.0 - clamp(dot(n, wv), 0.0, 1.0), 5.0);
 	float deep = smoothstep(0.16, 0.05, e);
 	vec3 tint = mix(vec3(0.8, 0.93, 0.88), vec3(0.3, 0.62, 0.5), deep * 0.75);
 	vec2 bl = ball_light(wpos);
-	vec3 col = vec3(0.012, 0.022, 0.019) + det.r * 0.03;
+	vec3 col = vec3(0.012, 0.022, 0.019) + det.r * 0.05 + smoothstep(0.4, 0.9, det.b) * 0.03;
 	vec3 emit = behind * tint * (1.0 - fres) * mix(1.0, bl.x, 0.7);
 	emit += LIN(glass_col) * sun_col * bl.y * 0.12;
+	// the pane's own edge, lit from inside, along the bars
+	emit += vec3(0.02, 0.11, 0.08) * amb_col * smoothstep(0.09, 0.045, e);
 	float metal = 0.0;
 	float rough = 0.07 + det.g * 0.12 + fine.r * 0.05;
 	if (edge_face) {
 		emit = behind * vec3(0.12, 0.42, 0.32) + vec3(0.01, 0.05, 0.038) * amb_col;
 		rough = 0.12;
 	}
-	float bar = edge_face ? 0.0 : clamp((0.035 - e) / px + 0.5, 0.0, 1.0);
+	float bar = edge_face ? 0.0 : clamp((0.045 - e) / px + 0.5, 0.0, 1.0);
 	if (bar > 0.001) {
 		float along = e2.x < e2.y ? p.y : p.x;
 		float b = texture(t_iron, vec2(along * 0.12, e * 2.0)).r;
 		col = mix(col, vec3(0.62, 0.42, 0.17) * (0.72 + b * 0.65) * bl.x, bar);
 		metal = bar;
-		rough = mix(rough, 0.25 + b * 0.2, bar);
+		rough = mix(rough, 0.34 + b * 0.2, bar);
 		emit *= 1.0 - bar;
 		vec2 away = e2.x < e2.y ? vec2(f.x < 0.5 ? 1.0 : -1.0, 0.0) : vec2(0.0, f.y < 0.5 ? 1.0 : -1.0);
-		n = normalize(n + (tx * away.x + tz * away.y) * bar * e / 0.035 * 0.6);
+		n = normalize(n + (tx * away.x + tz * away.y) * bar * (0.5 - e / 0.045) * 0.5);
 	}
 	vec4 bm = ball_mirror(wpos, reflect(-wv, n));
 	emit += bm.rgb * bm.a * mix(fres, 0.6, metal);
@@ -62,6 +64,6 @@ void fragment() {
 	EMISSION = OUT(emit);
 	METALLIC = metal;
 	ROUGHNESS = clamp(rough, 0.05, 1.0);
-	SPECULAR = 0.5 * (1.0 - bm.a * 0.85);
+	SPECULAR = 0.75 * (1.0 - bm.a * 0.85);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 }

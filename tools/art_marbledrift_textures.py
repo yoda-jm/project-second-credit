@@ -14,9 +14,9 @@ OUT = os.path.join(ROOT, "marbledrift/art/textures")
 os.makedirs(OUT, exist_ok=True)
 
 SCANS = {"maple": ("white_maple_veneer", 1024), "walnut": ("natural_walnut_veneer", 1024), "oak": ("oak_veneer_01", 1024), "cork": ("Cork003", 1024),
-         "bench": ("wood_table_worn", 2048), "parquet": ("herringbone_parquet", 2048), "stone": ("stone_floor", 2048), "bar": ("wood_table_001", 1024),
-         "plate": ("metal_plate_02", 2048), "snow": ("snow_02", 2048), "rug": ("quatrefoil_jacquard_fabric", 1024), "felt": ("velour_velvet", 512)}
-HDRS = {"workshop": "carpentry_shop_02", "salon": "lythwood_room", "garden": "garden_nook", "bar": "warm_bar", "foundry": "machine_shop_02", "winter": "snowy_park_01"}
+         "bench": ("wood_floor_worn", 2048), "parquet": ("herringbone_parquet", 2048), "stone": ("stone_floor", 2048), "bar": ("wood_table_001", 1024),
+         "plate": ("metal_plate_02", 2048), "snow": ("snow_02", 2048), "felt": ("velour_velvet", 512)}
+HDRS = {"workshop": "carpentry_shop_01", "salon": "lythwood_room", "garden": "garden_nook", "bar": "warm_bar", "foundry": "machine_shop_02", "winter": "snowy_park_01"}
 
 
 def save(im, name, q=90):
@@ -84,6 +84,8 @@ for name, asset in HDRS.items():
     a = read_hdr(os.path.join(SRC, asset, asset + ".hdr"))
     k = a.shape[0] // 512
     a = a[:512 * k, :1024 * k].reshape(512, k, 1024, k, 3).mean((1, 3))
+    if name == "bar":                                          # the camera's white balance, half way to neutral
+        a = a * 0.45 + (a @ np.array([0.3, 0.55, 0.15]))[..., None] * np.array([1.1, 0.95, 0.8]) * 0.55
     lum = a @ np.array([0.3, 0.55, 0.15])
     top = lum[:250]
     y, x = np.unravel_index(np.argmax(top + np.random.RandomState(0).rand(*top.shape) * 1e-6), top.shape)

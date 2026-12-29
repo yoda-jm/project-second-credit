@@ -11,10 +11,10 @@ const KEY_AZ := 250.0         ## where the main light comes from: behind and to 
 
 ## az, el: where the photograph's own main light stands; the surroundings are turned to bring it to KEY_AZ
 const PLACES := [
-	{"name": "workshop", "hdr": "workshop", "az": 178.0, "el": 50.0, "env_energy": 1.0, "sun": Color(1.0, 0.93, 0.82), "sun_energy": 1.9, "amb": Color(0.62, 0.58, 0.55),
+	{"name": "workshop", "hdr": "workshop", "az": 163.0, "el": 52.0, "env_energy": 1.0, "sun": Color(1.0, 0.93, 0.82), "sun_energy": 1.9, "amb": Color(0.62, 0.58, 0.55),
 		"pale": Color(0.97, 0.9, 0.8), "dark": Color(0.62, 0.42, 0.29), "glass_col": Color(0.62, 0.86, 1.0),
-		"ground": {"scan": "bench", "mean": Color(0.327, 0.186, 0.084), "scale": 0.04, "tint": Color(0.95, 0.9, 0.82), "contrast": 1.2, "rough_lo": 0.45, "rough_hi": 0.85, "scratches": 0.8, "detail_scale": 0.03},
-		"things": [["plane", 1], ["saw", 1], ["mallet", 1, "flat"], ["tape", 1], ["drill", 1, "flat"], ["screwdriver", 2, "flat"], ["shaving_0", 14], ["shaving_1", 18], ["shaving_2", 12]]},
+		"ground": {"scan": "bench", "mean": Color(0.5, 0.33, 0.18), "scale": 0.0155, "tint": Color(0.8, 0.78, 0.74), "contrast": 1.1, "saturation": 0.8, "bump": 1.4, "rough_lo": 0.45, "rough_hi": 0.85, "scratches": 0.8, "detail_scale": 0.03},
+		"things": [["plane", 1], ["saw", 1], ["mallet", 1, "flat"], ["tape", 1], ["drill", 1, "flat"], ["screwdriver", 2, "flat"], ["shaving_0", 22], ["shaving_1", 34], ["shaving_2", 22]]},
 	{"name": "salon", "hdr": "salon", "az": 227.0, "el": 40.0, "env_energy": 0.75, "sun": Color(1.0, 0.95, 0.88), "sun_energy": 1.7, "amb": Color(0.85, 0.75, 0.62),
 		"pale": Color(0.97, 0.9, 0.8), "dark": Color(0.3, 0.42, 0.62), "glass_col": Color(0.65, 1.0, 0.8),
 		"ground": {"scan": "parquet", "mean": Color(0.572, 0.439, 0.302), "scale": 0.018, "tint": Color(0.72, 0.6, 0.48), "rough_lo": 0.25, "rough_hi": 0.55, "scratches": 0.5, "detail_scale": 0.03, "coat": 0.4, "coat_rough": 0.2},
@@ -23,9 +23,9 @@ const PLACES := [
 		"pale": Color(0.97, 0.9, 0.8), "dark": Color(0.36, 0.5, 0.3), "glass_col": Color(1.0, 0.86, 0.6),
 		"ground": {"scan": "stone", "mean": Color(0.467, 0.399, 0.285), "scale": 0.016, "tint": Color(0.95, 0.95, 0.98), "saturation": 0.8, "rough_lo": 0.7, "rough_hi": 1.0, "specular": 0.3},
 		"things": [["fern", 2], ["pot", 3], ["watering", 1], ["gnome", 1], ["trowel", 1], ["gloves", 1], ["apple", 5], ["stone", 6], ["bark", 1]]},
-	{"name": "bar", "hdr": "bar", "az": 298.0, "el": 48.0, "env_energy": 0.42, "sun": Color(1.0, 0.72, 0.42), "sun_energy": 1.5, "amb": Color(0.95, 0.62, 0.36),
+	{"name": "bar", "hdr": "bar", "az": 298.0, "el": 48.0, "env_energy": 0.5, "sun": Color(1.0, 0.86, 0.68), "sun_energy": 1.6, "amb": Color(0.85, 0.68, 0.5),
 		"pale": Color(0.98, 0.9, 0.78), "dark": Color(0.55, 0.13, 0.09), "glass_col": Color(1.0, 0.55, 0.45),
-		"ground": {"scan": "bar", "mean": Color(0.243, 0.099, 0.041), "scale": 0.027, "tint": Color(0.85, 0.75, 0.7), "rough_lo": 0.15, "rough_hi": 0.4, "scratches": 0.7, "fingers": 0.5, "detail_scale": 0.03, "coat": 0.6, "coat_rough": 0.13},
+		"ground": {"scan": "bar", "mean": Color(0.243, 0.099, 0.041), "scale": 0.055, "tint": Color(1.5, 1.6, 1.7), "contrast": 0.7, "saturation": 0.75, "rough_lo": 0.15, "rough_hi": 0.4, "scratches": 0.7, "fingers": 0.5, "detail_scale": 0.03, "coat": 0.6, "coat_rough": 0.13},
 		"things": [["goblets", 2], ["lemon", 4], ["lighter", 1], ["candle", 1], ["watch", 1, "flat"], ["bowl", 1]]},
 	{"name": "foundry", "hdr": "foundry", "az": 79.0, "el": 50.0, "env_energy": 0.8, "sun": Color(0.93, 0.96, 1.0), "sun_energy": 1.7, "amb": Color(0.7, 0.71, 0.72),
 		"pale": Color(0.95, 0.9, 0.82), "dark": Color(0.2, 0.19, 0.19), "glass_col": Color(1.0, 0.8, 0.4),
@@ -60,6 +60,9 @@ func environment() -> Environment:
 	env.glow_intensity = 0.35
 	env.glow_bloom = 0.02
 	env.glow_hdr_threshold = 1.4
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.1
+	env.adjustment_saturation = 1.06
 	env.ssao_radius = 0.7
 	env.ssao_intensity = 2.0
 	return env
@@ -69,11 +72,11 @@ func light(sun: DirectionalLight3D) -> void:
 	sun.look_at_from_position(Vector3.ZERO, -sun_dir(place), Vector3.UP)
 	sun.light_color = place["sun"]
 	sun.light_energy = place["sun_energy"]
-	sun.light_angular_distance = 1.2
+	sun.light_angular_distance = 2.0
 	sun.shadow_enabled = true
 	sun.shadow_blur = 1.4
-	sun.shadow_bias = 0.05
-	sun.shadow_normal_bias = 1.2
+	sun.shadow_bias = 0.03
+	sun.shadow_normal_bias = 0.6
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_split_1 = 0.35
 	sun.directional_shadow_max_distance = 62.0
@@ -92,6 +95,7 @@ func build(theme: int, c: DriftCourse) -> void:
 	k["dirt"] = 0.0
 	g.material_override = Photo.new(DriftPhoto.T, {"ground": k}).material("ground")
 	add_child(g)
+	_shade(c)
 	_posts(c)
 	_things(theme, c)
 
@@ -100,6 +104,36 @@ func _model(name: String) -> Node3D:
 	var n: Node3D = (load(M + name + ".glb") as PackedScene).instantiate()
 	DriftPhoto.dress(n, name)
 	return n
+
+
+## The broad shade the course throws on the ground from all of the sky but the sun.
+func _shade(c: DriftCourse) -> void:
+	var pad := 14
+	var img := Image.create(c.w + pad * 2, c.h + pad * 2, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	for z in c.h:
+		for x in c.w:
+			if c.kind(x, z) != "_":
+				var up := c.vertex(x, z) - ground_y
+				img.set_pixel(x + pad, z + pad, Color(0, 0, 0, clampf(1.25 - up * 0.028, 0.35, 1.0) * (0.35 if c.kind(x, z) == "=" else 1.0)))
+	var w := img.get_width()
+	var h := img.get_height()
+	for i in 2:                                    # down and up again: a soft blur
+		img.resize(maxi(w / 7, 2), maxi(h / 7, 2), Image.INTERPOLATE_LANCZOS)
+		img.resize(w, h, Image.INTERPOLATE_CUBIC)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_texture = ImageTexture.create_from_image(img)
+	m.albedo_color = Color(1, 1, 1, 0.62)
+	var q := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(w, h)
+	q.mesh = pm
+	q.material_override = m
+	q.position = Vector3(c.w * 0.5, ground_y + 0.02, c.h * 0.5)
+	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(q)
 
 
 ## The posts: a corbel under the course, a dowel, a turned foot. Not under glass, nor where a lower part of the course runs.
@@ -123,6 +157,23 @@ func _posts(c: DriftCourse) -> void:
 	rod.height = 1.0
 	rod.radial_segments = 24
 	rod.rings = 1
+	# rails between neighbours, low down, where the posts are long
+	for i in tops.size():
+		for j in range(i + 1, tops.size()):
+			var a := tops[i]
+			var b := tops[j]
+			var flat := Vector2(a.x - b.x, a.z - b.z)
+			if flat.length() < 8.5 and minf(a.y, b.y) - ground_y > 11.0:
+				var rail := MeshInstance3D.new()
+				rail.mesh = rod
+				rail.material_override = DriftPhoto.photo().material("dowel")
+				var y := ground_y + 3.2 + float((i * 7 + j) % 3) * 0.9
+				var from := Vector3(a.x, y, a.z)
+				var to := Vector3(b.x, y, b.z)
+				rail.position = (from + to) * 0.5
+				var dir := (to - from).normalized()
+				rail.basis = Basis(Quaternion(Vector3.UP, dir)) * Basis.from_scale(Vector3(0.62, from.distance_to(to), 0.62))
+				add_child(rail)
 	for t in tops:
 		var low := INF
 		for z in range(int(t.z) - 1, int(t.z) + 1):       # a slope: the corbel meets the lowest side
@@ -179,15 +230,17 @@ func _things(theme: int, c: DriftCourse) -> void:
 				continue
 			taken.append(Vector3(best.x, best.y, rad))
 			var turn := Basis(Vector3.UP, rnd.randf() * TAU)
+			if name.begins_with("shaving"):         # each its own size, and lying as it fell
+				turn = turn * Basis(Vector3.RIGHT, rnd.randf_range(-0.3, 0.3)).scaled(Vector3(rnd.randf_range(0.7, 1.3), rnd.randf_range(0.6, 1.0), rnd.randf_range(0.7, 1.4)) * rnd.randf_range(0.45, 1.1))
 			n.basis = turn * lay
 			var mid := lying.get_center()
 			n.position = Vector3(best.x, ground_y - lying.position.y, best.y) - turn * Vector3(mid.x, 0, mid.z)
 			add_child(n)
 			if name == "lantern" or name == "candle":
 				var l := OmniLight3D.new()
-				l.light_color = Color(1.0, 0.62, 0.28)
+				l.light_color = Color(1.0, 0.7, 0.34)
 				l.light_energy = 42.0 if name == "lantern" else 14.0
-				l.omni_range = 26.0
+				l.omni_range = 20.0
 				l.omni_attenuation = 1.4
 				l.position = Vector3(best.x, ground_y + lying.size.y * (0.42 if name == "lantern" else 1.05), best.y)
 				l.shadow_enabled = false

@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/foundry.hdr-df26dc6745ddd5a0129e3e0ee122c8ba.
 
 compress/mode=0
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

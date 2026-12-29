@@ -11,15 +11,15 @@ const OAK := Color(0.632, 0.494, 0.343)
 const MAPLE := Color(0.886, 0.828, 0.725)
 const FELT := Color(0.681, 0.176, 0.279)
 
-const WOOD := {"edge": 0.55, "edge_metal": 0.0, "edge_rough": 0.45, "dirt": 0.9, "dirt_col": Color(0.05, 0.03, 0.015), "contact": 0.5, "scratches": 0.4, "fingers": 0.3, "bump": 0.6,
-	"coat": 0.6, "coat_rough": 0.2, "rough_lo": 0.25, "rough_hi": 0.6, "scale": 0.8}
+const WOOD := {"edge": 0.3, "edge_metal": 0.0, "edge_rough": 0.45, "dirt": 0.9, "dirt_col": Color(0.05, 0.03, 0.015), "contact": 0.5, "scratches": 0.4, "fingers": 0.3, "bump": 0.6,
+	"coat": 0.6, "coat_rough": 0.2, "rough_lo": 0.25, "rough_hi": 0.6, "scale": 2.0}
 const LACQUER := {"scan": "maple", "mean": MAPLE, "saturation": 0.0, "contrast": 0.6, "edge": 0.7, "edge_col": Color(0.62, 0.46, 0.3), "edge_metal": 0.0, "edge_rough": 0.6, "dirt": 0.8,
 	"dirt_col": Color(0.06, 0.03, 0.02), "contact": 0.4, "scratches": 0.6, "fingers": 0.5, "coat": 1.0, "coat_rough": 0.13, "rough_lo": 0.2, "rough_hi": 0.4, "bump": 0.3, "scale": 1.6, "detail_scale": 2.0,
 	"chip": true, "chip_flat": 0.25}
 const CLOTH := {"scan": "felt", "mean": FELT, "saturation": 0.0, "contrast": 0.5, "scale": 1.6, "rough_lo": 0.85, "rough_hi": 1.0, "bump": 0.7, "edge": 0.0, "dirt": 0.5, "contact": 0.5, "specular": 0.2}
 
 const KINDS := {
-	"wood_dark": {"scan": "walnut", "mean": WALNUT, "tint": Color(0.95, 0.66, 0.46), "contrast": 1.4, "edge_col": Color(0.42, 0.27, 0.16)},
+	"wood_dark": {"scan": "walnut", "mean": WALNUT, "tint": Color(0.95, 0.66, 0.46), "contrast": 1.0, "edge_col": Color(0.42, 0.27, 0.16)},
 	"wood_light": {"scan": "oak", "mean": OAK, "tint": Color(0.95, 0.82, 0.66), "contrast": 1.1, "edge_col": Color(0.75, 0.58, 0.38)},
 	"dowel": {"scan": "oak", "mean": OAK, "tint": Color(1.15, 0.98, 0.76), "contrast": 1.3, "world": true, "scale": 0.3, "edge": 0.0, "dirt": 0.0, "contact": 0.0},
 	"brass_fit": {"scan": "iron", "mean": IRON, "metallic": 1.0, "scale": 1.5, "tint": Color(1.75, 1.2, 0.52), "contrast": 0.7, "rough_lo": 0.16, "rough_hi": 0.5, "bump": 0.3, "edge": 0.5,
@@ -28,7 +28,7 @@ const KINDS := {
 	"steel_nut": {"scan": "iron", "mean": IRON, "metallic": 1.0, "scale": 1.2, "tint": Color(1.2, 1.2, 1.2), "contrast": 1.0, "rough_lo": 0.22, "rough_hi": 0.6, "bump": 0.5, "edge": 0.6, "edge_col": Color(0.8, 0.79, 0.77),
 		"edge_rough": 0.25, "dirt": 1.0, "dirt_col": Color(0.08, 0.05, 0.03), "tarnish": 0.4, "scratches": 0.6},
 	"lacquer_red": {"tint": Color(0.62, 0.045, 0.03)}, "lacquer_black": {"tint": Color(0.02, 0.02, 0.022), "edge": 0.0, "chip": false}, "lacquer_white": {"tint": Color(0.95, 0.93, 0.88), "edge": 0.0, "chip": false},
-	"cloth_black": {"tint": Color(0.05, 0.05, 0.055)}, "cloth_ivory": {"tint": Color(0.86, 0.8, 0.66)}, "felt_pad": {"tint": Color(0.1, 0.22, 0.14)},
+	"cloth_black": {"tint": Color(0.11, 0.105, 0.11)}, "cloth_ivory": {"tint": Color(1.5, 1.4, 1.15)}, "felt_pad": {"tint": Color(0.1, 0.22, 0.14)},
 }
 
 static var _photo: Photo
@@ -61,7 +61,7 @@ static func scan(id: String) -> StandardMaterial3D:
 	var cut := ResourceLoader.exists(T + id + "_col.png")
 	if cut or ResourceLoader.exists(T + id + "_col.jpg"):
 		m.albedo_texture = tex(id + ("_col.png" if cut else "_col.jpg"))
-	if id.contains("glass") or id.contains("water") or id.contains("alpha"):
+	if id.contains("glass") or id.contains("clearwater") or id.contains("alpha"):
 		m.albedo_color = Color(0.75, 0.8, 0.78, 0.16)
 		m.albedo_texture = null
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA

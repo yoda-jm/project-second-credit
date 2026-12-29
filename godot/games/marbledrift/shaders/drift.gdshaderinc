@@ -48,9 +48,18 @@ vec3 env(vec3 d, float lod) {
 // A tile's veneer: each is its own cut from the sheet, the pale ones with the grain down the course, the dark ones across.
 vec3 veneer(vec2 p, vec2 cell, float par) {
 	vec2 h = hash2(cell + 3.7);
-	vec2 q = (par < 0.5 ? p.yx : p) * 0.23 + h * 7.0;
-	vec3 c = par < 0.5 ? LIN(texture(t_pale, q).rgb) * LIN(pale) : LIN(texture(t_dark, q).rgb) * LIN(dark);
-	return c * mix(0.82, 1.14, h.y) * mix(vec3(1.0), vec3(1.05, 1.0, 0.92), h.x);
+	bool across = (par < 0.5) != (fract(h.x * 9.7) < 0.22);      // now and then one laid the other way
+	vec2 q = (across ? p.yx : p) * (0.3 + 0.12 * h.y) + h * 7.0;
+	vec3 c;
+	if (par < 0.5) {
+		c = LIN(texture(t_pale, q).rgb);
+		c = max(vec3(0.76, 0.65, 0.48) + (c - vec3(0.76, 0.65, 0.48)) * 2.6, vec3(0.1)) * LIN(pale);
+		float fig = LIN(texture(t_dark, q * vec2(0.8, 0.5) + 0.3).rgb).g;                          // the figure in the maple
+		c *= mix(1.0, clamp(0.55 + fig * 2.1, 0.7, 1.1), 0.5);
+	} else {
+		c = LIN(texture(t_dark, q).rgb) * LIN(dark);
+	}
+	return c * mix(0.74, 1.1, h.y) * mix(vec3(1.03, 0.98, 0.9), vec3(1.0, 1.0, 1.0), h.x);
 }
 
 // The course seen in a reflection: its colour under the light, without the fine detail.
@@ -71,8 +80,8 @@ vec2 ball_light(vec3 w) {
 	for (int i = 0; i < 4; i++) {
 		if (balls[i].w < 0.5) { continue; }
 		vec3 d = balls[i].xyz - w;
-		float under = exp(-dot(d.xz, d.xz) * 20.0) * smoothstep(1.2, 0.2, d.y);  // where it touches
-		sh *= 1.0 - min(under * 1.5, 0.88);
+		float under = (exp(-dot(d.xz, d.xz) * 14.0) * 0.8 + exp(-dot(d.xz, d.xz) * 160.0)) * smoothstep(1.2, 0.2, d.y);  // where it touches
+		sh *= 1.0 - min(under * 1.2, 0.95);
 		float t = dot(d, sun_dir);
 		if (t <= 0.0) { continue; }
 		vec3 off = d - sun_dir * t;
@@ -85,7 +94,11 @@ vec2 ball_light(vec3 w) {
 			float f = clamp(t - 0.35, 0.0, 6.0);
 			float w1 = 0.05 + f * 0.12;
 			float ring = exp(-pow((r - 0.13) / 0.05, 2.0)) * 0.28;
-			ca += (exp(-r * r / (w1 * w1)) * 2.6 + ring) / (1.0 + f * f * 3.0);
+			// drawn out along the light, with a cusp
+			vec2 al = normalize(sun_dir.xz);
+			vec2 o2 = vec2(dot(off.xz, al), dot(off.xz, vec2(-al.y, al.x)));
+			float cusp = exp(-pow(abs(o2.y) - max(o2.x + 0.12, 0.0) * 0.45, 2.0) / 0.0012) * smoothstep(-0.14, -0.05, o2.x) * smoothstep(0.26, 0.05, o2.x);
+			ca += (exp(-r * r / (w1 * w1)) * 2.0 + ring + cusp * 0.7) / (1.0 + f * f * 3.0);
 		}
 	}
 	return vec2(sh, ca);
