@@ -20,11 +20,14 @@ var _wind: AudioStreamPlayer
 var _last_count := -1
 var _last_wipe := -1.0
 var _run: AudioStreamPlayer  ## the bob's runners on the ice
+var _glide: AudioStreamPlayer  ## the jumper's skis: in the track, then on the snow of the run-out
+var _air: AudioStreamPlayer  ## the jumper's suit fluttering in the air
+var _stopped := false
 
 
 func _ready() -> void:
 	for n in ["cheer", "stride", "pistol", "beep", "beep_go", "takeoff", "land", "fall", "fanfare", "swoosh", "rifle",
-			"target_hit", "target_miss", "heartbeat", "ski_push", "bob_scrape", "bob_step", "bob_load", "bob_brake"]:
+			"target_hit", "target_miss", "heartbeat", "ski_push", "bob_scrape", "bob_step", "bob_load", "bob_brake", "ski_stop", "ski_gate"]:
 		_streams[n] = load(SFX + n + ".wav")
 	for i in 10:
 		var p := AudioStreamPlayer.new()
@@ -35,6 +38,8 @@ func _ready() -> void:
 	_crowd = _loop(_looping_wav("crowd"), "SFX")
 	_wind = _loop(_looping_wav("wind"), "SFX")
 	_run = _loop(_looping_wav("bob_run"), "SFX")
+	_glide = _loop(_looping_wav("ski_glide"), "SFX")
+	_air = _loop(_looping_wav("ski_air"), "SFX")
 	game.stage_changed.connect(_on_stage)
 	game.attempt_started.connect(func(ev): ev.event.connect(_on_event))
 	if view:
@@ -80,7 +85,8 @@ func _on_stage(stage: int) -> void:
 			_fade(_crowd, -14.0)
 		S.RESULT:
 			_fade(_crowd, -8.0, 0.4)
-			play("cheer", -4.0)
+			if not game.ev is SkiJump:  # (the jump had its cheer at the landing)
+				play("cheer", -4.0)
 			if game.ev is Bobsled:
 				_fade(_run, -60.0, 2.5)
 				_fade(_wind, -60.0, 1.0)
@@ -102,7 +108,11 @@ func _on_stage(stage: int) -> void:
 
 func _on_event(kind: String, d: Dictionary) -> void:
 	match kind:
-		"go": play("beep_go" if game.ev is SkiJump else "pistol", -2.0)
+		"go":
+			play("beep_go" if game.ev is SkiJump else "pistol", -2.0)
+			if game.ev is SkiJump:
+				_stopped = false
+				get_tree().create_timer(0.2).timeout.connect(func() -> void: play("ski_gate", -6.0))
 		"stride":
 			if game.ev is Bobsled:
 				play("bob_step", -6.0 if d["quality"] == "perfect" else -9.0, randf_range(0.9, 1.15))
@@ -139,7 +149,9 @@ func _on_event(kind: String, d: Dictionary) -> void:
 			play("takeoff", -3.0)
 			_fade(_crowd, -8.0, 1.5)
 		"landed":
-			play("fall" if d["fell"] else "land", -2.0)
+			play("land", 0.0)
+			if d["fell"]:
+				play("fall", -2.0)
 			if not d["fell"]:
 				play("cheer", -3.0)
 
@@ -150,6 +162,7 @@ func _process(_delta: float) -> void:
 		if w >= 0.0 and (_last_wipe < 0.0 or w < _last_wipe):
 			play("swoosh", -8.0)
 		_last_wipe = w
+	_jump_sounds()
 	var ev := game.ev
 	if ev == null or game.stage != S.ATTEMPT:
 		return
@@ -170,11 +183,33 @@ func _process(_delta: float) -> void:
 		_run.pitch_scale = lerpf(0.7, 1.35, clampf(sp / 36.0, 0.0, 1.0)) * (0.8 if bo.crashed else 1.0)
 		_wind.volume_db = lerpf(_wind.volume_db, lerpf(-40.0, -12.0, clampf((sp - 15.0) / 20.0, 0.0, 1.0)) if riding else -50.0, 0.05)
 		_crowd.volume_db = lerpf(_crowd.volume_db, -16.0, 0.01)
-	if ev is SkiJump:
-		var j := ev as SkiJump
-		var target := -40.0
-		if j.stage == SkiJump.Stage.INRUN:
-			target = lerpf(-40.0, -10.0, clampf(j.speed / 25.0, 0.0, 1.0))
-		elif j.stage == SkiJump.Stage.FLIGHT:
-			target = -6.0
-		_wind.volume_db = lerpf(_wind.volume_db, target, 0.1)
+
+
+## The jump by ear: the skis hissing and rumbling in the track, higher and louder as they gather speed; the track gone at
+## the lip, only the air and the suit; then the snow again, slower and slower, to the skid that ends it.
+func _jump_sounds() -> void:
+	var glide := 0.0  # 0..1 loudness
+	var air := 0.0
+	var speed := 0.0
+	var j := game.ev as SkiJump
+	if j != null and view and game.stage in [S.ATTEMPT, S.RESULT]:
+		match j.stage:
+			SkiJump.Stage.INRUN:
+				speed = j.speed
+				glide = clampf(speed / 24.0, 0.0, 1.0)
+				air = glide * glide * 0.35
+			SkiJump.Stage.FLIGHT:
+				speed = j.vel.length()
+				air = 1.0
+			SkiJump.Stage.LANDED:
+				speed = maxf(view.slide_speed(), 0.0)
+				glide = clampf(speed / 26.0, 0.0, 1.0) * 0.8
+				air = glide * glide * 0.3
+				if speed < 17.0 and speed > 4.0 and not _stopped and not j.fell:
+					_stopped = true
+					play("ski_stop", -5.0)
+	# loudness follows quickly on the snow (the lip cuts it dead), the air swells in
+	_glide.volume_linear = move_toward(_glide.volume_linear, 0.62 * glide, get_process_delta_time() * 9.0)
+	_glide.pitch_scale = lerpf(0.72, 1.22, clampf(speed / 27.0, 0.0, 1.0))
+	_air.volume_linear = move_toward(_air.volume_linear, 0.5 * air, get_process_delta_time() * 1.6)
+	_air.pitch_scale = lerpf(0.85, 1.1, clampf(speed / 30.0, 0.0, 1.0))

@@ -16,6 +16,8 @@ out_dir = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else "."
 os.makedirs(out_dir, exist_ok=True)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from humanoid import *
+from humanoid import _interp, _tangents
+from frostpeak_dress import dress, ski as ski_board
 
 FPS = 30
 SKATE_Z = 0.075   # the blade lifts the skater's boot off the ice
@@ -45,50 +47,10 @@ def stripe(path, s, off, r):
 
 
 def body(kind, sk):
-    suit = mat("suit", (0.85, 0.15, 0.15), 0.3, coat=0.5)
-    trim = mat("suit_trim", (0.96, 0.96, 0.96), 0.35, coat=0.3)
-    accent = mat("suit_accent", (0.1, 0.2, 0.6), 0.3, coat=0.5)
-    skin = mat("skin", (0.9, 0.68, 0.54), 0.55)
-    white = mat("eye_white", (0.95, 0.95, 0.93), 0.2)
-    iris = mat("iris", (0.15, 0.25, 0.4), 0.1, coat=1.0)
-    glove = mat("gloves", (0.1, 0.1, 0.12), 0.5)
-    boot = mat("athlete_boot", (0.08, 0.08, 0.1), 0.35, coat=0.5)
-    visor = mat("goggles", (0.25, 0.55, 0.85), 0.03, 0.8, coat=1.0)
-    frame = mat("goggle_frame", (0.06, 0.06, 0.07), 0.4)
-    number = mat("bib_number", (0.08, 0.08, 0.1), 0.4)
-    seam = mat("seam", (0.05, 0.05, 0.07), 0.6)
-    shape = {"chest": 0.98, "waist": 0.95, "hips": 0.98, "legs": 1.06, "arms": 0.96}
-    if kind == "biathlete":
-        shape = {"chest": 1.0, "waist": 0.95, "hips": 0.97, "legs": 1.04, "arms": 0.98}
-    if kind == "bobber":  # sprinters' build: broad, powerful thighs
-        shape = {"chest": 1.07, "waist": 1.0, "hips": 1.03, "legs": 1.12, "arms": 1.06}
-    human_body(sk, skin, suit, suit, white, iris, hair=mat("hair", (0.25, 0.17, 0.1), 0.6), shoes=boot, sole=boot,
-               glove=glove, sleeves="long", hands="fist" if kind == "biathlete" else ("grip" if kind == "bobber" else "relaxed"), shape=shape,
-               shoe_height={"skater": 0.16, "jumper": 0.24, "bobber": 0.13}.get(kind, 0.2), neck_mat=suit if kind != "jumper" else None)
-    torso = torso_rings(0.8, 1.51, 0.0, shape)
-    # accent panels down both sides of the body, from the armpit to the hip
-    for a0, a1 in ((-26, 26), (154, 206)):
-        shell(grown(torso, zlo=0.9, zhi=1.38), a0, a1, "~body", accent, segs=8)
-    # the zip
-    tube([(0, -0.1, 1.44, 0.004), (0, -0.112, 1.3, 0.004), (0, -0.1, 1.12, 0.004)], "~body", seam, 6, 0.03)
-    for X, s in (("L", 1), ("R", -1)):
-        lp = leg_path(sk, X, 0.0, shape=shape["legs"])
-        tube(stripe(lp[1:-1], s, 0.0, 0.012), "~leg." + X, accent, 8, 0.02)
-        tube(arm_path(sk, X, 0.004, 0.86, 1.0, shape=shape["arms"]), "~arm." + X, accent, 14, 0.01)   # cuff
+    """The person and their clothes come from frostpeak_dress (a real body); here what they stand on."""
+    _b, m = dress(kind, sk)
+    trim = m["lace"]
     if kind == "skater":
-        for y, sgn in ((-0.108, 1), (0.1, -1)):   # the race bib, front and back
-            box((0.15, 0.008, 0.13), (0, y, 1.25), "~body", trim, bevel=0.004)
-            box((0.085, 0.01, 0.048), (0, y - 0.003 * sgn, 1.26), "~body", number, bevel=0.003)
-        # the aero hood: open at the face, a seam over the crown
-        cx, cy, cz = H
-        hood = [(cz - 0.11, 0.07, 0.07, cy + 0.022), (cz - 0.065, 0.098, 0.102, cy + 0.02), (cz - 0.005, 0.103, 0.11, cy + 0.02),
-                (cz + 0.055, 0.098, 0.106, cy + 0.02), (cz + 0.105, 0.075, 0.082, cy + 0.02), (cz + 0.13, 0.03, 0.035, cy + 0.02)]
-        shell(hood, -48, 228, "head", suit, thick=0.008, segs=18)
-        tube([(0, cy + 0.125, cz - 0.045, 0.006), (0, cy + 0.118, cz + 0.075, 0.006), (0, cy + 0.05, cz + 0.135, 0.006),
-              (0, cy - 0.03, cz + 0.118, 0.006)], "head", accent, 6, 0.02)
-        # wraparound glasses: a mirrored band across the eyes, a thin frame over it
-        tube([(p[0], p[1], p[2], 0.017) for p in arc((0, cy + 0.004), 0.1, 0.106, cz + 0.017, -160, -20)], "head", visor, 8, 0.012)
-        tube([(p[0], p[1], p[2], 0.005) for p in arc((0, cy + 0.004), 0.103, 0.11, cz + 0.036, -160, -20)], "head", frame, 6, 0.012)
         # clap skates: a long blade on a tube under each boot, the hinge under the toe (rigid on the foot)
         blade = mat("blade", (0.88, 0.9, 0.93), 0.1, 1.0)
         holder = mat("blade_holder", (0.2, 0.2, 0.22), 0.3, 0.6)
@@ -101,22 +63,6 @@ def body(kind, sk):
             box((0.034, 0.05, 0.05), (x, -0.13, -0.012), f, holder, bevel=0.008)   # the clap hinge
             box((0.03, 0.04, 0.05), (x, 0.06, -0.012), f, holder, bevel=0.008)    # the heel post
     elif kind == "bobber":
-        # the start number on the chest and back, a white yoke across the shoulders
-        for a0, a1 in ((-40, 40), (140, 220)):
-            shell(grown(torso, 1.04, 1.36, 1.46), a0, a1, "~body", trim, segs=10)
-        box((0.1, 0.01, 0.06), (0, -0.117, 1.24), "~body", number, bevel=0.004)
-        box((0.1, 0.01, 0.06), (0, 0.115, 1.24), "~body", number, bevel=0.004)
-        # the helmet: a round shell over the ears, a tinted visor across the face, a ridge and a chin guard
-        cx, cy, cz = H
-        shell_m = mat("helmet", (0.96, 0.96, 0.97), 0.18, coat=1.0)
-        strap = mat("strap", (0.1, 0.1, 0.1), 0.5)
-        sphere(0.128, (0, cy + 0.01, cz + 0.02), "head", shell_m, (0.97, 1.08, 0.98))
-        tube([(0, cy - 0.11, cz + 0.1, 0.012), (0, cy - 0.02, cz + 0.145, 0.014), (0, cy + 0.08, cz + 0.13, 0.012),
-              (0, cy + 0.135, cz + 0.03, 0.011)], "head", accent, 8, 0.015)
-        tube([(p[0], p[1], p[2], 0.01) for p in arc((0, cy + 0.01), 0.125, 0.135, cz - 0.05, -205, 25, 13)], "head", accent, 8, 0.015)
-        tube([(p[0], p[1], p[2], 0.03) for p in arc((0, cy - 0.005), 0.112, 0.12, cz + 0.005, -150, -30)], "head", visor, 10, 0.012)
-        tube([(0.09, cy - 0.04, cz - 0.07, 0.012), (0.05, cy - 0.1, cz - 0.1, 0.013), (0, cy - 0.115, cz - 0.105, 0.013),
-              (-0.05, cy - 0.1, cz - 0.1, 0.013), (-0.09, cy - 0.04, cz - 0.07, 0.012)], "head", shell_m, 8, 0.012)
         # the spiked sprint shoes: a spike plate under the ball of the foot
         spikes = mat("spikes", (0.7, 0.72, 0.75), 0.3, 0.9)
         for X in "LR":
@@ -125,27 +71,6 @@ def body(kind, sk):
             for i in range(3):
                 box((0.07, 0.012, 0.02), (x, -0.08 - i * 0.05, 0.034 + 0.004 * i), "~foot." + X, trim, bevel=0.003)
     elif kind == "biathlete":
-        torso2 = torso_rings(0.8, 1.51, 0.0, shape)
-        for a0, a1 in ((-150, -30), (30, 150)):   # the bib, front and back, with its number
-            shell(grown(torso2, 1.05, 1.02, 1.4), a0, a1, "~body", trim, segs=10)
-        box((0.12, 0.01, 0.07), (0, -0.117, 1.25), "~body", number, bevel=0.004)
-        box((0.12, 0.01, 0.07), (0, 0.115, 1.25), "~body", number, bevel=0.004)
-        # the rifle harness: two straps over the shoulders to a pad between the shoulder blades
-        strap = mat("strap", (0.1, 0.1, 0.1), 0.5)
-        for s in (1, -1):
-            tube([(s * 0.1, -0.1, 1.2, 0.008), (s * 0.13, -0.08, 1.42, 0.008), (s * 0.1, 0.03, 1.47, 0.008),
-                  (s * 0.07, 0.12, 1.36, 0.008), (s * 0.04, 0.115, 1.22, 0.008)], "~body", strap, 6, 0.02, ell=(1.6, 0.5))
-        box((0.1, 0.02, 0.12), (0, 0.125, 1.3), "~body", strap, bevel=0.008)
-        # a knitted hat with a folded brim and a pompom, and wraparound sports glasses
-        cx, cy, cz = H
-        knit = mat("hat", (0.95, 0.95, 0.96), 0.85)
-        hat = [(cz + 0.02, 0.1, 0.108, cy + 0.012), (cz + 0.06, 0.1, 0.108, cy + 0.012), (cz + 0.1, 0.086, 0.094, cy + 0.012),
-               (cz + 0.13, 0.055, 0.06, cy + 0.012), (cz + 0.145, 0.02, 0.02, cy + 0.012)]
-        shell(hat, -180, 180, "head", knit, thick=0.01, segs=24)
-        tube([(p[0], p[1], p[2], 0.016) for p in arc((0, cy + 0.012), 0.104, 0.112, cz + 0.035, -180, 180, 25)], "head", accent, 8, 0.012)
-        sphere(0.03, (0, cy + 0.012, cz + 0.16), "head", accent, (1, 1, 0.9), 12, 8)
-        tube([(p[0], p[1], p[2], 0.015) for p in arc((0, cy + 0.004), 0.1, 0.106, cz + 0.012, -160, -20)], "head", visor, 8, 0.012)
-        tube([(p[0], p[1], p[2], 0.004) for p in arc((0, cy + 0.004), 0.103, 0.11, cz + 0.03, -165, -15)], "head", frame, 6, 0.012)
         # narrow skating skis: a thin ski, its edge, a stripe, a gently turned-up tip, a small binding
         ski = mat("ski", (0.08, 0.1, 0.14), 0.25, coat=0.8)
         ski_edge = mat("ski_edge", (0.75, 0.77, 0.8), 0.3, 0.8)
@@ -154,36 +79,9 @@ def body(kind, sk):
         for X in "LR":
             x = sk.head("foot." + X).x
             b = "ski." + X
-            box((0.046, 1.62, 0.014), (x, -0.08, -0.01), b, ski, bevel=0.004)
-            box((0.047, 1.62, 0.004), (x, -0.08, -0.018), b, ski_edge, bevel=0.0015)
-            box((0.014, 1.5, 0.003), (x, -0.1, -0.002), b, stripe_m, bevel=0.001)
-            py, pz = -0.89, -0.01
-            for i, th in enumerate((0.12, 0.3, 0.5, 0.7)):
-                dy, dz = -math.cos(th) * 0.06, math.sin(th) * 0.06
-                box((0.046 - i * 0.004, 0.066, 0.014), (x, py + dy * 0.5, pz + dz * 0.5), b, ski, rot=(-th, 0, 0), bevel=0.003)
-                py, pz = py + dy, pz + dz
+            ski_board(x, b, 0.046, -0.88, 0.73, 0.017, (0.26, 0.75), ski, ski_edge, stripe_m)
             box((0.05, 0.16, 0.02), (x, -0.08, 0.006), b, binding, bevel=0.006)
     else:
-        for a0, a1 in ((-145, -35), (35, 145)):   # the big bib, front and back
-            shell(grown(torso, 1.06, 1.1, 1.39), a0, a1, "~body", trim, segs=10)
-        box((0.11, 0.01, 0.065), (0, -0.118, 1.28), "~body", number, bevel=0.004)
-        box((0.11, 0.01, 0.065), (0, 0.116, 1.28), "~body", number, bevel=0.004)
-        shell(grown(torso, 1.04, 1.38, 1.43), -180, 180, "~body", accent, segs=24)
-        # helmet: a shell with a raised ridge, large goggles on a strap, a chin strap
-        cx, cy, cz = H
-        shell_m = mat("helmet", (0.96, 0.96, 0.97), 0.2, coat=1.0)
-        strap = mat("strap", (0.1, 0.1, 0.1), 0.5)
-        sphere(0.117, (0, cy + 0.012, cz + 0.032), "head", shell_m, (0.97, 1.05, 0.93))
-        tube([(0, cy - 0.1, cz + 0.095, 0.011), (0, cy - 0.02, cz + 0.135, 0.013), (0, cy + 0.08, cz + 0.117, 0.011), (0, cy + 0.125, cz + 0.035, 0.01)], "head", accent, 8, 0.015)
-        tube([(p[0], p[1], p[2], 0.008) for p in arc((0, cy + 0.012), 0.116, 0.123, cz - 0.04, -200, 20, 12)], "head", accent, 8, 0.015)
-        tube([(p[0], p[1], p[2], 0.026) for p in arc((0, cy), 0.098, 0.104, cz + 0.018, -158, -22)], "head", visor, 10, 0.012)
-        tube([(p[0], p[1], p[2], 0.008) for p in arc((0, cy), 0.103, 0.11, cz + 0.018, -20, 200, 11)], "head", strap, 6, 0.015)
-        tube([(0.082, cy - 0.02, cz - 0.02, 0.005), (0.06, cy - 0.055, cz - 0.1, 0.005), (0, cy - 0.07, cz - 0.115, 0.005),
-              (-0.06, cy - 0.055, cz - 0.1, 0.005), (-0.082, cy - 0.02, cz - 0.02, 0.005)], "head", strap, 6, 0.012)
-        for X in "LR":   # laces up the tall boots
-            x = sk.head("foot." + X).x
-            for i in range(4):
-                box((0.045, 0.008, 0.009), (x, -0.052 + 0.004 * i, 0.12 + i * 0.03), "~foot." + X, trim, bevel=0.003)
         ski = mat("ski", (0.95, 0.78, 0.1), 0.25, coat=0.8)
         ski_edge = mat("ski_edge", (0.1, 0.1, 0.12), 0.3)
         stripe_m = mat("ski_stripe", (0.85, 0.12, 0.1), 0.3, coat=0.8)
@@ -191,14 +89,7 @@ def body(kind, sk):
         for X in "LR":
             x = sk.head("foot." + X).x
             b = "ski." + X
-            box((0.11, 2.2, 0.018), (x, -0.45, -0.012), b, ski, bevel=0.005)
-            box((0.112, 2.2, 0.005), (x, -0.45, -0.022), b, ski_edge, bevel=0.002)
-            box((0.03, 2.1, 0.004), (x, -0.45, -0.002), b, stripe_m, bevel=0.001)
-            py, pz = -1.53, -0.012   # the tip turns up in steps
-            for i, th in enumerate((0.15, 0.4, 0.7, 1.0)):
-                dy, dz = -math.cos(th) * 0.09, math.sin(th) * 0.09
-                box((0.11 - i * 0.006, 0.1, 0.018), (x, py + dy * 0.5, pz + dz * 0.5), b, ski, rot=(-th, 0, 0), bevel=0.004)
-                py, pz = py + dy, pz + dz
+            ski_board(x, b, 0.112, -1.5, 0.66, 0.018, (0.36, 0.62), ski, ski_edge, stripe_m)
             box((0.07, 0.1, 0.02), (x, -0.15, 0.004), b, binding, bevel=0.005)    # toe piece
             box((0.075, 0.08, 0.012), (x, 0.13, 0.0), b, binding, bevel=0.004)   # heel plate
 
@@ -236,10 +127,10 @@ def wave(z0):
 
 
 def celebrate(z0):
-    low = P(stand(z0, 0.13), **{"root": (0, 0, z0 - 0.1), "arm.L": (150, -20, 35), "arm.R": (150, -20, 35), "forearm.L": (40, 0, 0),
-                                "forearm.R": (40, 0, 0), "clavicle.L": (0, 0, 14), "clavicle.R": (0, 0, 14), "chest": (-6, 0, 0),
+    low = P(stand(z0, 0.13), **{"root": (0, 0, z0 - 0.1), "arm.L": (26, -30, 108), "arm.R": (26, -30, 108), "forearm.L": (40, 0, 0),
+                                "forearm.R": (40, 0, 0), "clavicle.L": (0, 0, 24), "clavicle.R": (0, 0, 24), "chest": (-6, 0, 0),
                                 "head": (-18, 0, 0), "hips": (6, 0, 0)})
-    high = P(low, **{"root": (0, 0, z0), "arm.L": (165, -20, 25), "arm.R": (165, -20, 25), "forearm.L": (8, 0, 0),
+    high = P(low, **{"root": (0, 0, z0), "arm.L": (18, -30, 122), "arm.R": (18, -30, 122), "forearm.L": (8, 0, 0),
                      "forearm.R": (8, 0, 0), "chest": (-10, 0, 0), "head": (-25, 0, 0), "hips": (0, 0, 0)})
     return Anim({1: low, 5: high, 8: P(high, **{"root": (0, 0, z0 - 0.02)}), 12: P(low, **{"root": (0, 0, z0 - 0.07)}), 17: low}, loop=True)
 
@@ -281,6 +172,40 @@ def skater_actions(sk):
         k["forearm.L"] = (20 + 25 * max(0, -a), 0, 0)
         k["forearm.R"] = (20 + 25 * max(0, a), 0, 0)
         skate[i + 1] = k
+    # the curve: crossovers, turning left (the ice is skated anticlockwise). The body leans in; the right foot, its
+    # push done out on the right, comes forward over the left and lands on its far side; the left pushes on its outside
+    # edge, under the body and out behind the right leg, then swings back behind it. Same phases as the stride:
+    # 0 is the end of the left push, 0.5 the end of the right. Points: where the blade is (left, forward, up), toes down
+    lean, hx, hz = 32.0, 0.31, 0.56      # degrees, the hips over the ice
+    cross_l = [(0.0, (-0.27, -0.26, 0.0, 14)), (0.1, (-0.25, -0.44, 0.1, 26)), (0.24, (0.0, -0.42, 0.17, 20)), (0.37, (0.2, -0.02, 0.08, 4)),
+               (0.47, (0.22, 0.17, 0.0, 0)), (0.75, (0.02, 0.06, 0.0, 0)), (1.0, (-0.27, -0.26, 0.0, 14))]
+    cross_r = [(0.0, (-0.44, -0.18, 0.0, 14)), (0.11, (-0.42, -0.2, 0.09, 16)), (0.24, (-0.2, 0.2, 0.16, 2)), (0.36, (0.08, 0.36, 0.11, -4)),
+               (0.47, (0.13, 0.3, 0.0, 0)), (0.75, (-0.12, 0.1, 0.0, 0)), (1.0, (-0.44, -0.18, 0.0, 14))]
+    cross = {}
+    for i in range(0, 21):
+        t = i / 20.0
+        k = dict(crouch)
+        rise = 0.015 * math.cos(4 * math.pi * t)          # up a little as each leg straightens
+        for X, s, pts, off in (("L", 1, cross_l, 0.0), ("R", -1, cross_r, 0.5)):
+            fr = [q for q, _ in pts]
+            v = [_interp(fr, [p[j] for _, p in pts], _tangents(fr, [p[j] for _, p in pts], True), (t + off) % 1.0) for j in range(4)]
+            tilt = math.atan2(hx - v[0], hz)              # the blade stands in line with the shank
+            tilt *= 1.0 - 0.4 * smoothstep(0.0, 0.1, v[2])
+            k["ik_foot." + X] = (v[0] + ank * math.sin(tilt), v[1], v[2] + ank * math.cos(tilt) + 0.0022 * max(0.0, v[3]), -v[3], 2)
+            k["foot." + X] = (0, -s * math.degrees(tilt), 0)
+        a = math.cos(2 * math.pi * (t + 0.02))            # +1 as the left leg pushes: the right arm is forward
+        k["turn"] = (0, 0, -lean)
+        k["root"] = (hx - 0.93 * math.sin(math.radians(lean)), 0.0, hz - 0.93 * math.cos(math.radians(lean)) + rise)
+        k["hips"] = (50, 5 * a, 9 - 3 * a)                # the pelvis stays flatter than the body
+        k["spine"] = (15, 2 - 3 * a, 2)
+        k["chest"] = (10, 4 - 4 * a, 1)
+        k["neck"] = (-30, 6, 5)
+        k["head"] = (-30, 10, 7)
+        k["arm.R"] = (4 + 52 * a, -10, 16 + 12 * max(0, -a), 22 * max(0, a))    # the outside arm swings wide
+        k["forearm.R"] = (22 + 26 * max(0, a), 0, 0)
+        k["arm.L"] = (-6 - 24 * a, -10, 8, 10 * max(0, -a))                     # the inside one stays close
+        k["forearm.L"] = (42 + 14 * max(0, -a), 0, 0)
+        cross[i + 1] = k
     glide = {}
     for i in range(0, 21, 5):
         t = i / 20.0
@@ -299,7 +224,7 @@ def skater_actions(sk):
                                     "chest": (8 + 1.5 * br, 0, 0), "arm.L": (30, 0, 10), "forearm.L": (40, 0, 0),
                                     "arm.R": (-45, 0, 14), "forearm.R": (20, 0, 0), "head": (-30, 10, 0)})
     return {"idle": idle(z0), "wave": wave(z0), "celebrate": celebrate(z0), "skate": Anim(skate, loop=True),
-            "glide": Anim(glide, loop=True), "ready": Anim(ready, loop=True)}
+            "cross": Anim(cross, loop=True), "glide": Anim(glide, loop=True), "ready": Anim(ready, loop=True)}
 
 
 def jumper_actions(sk):
@@ -313,6 +238,24 @@ def jumper_actions(sk):
                        "root": (0, -0.06, -0.47 - 0.005 * s), "hips": (70, 0, 0), "spine": (12 + s, 0, 0), "chest": (6, 0, 0),
                        "neck": (-32, 0, 0), "head": (-34, 0, 0), "arm.L": (6, -30, 8), "arm.R": (6, -30, 8),
                        "forearm.L": (6, 0, 0), "forearm.R": (6, 0, 0), "hand.L": (0, 0, 10), "hand.R": (0, 0, 10)}
+    # on the bar at the gate, in the in-run's frame (35 degrees steep, so upright is leaning back): the hips on the
+    # beam behind, the skis in the track ahead, the hands on the beam; then off it, up into a low crouch
+    seat = {"ikw.L": 1.0, "ikw.R": 1.0, "ik_foot.L": (0.13, 0.22, ank, 0, 0), "ik_foot.R": (-0.13, 0.22, ank, 0, 0),
+            "root": (0, -0.29, -0.335), "hips": (-16, 0, 0), "spine": (8, 0, 0), "chest": (8, 0, 0), "neck": (4, 0, 0), "head": (2, 0, 0),
+            "ikh.L": 1.0, "ikh.R": 1.0, "ik_hand.L": (0.36, -0.31, 0.53), "ik_hand.R": (-0.36, -0.31, 0.53),
+            "hand.L": (0, 0, 0), "hand.R": (0, 0, 0), "clavicle.L": (0, 0, 4), "clavicle.R": (0, 0, 4)}
+    sit = {}
+    for i in range(0, 61, 10):
+        br = math.sin(4 * math.pi * i / 60.0)
+        sit[i + 1] = P(seat, **{"chest": (8 + 1.4 * br, 0, 0), "head": (2 - br, 3 * math.sin(2 * math.pi * i / 60.0), 0), "clavicle.L": (0, 0, 4 + br), "clavicle.R": (0, 0, 4 + br)})
+    off = {1: seat,
+           6: P(seat, **{"root": (0, -0.25, -0.32), "hips": (2, 0, 0), "spine": (14, 0, 0), "chest": (10, 0, 0), "neck": (-8, 0, 0), "head": (-10, 0, 0)}),
+           12: P(seat, **{"root": (0, -0.1, -0.33), "hips": (30, 0, 0), "spine": (14, 0, 0), "chest": (8, 0, 0), "neck": (-18, 0, 0), "head": (-20, 0, 0),
+                          "ik_foot.L": (0.11, 0.1, ank, 0, 0), "ik_foot.R": (-0.11, 0.1, ank, 0, 0), "ikh.L": 0.35, "ikh.R": 0.35,
+                          "arm.L": (-34, -10, 16), "arm.R": (-34, -10, 16)}),
+           20: {"ik_foot.L": (0.1, 0.0, ank, 0, 0), "ik_foot.R": (-0.1, 0.0, ank, 0, 0), "ikw.L": 1.0, "ikw.R": 1.0, "root": (0, -0.05, -0.36),
+                "hips": (54, 0, 0), "spine": (12, 0, 0), "chest": (6, 0, 0), "neck": (-28, 0, 0), "head": (-28, 0, 0), "arm.L": (-2, -20, 10),
+                "arm.R": (-2, -20, 10), "forearm.L": (10, 0, 0), "forearm.R": (10, 0, 0), "ikh.L": 0.0, "ikh.R": 0.0}}
     fly = {"ikw.L": 0.0, "ikw.R": 0.0, "hips": (60, 0, 0), "spine": (4, 0, 0), "chest": (2, 0, 0), "neck": (-24, 0, 0),
            "head": (-32, 0, 0), "arm.L": (-16, -40, 16), "arm.R": (-16, -40, 16), "forearm.L": (4, 0, 0), "forearm.R": (4, 0, 0),
            "hand.L": (0, 0, 12), "hand.R": (0, 0, 12), "thigh.L": (0, -8, 6), "thigh.R": (0, -8, 6), "shin.L": (4, 0, 0),
@@ -358,7 +301,8 @@ def jumper_actions(sk):
                  "thigh.L": (16, 0, 12), "shin.L": (28, 0, 0), "thigh.R": (9, 0, 8), "shin.R": (15, 0, 0), "foot.L": (-25, 0, 0),
                  "foot.R": (-25, 0, 0), "ski.L": (-58, 0, -28), "ski.R": (-62, 0, 24), "head": (10, 30, 10)}}
     return {"idle": idle(z0), "wave": wave(z0), "celebrate": celebrate(z0), "tuck": Anim(tuck, loop=True),
-            "flight": Anim(flight, loop=True), "telemark": Anim(tele, loop=True), "fall": Anim(fall)}
+            "flight": Anim(flight, loop=True), "telemark": Anim(tele, loop=True), "fall": Anim(fall),
+            "sit": Anim(sit, loop=True), "off": Anim(off)}
 
 
 def biathlete_actions(sk):
@@ -443,6 +387,7 @@ def biathlete_actions(sk):
 def bobber_actions(sk):
     z0 = 0.0
     ank = 0.09
+    # beside the sled the hand next to it drives the handle and the other arm runs
     # where the hands grip, by where the runner pushes from (character space: left, forward, up): at the rear bar
     # straight ahead; on a side handle (the sled to the runner's right when they run on its left) one hand behind
     # the other on the grip that points back along the sled
@@ -461,13 +406,14 @@ def bobber_actions(sk):
             ready[i + 1] = {"ik_foot.L": (0.14, 0.28, ank, 0, 6), "ik_foot.R": (-0.14, -0.3, ank, -20, 6), "ikw.L": 1.0, "ikw.R": 1.0,
                             "root": (0.0, 0.1, -0.3 - 0.01 * br), "hips": (48, twist * 0.5, 0), "spine": (20, twist, lean),
                             "chest": (12 + 1.5 * br, twist * 0.5, 0), "neck": (-34, -twist, 0), "head": (-30, -twist, 0),
-                            "ik_hand.L": hl, "ik_hand.R": hr, "ikh.L": 1.0, "ikh.R": 1.0, "hand.L": (0, 0, 0), "hand.R": (0, 0, 0)}
+                            "ik_hand.L": hl, "ik_hand.R": hr, "ikh.L": 0.0 if suffix == "_l" else 1.0, "ikh.R": 0.0 if suffix == "_r" else 1.0, "hand.L": (0, 0, 0), "hand.R": (0, 0, 0),
+                            "arm.L": (18, 0, 14), "arm.R": (18, 0, 14), "forearm.L": (52, 0, 0), "forearm.R": (52, 0, 0)}
         # the push: sprinting bent low beside or behind the sled, the hands staying on the grip as the body drives
         base = {"hips": (46, twist * 0.5, 0), "spine": (20, twist, lean), "chest": (12, twist * 0.5, 0), "neck": (-36, -twist, 0),
-                "head": (-30, -twist, 0), "ik_hand.L": hl, "ik_hand.R": hr, "ikh.L": 1.0, "ikh.R": 1.0, "root": (0, 0.16, 0)}
+                "head": (-30, -twist, 0), "ik_hand.L": hl, "ik_hand.R": hr, "ikh.L": 0.0 if suffix == "_l" else 1.0, "ikh.R": 0.0 if suffix == "_r" else 1.0, "root": (0, 0.16, 0)}
         push = gait(sk, 16, 2.6, 0.36, lift=0.18, lift_at=0.4, strike=6.0, push=40.0, bob=-0.05, drop=-0.2, toe_out=2.0,
-                    pelvis_yaw=5.0, pelvis_roll=3.0, sway=0.006, shoulder_yaw=3.0, lean=6.0, arm_swing=0.0, arm_out=0.0,
-                    elbow=0.0, elbow_swing=0.0, base=base, step=2)
+                    pelvis_yaw=5.0, pelvis_roll=3.0, sway=0.006, shoulder_yaw=3.0, lean=6.0, arm_swing=34.0 if suffix else 0.0, arm_out=8.0 if suffix else 0.0,
+                    elbow=70.0 if suffix else 0.0, elbow_swing=12.0 if suffix else 0.0, base=base, step=2)
         acts["ready" + suffix] = Anim(ready, loop=True)
         acts["push" + suffix] = push
     # seated in the sled: on its floor, knees up, feet forward; the pilot upright with the hands on the steering

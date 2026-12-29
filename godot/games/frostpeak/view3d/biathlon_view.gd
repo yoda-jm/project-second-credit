@@ -109,7 +109,7 @@ func _init(view: FrostpeakView3D, vn: FrostpeakBiathlon) -> void:
 		return venue.height(w.x, w.z) - frame.origin.y)
 	# snow kicked up behind the skis
 	_spray = GPUParticles3D.new()
-	_spray.amount = 60
+	_spray.amount = 260
 	_spray.lifetime = 0.7
 	var pm := ParticleProcessMaterial.new()
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
@@ -119,14 +119,14 @@ func _init(view: FrostpeakView3D, vn: FrostpeakBiathlon) -> void:
 	pm.initial_velocity_min = 1.0
 	pm.initial_velocity_max = 2.5
 	pm.gravity = Vector3(0, -4, 0)
-	pm.scale_min = 0.571
+	pm.scale_min = 0.25
 	pm.scale_max = 1.43
 	pm.scale_curve = _curve_tex(Fx.size_curve(true))
 	_spray.process_material = pm
 	var q := QuadMesh.new()
-	q.size = Vector2(0.14, 0.14)
+	q.size = Vector2(0.075, 0.05)
 	_spray.draw_pass_1 = q
-	_spray.material_override = Fx.material("soft", Color(1, 1, 1, 0.55))
+	_spray.material_override = Fx.material("soft", Color(1, 1, 1, 0.3))
 	_spray.position = Vector3(0, 0.05, -0.4)
 	_spray.emitting = false
 	athlete.add_child(_spray)
@@ -173,7 +173,7 @@ func path_point(b: Biathlon, d: float) -> Vector3:
 	else:
 		off = 1.0 - smoothstep(at + 0.5, at + 16.0, d)
 	p.z -= off * BiathlonCourse.MAT_OFF
-	p.y = venue.height(p.x, p.z)
+	p.y = venue.height(p.x, p.z) + lerpf(0.07, 0.03, off)   # on the groomed snow, not in it
 	return p
 
 
@@ -301,7 +301,7 @@ func _animate(b: Biathlon, delta: float, ranged: bool) -> void:
 		v._anim(athlete, "ready")
 		return
 	if b.phase == WinterEvent.Phase.DONE:
-		v._anim(athlete, "celebrate" if _after_v < 1.5 else "ready")
+		v._anim(athlete, "celebrate" if _after_v < 1.5 or v.game.savour() > 0.3 else "ready", lerpf(1.0, 0.5, v.game.savour()))
 		return
 	if ranged:
 		var up := b.shooting_done and b.range_t > b._shot_at + 0.5
@@ -347,6 +347,14 @@ func _aim_rig(b: Biathlon, slope: float, result: bool) -> void:
 		c.aim("ahead", 2.0, 0.7)
 		c.aim("lift", 1.0, 0.7)
 		c.aim("fov", 46.0, 0.8)
+		return
+	if result and v.game.savour() > 0.0:   # in close, in front
+		c.aim("az", 2.75, 0.9)
+		c.aim("el", 0.1, 1.3)
+		c.aim("dist", 3.2, 1.3)
+		c.aim("ahead", 0.0, 1.3)
+		c.aim("lift", 1.4, 1.5)
+		c.aim("fov", 34.0, 1.0)
 		return
 	if result:
 		c.aim("az", 2.3, 0.6)

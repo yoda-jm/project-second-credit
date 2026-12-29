@@ -1,5 +1,4 @@
-"""Props for game 5 (Frostpeak Games): podium on a medal stage, flagpole, spectators (tinted per instance), snowy
-pine and spruce, torch cauldron, floodlight mast, finish arch, start gate, grandstand section and its end wall,
+"""Props for game 5 (Frostpeak Games): podium on a medal stage, flagpole, torch cauldron, floodlight mast, finish arch, start gate, grandstand section and its end wall,
 scoreboard, TV camera tower, judges' tower, the jump's start house and the four-man bobsled (its push handles and
 brake lever apart, so the game can move them). Deterministic; output
 CC BY-SA 4.0;
@@ -8,8 +7,7 @@ Run: blender -b --factory-startup -P tools/blender/frostpeak_models.py -- godot/
 (names: the functions below to run, e.g. bobsled; all when none are given)
 1 unit = 1 m, Z up in Blender, fronts face -Y. The ice oval and the jump hill are built by the game from the
 events' own geometry, so what you see is what the physics uses.
-Materials the game recolours or replaces by name: "coat" (spectator, instance colour), "hat" and "scarf" (instance
-custom colour), "face" (skin tones), "pine_needles" (snow-on-branches shader).
+The game replaces the materials by name with photographed surfaces (view3d/frost_photo.gd).
 """
 import bpy, bmesh, math, os, sys, random
 from mathutils import Matrix, Vector
@@ -236,100 +234,6 @@ def flagpole():
     export(k.obj(), "flagpole")
 
 
-def _person(k, coat, face, dark, hat, scarf, boots, pose):
-    """One spectator in a padded coat, trousers, boots, a scarf and a bobble hat. pose: "cheer" (arms up), "clap"
-    (hands together in front), "flag" (one arm up holding a small flag on a stick)."""
-    for s in (-1, 1):  # legs and boots
-        k.tube(dark, (0.1 * s, 0, 0.1), (0.1 * s, 0, 0.8), 0.075, 0.085, 8)
-        k.ball(boots, (0.1 * s, -0.04, 0.07), 0.08, (0.9, 1.4, 0.7), 8, 5)
-    # the coat: a padded loft from hip to shoulder, a little wider at the chest
-    rings = []
-    for z, rx, ry in ((0.72, 0.19, 0.14), (0.82, 0.21, 0.15), (1.0, 0.22, 0.16), (1.18, 0.23, 0.16), (1.32, 0.21, 0.14), (1.4, 0.12, 0.09)):
-        rings.append([(rx * math.cos(2 * math.pi * i / 10), ry * math.sin(2 * math.pi * i / 10), z) for i in range(10)])
-    k.rings(coat, rings)
-    k.box(dark, (0, -0.155, 1.05), (0.025, 0.02, 0.6))  # the zip
-    # scarf round the neck, one end hanging down the front
-    k.tube(scarf, (0, 0, 1.36), (0, 0, 1.46), 0.1, 0.085, 10)
-    k.box(scarf, (0.07, -0.13, 1.2), (0.09, 0.03, 0.3), rx=-0.15)
-    k.ball(face, (0, -0.01, 1.56), 0.115, (0.9, 0.95, 1.05), 12, 8)
-    k.ball(face, (0, -0.12, 1.55), 0.022, (0.9, 1, 1), 6, 4)  # nose
-    # hat with a folded brim and a bobble
-    k.tube(hat, (0, 0.005, 1.58), (0, 0.005, 1.7), 0.118, 0.1, 12)
-    k.tube(scarf, (0, 0.005, 1.58), (0, 0.005, 1.63), 0.122, 0.122, 12)
-    k.ball(scarf, (0, 0.01, 1.76), 0.055, (1, 1, 1), 8, 5)
-    glove = dark
-    for s in (-1, 1):
-        sh = Vector((0.23 * s, 0, 1.32))
-        if pose == "cheer" or (pose == "flag" and s > 0):
-            el = sh + Vector((0.12 * s, -0.02, 0.26))
-            hd = el + Vector((0.02 * s, -0.03, 0.28))
-        elif pose == "clap":
-            el = sh + Vector((0.04 * s, -0.2, -0.2))
-            hd = Vector((0.03 * s, -0.36, 1.2))
-        else:
-            el = sh + Vector((0.06 * s, 0.02, -0.28))
-            hd = el + Vector((0.0, -0.08, -0.26))
-        k.tube(coat, sh, el, 0.07, 0.065, 8)
-        k.tube(coat, el, hd, 0.062, 0.055, 8)
-        k.ball(glove, hd, 0.05, (1, 1, 1), 8, 5)
-        if pose == "flag" and s > 0:
-            k.tube(DARK_STEEL, hd - Vector((0, 0, 0.1)), hd + Vector((0, 0, 0.55)), 0.01, segs=4)
-            k.box(hat, hd + Vector((-0.2, 0, 0.42)), (0.4, 0.01, 0.26))
-
-
-def spectator():
-    """Three spectator poses; the game tints the coat (instance colour), hat and scarf (instance custom) per person."""
-    coat = mat("coat", (1, 1, 1), 0.85)
-    face = mat("face", (0.92, 0.72, 0.58), 0.6)
-    dark = mat("trousers", (0.13, 0.13, 0.17), 0.85)
-    hat = mat("hat", (1, 1, 1), 0.9)
-    scarf = mat("scarf", (1, 1, 1), 0.9)
-    boots = mat("spectator_boots", (0.2, 0.14, 0.1), 0.7)
-    for name, pose in (("spectator", "cheer"), ("spectator_clap", "clap"), ("spectator_flag", "flag")):
-        k = Kit()
-        _person(k, coat, face, dark, hat, scarf, boots, pose)
-        export(k.obj(), name)
-
-
-def _tree(k, needles, trunk, height, tiers, spread, rng, slender=1.0):
-    """A conifer of drooping tiers: each tier a jagged skirt of branch tips (flat on top, where the snow lies, and
-    steep at the tips), smaller towards the top, with a crooked leader."""
-    k.tube(trunk, (0, 0, 0), (0, 0, height * 0.35), 0.1 * spread, 0.07 * spread, 7)
-    for t in range(tiers):
-        f = t / (tiers - 1)
-        z = height * (0.18 + 0.74 * f)
-        r = spread * (1.0 - 0.82 * f) * (1.0 + rng.uniform(-0.08, 0.08))
-        h = height * 0.22 * (1.0 - 0.4 * f)
-        n = 14
-        ring_top, ring_mid, ring_tip, ring_under = [], [], [], []
-        rot = rng.uniform(0, 6.28)
-        for i in range(n):
-            a = rot + 2 * math.pi * i / n
-            tip = 1.0 if i % 2 == 0 else 0.72
-            tip *= 1.0 + rng.uniform(-0.12, 0.12)
-            ca, sa = math.cos(a) * slender, math.sin(a) * slender
-            ring_top.append((ca * r * 0.12, sa * r * 0.12, z + h))
-            ring_mid.append((ca * r * 0.62 * tip, sa * r * 0.62 * tip, z + h * 0.42 + rng.uniform(-0.05, 0.05)))
-            ring_tip.append((ca * r * tip, sa * r * tip, z - h * 0.08 * tip))
-            ring_under.append((ca * r * 0.35, sa * r * 0.35, z + h * 0.05))
-        k.rings(needles, [ring_under, ring_tip, ring_mid, ring_top], smooth=True)
-    k.tube(needles, (0, 0, height * 0.9), (rng.uniform(-0.05, 0.05), 0, height * 1.02), 0.08 * spread, 0.0, 6)
-
-
-def trees():
-    """Two conifers: a broad pine and a tall, slender spruce. Snow on the branches comes from the game's shader
-    (white where a surface faces up), so the same model sits in any light."""
-    needles = mat("pine_needles", (0.1, 0.26, 0.16), 0.85)
-    trunk = mat("bark", (0.3, 0.2, 0.14), 0.9)
-    rng = random.Random(7)
-    k = Kit()
-    _tree(k, needles, trunk, 5.2, 7, 1.7, rng)
-    export(k.obj(), "snowy_pine")
-    k = Kit()
-    _tree(k, needles, trunk, 7.0, 10, 1.15, rng, 1.0)
-    export(k.obj(), "snowy_spruce")
-
-
 def cauldron():
     """The torch cauldron on a flared column with a ring of stone steps; the flame is emissive tongues."""
     bronze = mat("cauldron", (0.75, 0.5, 0.25), 0.35, 1.0)
@@ -387,27 +291,84 @@ def floodlight():
 
 
 def finish_arch():
-    """An inflatable-looking finish arch: rounded red legs and beam, a white band, a digital clock on top."""
-    red = mat("arch_red", (0.85, 0.1, 0.12), 0.5)
+    """An inflated finish arch: one tube bent over the course, its cloth bulging between welded seams, a white span,
+    straps to weights at its feet, and a clock hung on top."""
+    red = mat("arch_red", (0.85, 0.1, 0.12), 0.5); white = mat("arch_white", (1, 1, 1), 0.5)
+    strap = mat("rubber", (0.05, 0.05, 0.055), 0.8)
     k = Kit()
-    for x in (-5.5, 5.5):
-        k.tube(red, (x, 0, 0), (x, 0, 5.2), 0.42, 0.36, 16)
-        k.box(DARK_STEEL, (x, 0, 0.1), (1.0, 1.0, 0.2))
-    k.tube(red, (-5.6, 0, 5.3), (5.6, 0, 5.3), 0.5, segs=16)
-    k.tube(mat("arch_white", (1, 1, 1), 0.5), (-4.6, 0, 5.3), (4.6, 0, 5.3), 0.52, segs=16)
-    k.box(DARK_STEEL, (0, 0, 6.3), (2.6, 0.4, 1.0))
-    k.box(mat("clock_face", (1.0, 0.6, 0.15), 0.3, emit=3.0), (0, -0.21, 6.3), (2.3, 0.02, 0.7))
-    k.box(mat("clock_face", (1.0, 0.6, 0.15), 0.3, emit=3.0), (0, 0.21, 6.3), (2.3, 0.02, 0.7))
+    path = [((-5.5, 0.0), (0, 1))]                    # (x, z), direction; a step every 9 cm
+    def add(x, z, dx, dz):
+        path.append(((x, z), (dx, dz)))
+    for i in range(1, 46):
+        add(-5.5, i * 0.09, 0, 1)
+    for i in range(1, 15):
+        t = i / 14 * math.pi / 2
+        add(-4.25 - 1.25 * math.cos(t), 4.05 + 1.25 * math.sin(t), math.sin(t), math.cos(t))
+    for i in range(1, 48):
+        add(-4.25 + 8.5 * i / 94, 5.3, 1, 0)
+    full = path + [((-x, z), (dx, -dz)) for (x, z), (dx, dz) in reversed(path[:-1])]
+    rows, along = [], 0.0
+    for i, ((x, z), (dx, dz)) in enumerate(full):
+        if i:
+            along += math.hypot(x - full[i - 1][0][0], z - full[i - 1][0][1])
+        t = (along % 0.86) / 0.86
+        r = 0.4 + 0.055 * abs(math.sin(math.pi * t)) ** 0.45      # tight at the seams, full between them
+        ring = []
+        for q in range(20):
+            c, s_ = math.cos(q * math.pi / 10), math.sin(q * math.pi / 10)
+            pucker = 1 - 0.02 * (1 - abs(math.sin(math.pi * t))) * (q % 2)
+            ring.append((x - dz * c * r * pucker, s_ * r * pucker, z + dx * c * r * pucker))
+        rows.append(ring)
+    lo = next(i for i, ((x, z), _) in enumerate(full) if x > -3.4); hi = len(full) - lo
+    k.rings(red, rows[:lo + 1]); k.rings(white, rows[lo:hi]); k.rings(red, rows[hi - 1:])
+    for sx in (-1, 1):
+        k.box(DARK_STEEL, (sx * 5.5, 0, 0.05), (1.15, 1.15, 0.1))
+        for sy in (-1, 1):
+            k.box(strap, (sx * 5.5, sy * 0.68, 0.14), (0.8, 0.26, 0.24))       # sandbags on its base
+            for h in (1.2, 2.9):
+                k.box(strap, (sx * 5.5, sy * 0.43, h), (0.09, 0.05, 0.3))
+    k.box(DARK_STEEL, (0, 0, 6.3), (2.6, 0.36, 0.94))
+    face = mat("bob_carbon", (0.05, 0.05, 0.06), 0.35, coat=0.6)
+    led = mat("clock_face", (1.0, 0.45, 0.08), 0.3, emit=2.0)
+    seg = {"0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc", "5": "afgcd"}
+    at = {"a": (0, 0.24, 1), "g": (0, 0, 1), "d": (0, -0.24, 1), "b": (0.13, 0.12, 0), "c": (0.13, -0.12, 0), "f": (-0.13, 0.12, 0), "e": (-0.13, -0.12, 0)}
+    for sy in (-1, 1):
+        k.box(face, (0, sy * 0.185, 6.3), (2.4, 0.02, 0.76))
+        for i, ch in enumerate("24:31"):
+            x = (i - 2) * 0.44
+            if ch == ":":
+                for dz in (-0.11, 0.11):
+                    k.box(led, (0, sy * 0.198, 6.3 + dz), (0.06, 0.01, 0.06))
+                continue
+            for q in seg[ch]:
+                dx, dz, flat = at[q]
+                k.box(led, ((x + dx) * -sy, sy * 0.198, 6.3 + dz), (0.2, 0.01, 0.045) if flat else (0.045, 0.01, 0.19))
+    for x in (-0.9, 0.9):
+        k.box(DARK_STEEL, (x, 0, 5.78), (0.08, 0.3, 0.14))
     export(k.obj(), "finish_arch")
 
 
 def start_gate():
+    """The bar the jumpers sit on: a padded beam across the track, held by an arm at each side, with the start
+    lights on a post and the stand they step across from."""
+    grey, dark = STEEL, mat("dark_steel", (0.25, 0.27, 0.3), 0.5, 0.7)
+    pad = mat("gate_bar", (0.75, 0.75, 0.77), 0.6)
+    blue = mat("gate_blue", (0.1, 0.3, 0.8), 0.4)
     k = Kit()
-    k.box(WOOD, (0, 0, 0.1), (3.0, 1.2, 0.2))
-    for x in (-1.4, 1.4):
-        k.box(STEEL, (x, 0, 0.8), (0.15, 0.15, 1.6))
-    k.box(mat("gate_blue", (0.1, 0.3, 0.8), 0.4), (0, 0, 1.5), (3.0, 0.2, 0.3))
-    k.box(mat("gate_bar", (0.95, 0.8, 0.15), 0.4), (0, -0.3, 0.45), (2.7, 0.06, 0.06))
+    k.tube(grey, (-1.65, 0.05, 0.5), (1.65, 0.05, 0.5), 0.045, 0.045, 14)       # the beam
+    for x in (-0.95, 0.0, 0.95):                                                # its pads
+        k.tube(pad, (x - 0.43, 0.05, 0.52), (x + 0.43, 0.05, 0.52), 0.085, 0.085, 16)
+        k.box(dark, (x - 0.46, 0.05, 0.5), (0.03, 0.15, 0.15)); k.box(dark, (x + 0.46, 0.05, 0.5), (0.03, 0.15, 0.15))
+    for s_ in (-1, 1):
+        k.box(grey, (s_ * 1.68, 0.25, 0.36), (0.09, 0.62, 0.12))                # the arms, their feet and bolts
+        k.box(grey, (s_ * 1.68, 0.5, 0.2), (0.12, 0.12, 0.42))
+        k.box(dark, (s_ * 1.68, 0.5, 0.0), (0.26, 0.3, 0.03))
+        for dx, dy in ((-0.09, -0.1), (0.09, -0.1), (-0.09, 0.1), (0.09, 0.1)):
+            k.tube(dark, (s_ * 1.68 + dx, 0.5 + dy, 0.01), (s_ * 1.68 + dx, 0.5 + dy, 0.045), 0.016, 0.016, 6)
+    k.box(blue, (-1.95, 0.45, 1.05), (0.07, 0.07, 2.1))                         # the lights
+    k.box(dark, (-1.95, 0.36, 1.85), (0.2, 0.12, 0.56))
+    for i, m in enumerate((mat("lamp_red", (0.5, 0.05, 0.04), 0.3), mat("lamp_amber", (0.5, 0.3, 0.04), 0.3), mat("lamp_green", (0.1, 1.0, 0.3), 0.3, emit=3.0))):
+        k.tube(m, (-1.95, 0.3, 2.03 - i * 0.18), (-1.95, 0.27, 2.03 - i * 0.18), 0.065, 0.06, 18)
     export(k.obj(), "start_gate")
 
 
@@ -628,17 +589,43 @@ def start_house():
 
 
 def boulder():
-    """A rock with a snow cap, for the forests and the valley edges."""
+    """A weathered block, broken along flat faces, snow lying thick on top of it."""
     rock = mat("rock_grey", (0.36, 0.36, 0.38), 0.9)
+    from mathutils import noise
     rng = random.Random(3)
-    k = Kit()
-    rings = []
-    for j, (z, r) in enumerate(((0.0, 1.0), (0.4, 1.1), (0.9, 0.95), (1.3, 0.6), (1.5, 0.15))):
-        rings.append([((r + rng.uniform(-0.15, 0.15)) * math.cos(2 * math.pi * i / 9) * 1.3,
-                       (r + rng.uniform(-0.15, 0.15)) * math.sin(2 * math.pi * i / 9), z + rng.uniform(-0.1, 0.1)) for i in range(9)])
-    k.rings(rock, rings, smooth=False)
-    k.rings(SNOW, [[(p[0] * 0.9, p[1] * 0.9, p[2] + 0.12) for p in rings[3]], [(p[0], p[1], p[2] + 0.1) for p in rings[4]]], smooth=True)
-    export(k.obj(), "boulder")
+    cuts = [(Vector((rng.gauss(0, 1), rng.gauss(0, 1), rng.gauss(0, 0.7))).normalized(), rng.uniform(0.62, 0.95)) for _ in range(17)]
+    objs = []
+    for snow in (False, True):
+        bm = bmesh.new()
+        bmesh.ops.create_icosphere(bm, subdivisions=5 if not snow else 4, radius=1.3)
+        for v in bm.verts:
+            p = v.co.copy()
+            for n, d in cuts:
+                over = p.dot(n) - d
+                if over > 0:
+                    p -= n * over
+            p += p.normalized() * (0.07 * noise.fractal(p * 2.3, 1.0, 2.0, 5) + 0.03 * abs(noise.noise(p * 5.0)))
+            v.co = Vector((p.x * 1.35, p.y, p.z * 0.85 + 0.45))
+        bm.normal_update()
+        if snow:
+            up = {v: v.normal.z + 0.25 * noise.noise(v.co * 2.0) for v in bm.verts}
+            for v in bm.verts:
+                v.co.z += 0.16 * max(0.0, min(1.0, (up[v] - 0.45) * 2.5)) - 0.05
+            bmesh.ops.delete(bm, geom=[v for v in bm.verts if up[v] < 0.4], context="VERTS")
+        me = bpy.data.meshes.new("rock")
+        bm.to_mesh(me)
+        bm.free()
+        me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
+        me.materials.append(SNOW if snow else rock)
+        o = bpy.data.objects.new("rock", me)
+        bpy.context.scene.collection.objects.link(o)
+        if not snow:
+            md = o.modifiers.new("d", "DECIMATE")
+            md.ratio = 0.15
+            bpy.context.view_layer.objects.active = o
+            bpy.ops.object.modifier_apply(modifier="d")
+        objs.append(o)
+    export(objs, "boulder")
 
 
 def bobsled():
@@ -654,7 +641,17 @@ def bobsled():
     rubber = mat("bumper", (0.04, 0.04, 0.04), 0.8)
     k = Kit()
 
-    def sell(w, top, bot, n=4.0, cnt=20, x0=0.0):
+    def fair(rows, per=5):
+        """More sections between the given ones, on a smooth curve."""
+        out = []
+        for i in range(len(rows) - 1):
+            p = [rows[max(i - 1, 0)], rows[i], rows[i + 1], rows[min(i + 2, len(rows) - 1)]]
+            for j in range(per):
+                t = j / per
+                out.append(tuple(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3) for a, b, c, d in zip(*p)))
+        return out + [rows[-1]]
+
+    def sell(w, top, bot, n=3.2, cnt=40, x0=0.0):
         """A closed superellipse section: half-width w, from bot to top."""
         zc = (top + bot) * 0.5
         h = (top - bot) * 0.5
@@ -667,13 +664,13 @@ def bobsled():
 
     # the nose: from the rounded tip back to the bulkhead in front of the pilot
     nose = []
-    for y, w, top, bot in ((-1.97, 0.06, 0.33, 0.2), (-1.93, 0.16, 0.4, 0.15), (-1.84, 0.24, 0.47, 0.13), (-1.68, 0.3, 0.53, 0.12),
-                           (-1.45, 0.33, 0.58, 0.12), (-1.2, 0.34, 0.61, 0.12), (-0.95, 0.34, 0.62, 0.12)):
+    for y, w, top, bot in fair([(-1.985, 0.02, 0.27, 0.23), (-1.97, 0.075, 0.325, 0.19), (-1.92, 0.15, 0.385, 0.155), (-1.82, 0.22, 0.45, 0.135), (-1.66, 0.28, 0.515, 0.12),
+                                (-1.45, 0.32, 0.57, 0.12), (-1.2, 0.34, 0.615, 0.12), (-1.02, 0.345, 0.66, 0.12), (-0.93, 0.345, 0.685, 0.12)]):
         nose.append([(x, y, z) for x, _, z in sell(w, top, bot)])
     k.rings(shell, nose)
     # the tub: a thick U, open on top, its rim dipping towards the tail
 
-    def ush(w, rim, bot, n=4.0, cnt=11, th=0.025):
+    def ush(w, rim, bot, n=4.0, cnt=23, th=0.025):
         outer = []
         inner = []
         for i in range(cnt):
@@ -685,27 +682,30 @@ def bobsled():
             inner.append(((w - th) * ex, rim - (rim - bot - th) * ez))
         return outer + list(reversed(inner))
     tub = []
-    for y, w, rim in ((-0.97, 0.34, 0.6), (-0.6, 0.34, 0.56), (0.0, 0.335, 0.5), (0.8, 0.33, 0.46), (1.5, 0.31, 0.44),
-                      (1.8, 0.27, 0.43), (1.9, 0.22, 0.42)):
+    for y, w, rim in fair([(-0.95, 0.345, 0.64), (-0.6, 0.345, 0.57), (0.0, 0.34, 0.5), (0.8, 0.335, 0.46), (1.5, 0.315, 0.44),
+                      (1.8, 0.27, 0.43), (1.9, 0.22, 0.42)]):
         tub.append([(x, y, z) for x, z in ush(w, rim, 0.12)])
     k.rings(shell, tub, smooth=True)
     # the cockpit's coaming: a dark rim round the opening; the stripes along the sides; the bulkhead's top
     for sgn in (-1, 1):
-        k.tube(carbon, (sgn * 0.33, -0.95, 0.605), (sgn * 0.32, 1.1, 0.48), 0.022, segs=8)
-        k.tube(carbon, (sgn * 0.32, 1.1, 0.48), (sgn * 0.23, 1.88, 0.43), 0.02, segs=8)
-        for y0, y1, z0, z1 in ((-1.8, -0.95, 0.33, 0.36), (-0.95, 1.6, 0.36, 0.31)):
-            k.bar(stripe, (sgn * (0.3 if y0 < -1.5 else 0.345), y0, z0), (sgn * 0.345, y1, z1), 0.012, 0.07)
-        # the start number on each side
-        k.box(white, (sgn * 0.343, -0.35, 0.33), (0.01, 0.34, 0.16))
-        for i in range(2):
-            k.box(carbon, (sgn * 0.349, -0.43 + i * 0.16, 0.33), (0.008, 0.06, 0.12))
-    k.box(white, (0, -1.35, 0.585), (0.3, 0.5, 0.02), rx=0.12)   # a white panel on the nose
-    k.box(stripe, (0, -1.72, 0.49), (0.28, 0.2, 0.02), rx=0.35)
+        rim = fair([(-0.94, 0.333, 0.65), (-0.6, 0.333, 0.575), (0.0, 0.328, 0.505), (0.8, 0.323, 0.465), (1.5, 0.303, 0.445), (1.8, 0.258, 0.435), (1.89, 0.21, 0.425)], 3)
+        k.rings(carbon, [[(sgn * x + 0.021 * math.cos(q * 0.6283), y, z + 0.021 * math.sin(q * 0.6283)) for q in range(10)] for y, x, z in rim])
+        # a splitter along the foot of the cowling, a row of screws, the vent beside the pilot
+        k.bar(carbon, (sgn * 0.33, -1.55, 0.135), (sgn * 0.335, 1.6, 0.135), 0.03, 0.022)
+        for i in range(13):
+            k.ball(DARK_STEEL, (sgn * 0.3455, -0.88 + i * 0.19, 0.2), 0.0075, (0.5, 1, 1))
+        for i in range(3):
+            k.box(carbon, (sgn * 0.342, -1.1 + i * 0.05, 0.42), (0.012, 0.022, 0.09))
+    # the coaming's front edge and a low clear screen
+    arc = [math.pi * i / 16 for i in range(17)]
+    k.rings(carbon, [[((0.333 + 0.02 * math.cos(q * 0.6283)) * math.cos(a), -0.945 + 0.02 * math.sin(q * 0.6283), 0.64 + (0.05 + 0.02 * math.cos(q * 0.6283)) * math.sin(a)) for q in range(10)] for a in arc])
     # the runners: steel blades on mounts, their fronts curled up
     for sgn in (-1, 1):
         for y0, y1 in ((-1.45, -0.55), (0.55, 1.55)):
             k.box(runner, (sgn * 0.33, (y0 + y1) * 0.5, 0.035), (0.018, y1 - y0, 0.05))
-            k.bar(runner, (sgn * 0.33, y0, 0.035), (sgn * 0.33, y0 - 0.12, 0.1), 0.018, 0.04)
+            for q in range(5):     # the front rolls up in a curve
+                t0, t1 = q * 0.26, (q + 1) * 0.26
+                k.bar(runner, (sgn * 0.33, y0 - 0.12 * math.sin(t0), 0.035 + 0.12 * (1 - math.cos(t0))), (sgn * 0.33, y0 - 0.12 * math.sin(t1), 0.035 + 0.12 * (1 - math.cos(t1))), 0.018, 0.05)
             k.box(carbon, (sgn * 0.33, (y0 + y1) * 0.5, 0.09), (0.05, (y1 - y0) * 0.7, 0.06))
             for y in (y0 + 0.15, y1 - 0.15):
                 k.box(DARK_STEEL, (sgn * 0.3, y, 0.11), (0.08, 0.08, 0.05))
@@ -755,8 +755,6 @@ if __name__ == "__main__":  # frostpeak_valley.py imports the helpers above
         sys.exit(0)
     podium()
     flagpole()
-    spectator()
-    trees()
     cauldron()
     floodlight()
     finish_arch()

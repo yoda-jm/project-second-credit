@@ -18,6 +18,11 @@ const PEAKS := [[2150.0, -380.0, 1300.0, 260.0], [1950.0, 560.0, 950.0, 320.0], 
 const GLACIER_A := Vector2(2250.0, 110.0)  ## the glacier's head, in the col between the first two peaks
 const GLACIER_B := Vector2(1700.0, 70.0)  ## its snout
 
+const SPAN := 6000.0  ## the weathered map's width, metres
+const GRID := 1024
+
+static var _grid := PackedFloat32Array()
+
 var v: FrostpeakView3D
 var cabins: Array[Node3D] = []
 var _cable: Array[Vector3] = []  ## the gondola's loop: up the line on one side, back down the other
@@ -32,6 +37,7 @@ var _smoke: Array[Vector3] = []
 
 func _init(view: FrostpeakView3D) -> void:
 	v = view
+	_load_grid()
 	_ridge.seed = 5
 	_ridge.frequency = 0.0013
 	_ridge.fractal_type = FastNoiseLite.FRACTAL_RIDGED
@@ -51,8 +57,29 @@ func _init(view: FrostpeakView3D) -> void:
 
 # ------------------------------------------------------------------ the ground
 
-## The mountains without the glacier (below zero inside the valley).
+## The mountains without the glacier (below zero inside the valley): weathered by tools/frostpeak_mountains.py.
 func _raw(x: float, z: float) -> float:
+	var u := clampf((x - C.x) / SPAN + 0.5, 0.0, 0.999) * GRID - 0.5
+	var w := clampf((z - C.z) / SPAN + 0.5, 0.0, 0.999) * GRID - 0.5
+	var i := clampi(floori(u), 0, GRID - 2)
+	var k := clampi(floori(w), 0, GRID - 2)
+	var a := k * GRID + i
+	return lerpf(lerpf(_grid[a], _grid[a + 1], u - i), lerpf(_grid[a + GRID], _grid[a + GRID + 1], u - i), w - k)
+
+
+static func _load_grid() -> void:
+	if not _grid.is_empty():
+		return
+	var img: Image = (load(FrostPhoto.T + "valley_height.png") as Texture2D).get_image()
+	img.convert(Image.FORMAT_RG8)
+	var d := img.get_data()
+	_grid.resize(GRID * GRID)
+	for i in GRID * GRID:
+		_grid[i] = (d[i * 2] * 256 + d[i * 2 + 1]) * (2600.0 / 65535.0) - 40.0
+
+
+## The mountains before the weather got to them: what the tool starts from.
+func smooth(x: float, z: float) -> float:
 	var r := Vector2(x - C.x, z - C.z).length()
 	# forested foothills first, then the high ridges further out, the highest crest at the back
 	var env := pow(smoothstep(INNER + 150.0, 1950.0, r), 1.4) * (1.0 - 0.75 * smoothstep(2450.0, 2900.0, r))
@@ -131,8 +158,8 @@ func _build_mountains() -> void:
 	var r := INNER - 20.0
 	while r <= 2900.0:
 		radii.append(r)
-		r += 25.0 if r < 1500.0 else (50.0 if r < 2200.0 else 80.0)
-	var steps := 480
+		r += 20.0 if r < 1500.0 else (28.0 if r < 2300.0 else 60.0)
+	var steps := 720
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for ri in radii.size():
@@ -160,8 +187,8 @@ func _build_mountains() -> void:
 	mi.mesh = st.commit()
 	var m := ShaderMaterial.new()
 	m.shader = load(FrostpeakView3D.SH + "mountain.gdshader")
-	m.set_shader_parameter("rock_tex", load("res://core/art/textures/rock/albedo.jpg"))
-	m.set_shader_parameter("rock_nrm", load("res://core/art/textures/rock/normal.jpg"))
+	for t in ["cliff_col", "cliff_nrm", "crag_col", "snow_wind_nrm", "cloud", "valley_slope", "valley_light"]:
+		m.set_shader_parameter("t_" + t, load(FrostPhoto.T + t + ".jpg"))
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	v.add_child(mi)
@@ -170,7 +197,7 @@ func _build_mountains() -> void:
 	rng.seed = 41
 	var trees: Array[Transform3D] = []
 	var tries := 0
-	while trees.size() < 4200 and tries < 26000:
+	while trees.size() < 9000 and tries < 40000:
 		tries += 1
 		var a := rng.randf() * TAU
 		var rr := rng.randf_range(INNER + 10.0, INNER + 560.0)
@@ -184,7 +211,7 @@ func _build_mountains() -> void:
 		var slope := Vector2(height(x + 4.0, z) - h, height(x, z + 4.0) - h).length() / 4.0
 		if slope > 1.1:
 			continue
-		trees.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(2.6, 4.2)), Vector3(x, h - 0.5, z)))
+		trees.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(1.9, 3.7)), Vector3(x, h - 0.8, z)))
 	v._forest_far(trees)
 
 
@@ -212,6 +239,8 @@ func _build_floor() -> void:
 	for i in n:
 		for k in n:
 			var a := i * (n + 1) + k
+			if Vector2(size * ((i + 0.5) / n - 0.5), size * ((k + 0.5) / n - 0.5)).length() > INNER + 16.0:
+				continue     # the mountains have it from here
 			for idx in [a, a + n + 2, a + 1, a, a + n + 1, a + n + 2]:
 				st.add_index(idx)
 	st.generate_normals()
@@ -224,7 +253,7 @@ func _build_floor() -> void:
 	rng.seed = 12
 	var trees: Array[Transform3D] = []
 	var rocks: Array[Transform3D] = []
-	for i in 7000:
+	for i in 4200:
 		var a := rng.randf() * TAU
 		var rr := sqrt(rng.randf_range(0.03, 1.0)) * 1000.0
 		var clump := _lo.get_noise_2d(cos(a) * rr * 1.7 + 500.0, sin(a) * rr * 1.7)
@@ -241,9 +270,13 @@ func _build_floor() -> void:
 			continue
 		p.y = height(p.x, p.z)
 		trees.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(1.5, 3.2)), p))
+		for j in rng.randi() % 4:   # young ones round their parent
+			var q := p + Vector3(rng.randf_range(-9.0, 9.0), 0.0, rng.randf_range(-9.0, 9.0))
+			q.y = height(q.x, q.z)
+			trees.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.5, 1.6)), q))
 		if rng.randf() < 0.08:
 			rocks.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(1, rng.randf_range(0.6, 1.2), 1) * rng.randf_range(1.0, 3.0)), p + Vector3(rng.randf_range(-8, 8), -0.2, rng.randf_range(-8, 8))))
-	v._forest(trees, 3)
+	v._forest(trees, 3, false, 1400.0, height)
 	v._multi("boulder", rocks)
 
 
@@ -260,8 +293,7 @@ func _build_village() -> void:
 	rng.seed = 77
 	var houses: Array[Transform3D] = []
 	var hotels: Array[Transform3D] = []
-	var lane_mat := ShaderMaterial.new()
-	lane_mat.shader = v._snow_mat.shader
+	var lane_mat := FrostPhoto.snow({"packed": 0.8})
 	lane_mat.set_shader_parameter("tint", Color(0.86, 0.87, 0.9))
 	lane_mat.set_shader_parameter("shade", Color(0.66, 0.68, 0.74))
 	lane_mat.set_shader_parameter("sparkle", 0.2)
@@ -292,8 +324,8 @@ func _build_village() -> void:
 		houses.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU), q))
 	for x in houses + hotels:
 		x.origin.y = height(x.origin.x, x.origin.z) - 0.3
-	v._multi("chalet", houses, v._prop_overrides("chalet"))
-	v._multi("hotel", hotels, v._prop_overrides("hotel"))
+	v._multi("chalet", houses)
+	v._multi("hotel", hotels)
 	var ch := v._prop("church", VILLAGE + Vector3(0, 0, 0), 0.4)
 	ch.position.y = -0.2
 	# the square: packed snow, a tree with lights, a few people
@@ -390,8 +422,7 @@ func _fade() -> GradientTexture1D:
 ## Built once the jump hill stands (the roads climb onto its ground): ploughed roads linking the plaza, the oval,
 ## the village, the gondola and the jump arena, lined with marker poles; the frozen river with its snowy banks.
 func build_roads(ground: Callable) -> void:
-	var road := ShaderMaterial.new()
-	road.shader = v._snow_mat.shader
+	var road := FrostPhoto.snow({"packed": 0.95})
 	road.set_shader_parameter("tint", Color(0.84, 0.85, 0.88))
 	road.set_shader_parameter("shade", Color(0.62, 0.64, 0.7))
 	road.set_shader_parameter("sparkle", 0.15)
@@ -445,13 +476,9 @@ func _build_river() -> void:
 	while x <= 1250.0:
 		pts.append(Vector3(x, 0.05, river_z(x)))
 		x += 10.0
-	var ice := StandardMaterial3D.new()
-	ice.albedo_color = Color(0.58, 0.7, 0.8)
-	ice.roughness = 0.12
-	ice.metallic_specular = 0.8
+	var ice := FrostPhoto.snow({"packed": 0.5, "tint": Color(0.78, 0.825, 0.865), "shade": Color(0.6, 0.69, 0.76)})   # grey ice under blown snow
 	_lane(pts, 17.0, ice)
-	var bank := ShaderMaterial.new()
-	bank.shader = v._snow_mat.shader
+	var bank := FrostPhoto.snow()
 	bank.set_shader_parameter("bump_scale", 0.6)
 	for sd in [-1.0, 1.0]:
 		_bank(pts, sd, bank)

@@ -235,8 +235,7 @@ func _strip(st: SurfaceTool, a: Array, b: Array) -> void:
 
 
 func _channel() -> void:
-	ice_mat = ShaderMaterial.new()
-	ice_mat.shader = load(FrostpeakView3D.SH + "bob_ice.gdshader")
+	ice_mat = FrostPhoto.ice("bob_ice")
 	var ice := SurfaceTool.new()
 	ice.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var shell := SurfaceTool.new()
@@ -287,7 +286,7 @@ func _channel() -> void:
 
 
 func _white() -> Material:
-	return v._swaps()["stand_concrete"]
+	return FrostPhoto.part("stand_concrete")
 
 
 ## A world transform on the run at s, `off` metres to the right of the centre line and `up` above the floor, facing
@@ -336,8 +335,8 @@ func tv_spot(name: String) -> Vector3:
 # ------------------------------------------------------------------ the start
 
 func _start() -> void:
-	var wood := Pbr.local("planks", Color(0.7, 0.5, 0.35), 0.8)
-	var roof: Material = v._swaps()["roof"]
+	var wood := FrostPhoto.surface("steel", Color(0.42, 0.45, 0.48))
+	var roof: Material = FrostPhoto.part("roof")
 	var steel := Pbr.material("metal", Color(0.3, 0.33, 0.36), 0.7, 0.8, 0.5)
 	# the roof over the start ramp: timber posts either side, a shallow pitched roof with snow on it
 	var s := -PAD + 1.0
@@ -345,8 +344,15 @@ func _start() -> void:
 		for side in [-1.0, 1.0]:
 			var f := frame(s, side * (outer(s, side) + 0.4))
 			f.origin.y = maxf(f.origin.y, valley.height(f.origin.x, f.origin.z))
-			var post := v._box(root, f.origin + Vector3(0, 2.1, 0), Vector3(0.22, 4.2, 0.22), wood)
+			var post := v._box(root, f.origin + Vector3(0, 2.1, 0), Vector3(0.16, 4.2, 0.16), wood)
 			post.basis = f.basis
+			var heap := v._box(root, f.origin, Vector3.ONE, v._snow_mat)   # snow piled round its foot
+			var ball := SphereMesh.new()
+			ball.radius = 0.5
+			ball.height = 1.0
+			ball.material = v._snow_mat
+			heap.mesh = ball
+			heap.scale = Vector3(0.9, 0.16, 0.8)
 		s += 5.5
 	for side in [-1.0, 1.0]:
 		var mid := frame(5.0, side * 1.25, 4.45)
@@ -364,7 +370,8 @@ func _start() -> void:
 	# the timing eyes at the start line
 	_eye(BobTrack.START_LINE, steel)
 	for i in 3:
-		v._pole_flag(ground(hf.origin.x + 4.0 * i, hf.origin.z + 10.0), i + 2, PI)
+		var pf := frame(2.0 + 4.0 * i, -8.5)
+		v._pole_flag(ground(pf.origin.x, pf.origin.z), i + 2, PI)
 	# a few people round the start: coaches, officials, the other crews
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 131
@@ -387,7 +394,10 @@ func _eye(s: float, steel: Material) -> void:
 		var h := maxf(top.y + 0.6 - base.y, 0.9)
 		var post := v._box(root, base + Vector3(0, h * 0.5, 0), Vector3(0.08, h, 0.08), steel)
 		post.basis = f.basis
-		v._box(root, base + Vector3(0, h - 0.05, 0), Vector3(0.14, 0.12, 0.14), v._flat(Color(1.0, 0.15, 0.1), 0.3, 3.0))
+		var head := v._box(root, base + Vector3(0, h - 0.02, 0), Vector3(0.13, 0.15, 0.2), FrostPhoto.surface("plastic", Color(0.75, 0.76, 0.77)))
+		head.basis = f.basis
+		var eye := v._box(root, base + Vector3(0, h, 0) - f.basis.x * side * 0.07, Vector3(0.02, 0.07, 0.07), v._flat(Color(0.25, 0.01, 0.01), 0.15))
+		eye.basis = f.basis
 
 
 # ------------------------------------------------------------------ the finish
@@ -447,25 +457,37 @@ func _finish() -> void:
 
 ## A red snow fence along the run between s0 and s1 on a side, `off` metres beyond the channel's wall.
 func _fence(s0: float, s1: float, side: float, off: float) -> void:
-	var xs: Array[Transform3D] = []
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var at: Array[Vector3] = []
 	var s := s0
 	while s < s1:
 		var f := frame(s, side * (outer(s, side) + off))
-		var p := ground(f.origin.x, f.origin.z)
-		xs.append(Transform3D(f.basis.scaled(Vector3(0.05, 1.1, 2.0)), p + Vector3(0, 0.55, 0)))
+		at.append(ground(f.origin.x, f.origin.z))
 		s += 2.0
-	if xs.is_empty():
-		return
-	var mesh := BoxMesh.new()
-	mesh.material = v._flat(Color(0.95, 0.35, 0.08), 0.6)
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = mesh
-	mm.instance_count = xs.size()
-	for i in xs.size():
-		mm.set_instance_transform(i, xs[i])
-	var mi := MultiMeshInstance3D.new()
-	mi.multimesh = mm
+	var steel := FrostPhoto.surface("steel", Color(0.35, 0.36, 0.38))
+	var u := 0.0
+	for i in at.size():
+		v._box(root, at[i] + Vector3(0, 0.6, 0), Vector3(0.045, 1.3, 0.045), steel)
+		if i == 0:
+			continue
+		for k in 4:    # the net hangs in a curve between its poles
+			var t0 := k / 4.0
+			var t1 := (k + 1) / 4.0
+			var p0 := at[i - 1].lerp(at[i], t0)
+			var p1 := at[i - 1].lerp(at[i], t1)
+			var y0 := 1.12 - 0.3 * t0 * (1.0 - t0)
+			var y1 := 1.12 - 0.3 * t1 * (1.0 - t1)
+			var l := (at[i] - at[i - 1]).length()
+			for q in [[p0, 0.08, t0, 0.0], [p1, 0.08, t1, 0.0], [p1, y1, t1, 1.0], [p0, 0.08, t0, 0.0], [p1, y1, t1, 1.0], [p0, y0, t0, 1.0]]:
+				st.set_uv(Vector2(u + l * float(q[2]), q[3]))
+				st.add_vertex(q[0] + Vector3(0, q[1], 0))
+		u += (at[i] - at[i - 1]).length()
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = FrostPhoto.net()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(mi)
 
 
@@ -481,7 +503,7 @@ func _dressing() -> void:
 		var top := wall_top(s, side)
 		var f := frame(s, side * (outer(s, side) + 0.5))
 		var base := f.origin
-		base.y = maxf(valley.height(base.x, base.z), top.y - 0.4)
+		base.y = valley.height(base.x, base.z) - 0.2
 		var h := top.y - base.y + 3.4
 		poles.append(Transform3D(Basis.IDENTITY.scaled(Vector3(0.07, h, 0.07)), base + Vector3(0, h * 0.5, 0)))
 		heads.append(Transform3D(f.basis.scaled(Vector3(0.9, 0.12, 0.3)), base + Vector3(0, h, 0) + f.basis.x * side * 0.4))
@@ -494,7 +516,7 @@ func _dressing() -> void:
 	pm.radial_segments = 6
 	pm.material = v._flat(Color(0.25, 0.27, 0.3), 0.5)
 	var hm := BoxMesh.new()
-	hm.material = v._flat(Color(1.0, 0.95, 0.85), 0.3, 2.5)
+	hm.material = FrostPhoto.surface("plastic", Color(0.42, 0.43, 0.44))
 	for pair in [[pm, poles], [hm, heads]]:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -577,7 +599,7 @@ func _woods() -> void:
 		p.y = valley.height(p.x, p.z)
 		if p.y < 1.0 and d > 60.0 and rng.randf() < 0.7:  # thinner on the valley floor
 			continue
-		var xf := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(1.5, 2.9)), p - Vector3(0, 0.3, 0))
+		var xf := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * lerpf(0.7, 3.0, sqrt(rng.randf()))), p - Vector3(0, 0.3, 0))
 		if d < 45.0:
 			if rng.randf() < 0.6:
 				(near_t if d < 24.0 else mid_t).append(xf)

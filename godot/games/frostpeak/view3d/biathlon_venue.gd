@@ -178,8 +178,7 @@ func _ribbon(pts: Array[Vector3], sides: Array[Vector3], widths: Array[float], a
 
 
 func _track() -> void:
-	var mat := ShaderMaterial.new()
-	mat.shader = load(FrostpeakView3D.SH + "track.gdshader")
+	var mat := FrostPhoto.snow({}, "track")
 	var pts: Array[Vector3] = []
 	var sides: Array[Vector3] = []
 	var widths: Array[float] = []
@@ -270,7 +269,7 @@ func _stadium() -> void:
 	var banners := v._banner_set()
 	# the start and finish arch over the straight (spanning it: the skier goes through under the clock), the line
 	root.add_child(arch_node())
-	v._box(root, line + Vector3(0, 0.06, 0), Vector3(0.25, 0.02, 8.6), v._flat(Color(0.85, 0.08, 0.1), 0.4))
+	v._box(root, line + Vector3(0, 0.05, 0), Vector3(0.25, 0.012, 8.6), v._flat(Color(0.85, 0.08, 0.1), 0.4))
 	# the grandstand south of the straight, looking north across the stadium to the range
 	for k in 3:
 		var p := Vector3(-372.0 + k * FrostpeakView3D.SEC, 0.0, -176.0)
@@ -324,7 +323,7 @@ func _stadium() -> void:
 
 func _range() -> void:
 	var mat_c := BiathlonCourse.mat()
-	var wood := Pbr.local("planks", Color(0.72, 0.52, 0.34), 0.8)
+	var wood := FrostPhoto.surface("vinyl", Color(0.13, 0.15, 0.17))   # rubber mats
 	var steel := Pbr.material("metal", Color(0.3, 0.33, 0.36), 0.7, 0.8, 0.5)
 	var dark := v._flat(Color(0.08, 0.09, 0.1), 0.6)
 	var white := v._flat(Color(0.96, 0.96, 0.97), 0.45)
@@ -370,20 +369,16 @@ func _range() -> void:
 				flap.visible = true  # the lanes beside have been shooting too
 			disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# the berm behind the targets, its face dressed with a banner, and low side walls
-	var berm := ShaderMaterial.new()
-	berm.shader = v._snow_mat.shader
-	berm.set_shader_parameter("bump_scale", 0.6)
 	var t0 := plate(-4)
 	var t1 := plate(LANES - 5)
 	var cx := (t0.x + t1.x) * 0.5
 	var bz := t0.z - 4.0
 	var bh := height(cx, bz)
-	var b := v._box(root, Vector3(cx, bh + 1.6, bz - 1.5), Vector3(t1.x - t0.x + 14.0, 3.6, 5.0), berm)
-	b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	v._bank(root, Vector3(t0.x - 7.0, 0, bz - 1.5), Vector3(t1.x + 7.0, 0, bz - 1.5), 6.5, 4.0, height)
 	var sign := v._banner_mat("FROSTPEAK  RANGE", Color.WHITE, Color(0.1, 0.25, 0.65), Color(1.0, 0.82, 0.25))
-	v._quad(Vector3(cx, bh + 2.3, bz + 1.02), Vector2(t1.x - t0.x + 4.0, 1.4), sign, Basis.IDENTITY)
+	v._quad(Vector3(cx, bh + 2.5, bz + 1.6), Vector2(t1.x - t0.x + 4.0, 1.4), sign, Basis.IDENTITY)
 	for sx in [t0.x - 5.0, t1.x + 5.0]:
-		v._box(root, Vector3(sx, bh + 0.8, (t0.z + mat_c.z) * 0.5), Vector3(0.6, 1.6, 44.0), berm)
+		v._bank(root, Vector3(sx, 0, t0.z), Vector3(sx, 0, mat_c.z), 2.2, 1.5, height)
 	# wind flags on thin poles down both sides of the range and between the lanes, halfway
 	for z in [mat_c.z - 12.0, mat_c.z - 26.0, mat_c.z - 40.0]:
 		for x in [t0.x - 3.2, t1.x + 3.2]:
@@ -475,14 +470,17 @@ func _woods() -> void:
 	for i in 9000:
 		var p := Vector3(rng.randf_range(X0 + 4.0, X1 - 4.0), 0.0, rng.randf_range(Z0 + 4.0, Z1 - 4.0))
 		var d := near(p)
-		if d < 11.0 + rng.randf() * 4.0:
+		var ragged := valley._lo.get_noise_2d(p.x * 5.0, p.z * 5.0 + 300.0)
+		if d < 11.0 + rng.randf() * 5.0 + maxf(ragged, 0.0) * 26.0:
 			continue
 		if valley._lo.get_noise_2d(p.x * 2.0, p.z * 2.0) < -0.25 and d > 30.0:  # glades
 			continue
-		if p.z > -150.0 or (p.x < -430.0 and p.z > -200.0):  # the road in and the wax cabins
+		if minf(p.x - X0, minf(X1 - p.x, p.z - Z0)) < 34.0 * (0.5 + ragged) + rng.randf() * 12.0:  # no straight edge to the wood
+			continue
+		if p.z > -150.0 - maxf(ragged + 0.2, 0.0) * 40.0 or (p.x < -430.0 and p.z > -200.0):  # the road in and the wax cabins
 			continue
 		p.y = height(p.x, p.z)
-		var xf := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(1.4, 2.8)), p - Vector3(0, 0.3, 0))
+		var xf := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * lerpf(0.7, 2.9, sqrt(rng.randf()))), p - Vector3(0, 0.3, 0))
 		if d < 30.0:
 			if rng.randf() < 0.55:  # (thinned: close by, fewer do)
 				near.append(xf)
@@ -490,4 +488,4 @@ func _woods() -> void:
 			far.append(xf)
 	# the trees lining the course in full (seen close, casting shadows), the woods behind as light cones
 	v._forest(near, 96, true, 600.0)
-	v._forest_far(far)
+	v._forest_far(far, height)

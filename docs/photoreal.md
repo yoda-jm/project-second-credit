@@ -1,6 +1,7 @@
 # The photographic look
 
-Seven games are rebuilt this way: Bastion Coast, Brassflow, Crate Keeper, Relic Run, Lantern Links, Tinplate Turbo and Whisker Alley. The rules, levels
+Eight games are rebuilt this way: Bastion Coast, Brassflow, Crate Keeper, Relic Run, Lantern Links, Tinplate Turbo, Whisker Alley
+and Frostpeak Games. The rules, levels
 and controls did not change; only what you see did.
 
 ## How it is made
@@ -34,6 +35,9 @@ Scores of the fourth critic, out of 10 (10 passes for a photograph):
 | Lantern Links | 4.5 | 6.5 | Trees and shrubs |
 | Tinplate Turbo | 5.5 | 6.5 | Trees, canyon sand |
 | Bastion Coast | 5 | 6 | Level turf seen from above, trees, sails |
+
+Frostpeak Games was scored by event instead (before, fourth critic): speed skating 3, 5; ski jump 3, 5; biathlon 2.5, 5; bobsled 3, 6.
+Its weakest part is people seen close up, then bare snow.
 
 ## In the menu
 
@@ -71,6 +75,15 @@ the script that gives them their scanned surfaces; the launcher loads them on a 
 - An eye needs a dark lid, a shadow from it, and a highlight that is always there.
 - The Compatibility renderer draws pieces black past 256 instances with per-piece parameters (`Photo.many` avoids it), and lights
   each object with eight lamps at most, lamps at zero energy included: hide those.
+- A forest of thousands: one quad a tree with its photograph from 8 sides and 2 heights, a full tree only within 45 m
+  (`frost_photo.gd`). At the hand-over each keeps the pixels the other leaves out, measured from the same point, or trees turn
+  to ghosts. Past the shadow map's reach, lay the tree's own picture on the snow as its shadow.
+- White ground shows every fault of the light: a low sun needs a large shadow normal bias, or the shadow map weaves a cloth
+  pattern on the snow; one shadow colour everywhere, close to grey; and overlapping laid shadows must not add up.
+- Before tuning a material, check that nothing lies behind it: "white shards" on the peaks were the valley floor running on below them.
+- Cut cloth by what it follows (its bone weights), not by where it is: a wide coat's hips were taken for its sleeves, and its hem tore.
+- Clothes need room: coats swelled 3 cm off the body looked painted on, 5 cm with a flared hem looks like down.
+- MakeHuman's base mesh and weights (CC0) on our own skeleton (`mh_body.py`) beat every body we modelled.
 
 ## Clips and cards
 

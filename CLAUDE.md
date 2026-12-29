@@ -84,9 +84,10 @@ decisions below are settled unless the owner reopens them.
    memory: check against the original.
 7. Game 5, **Frostpeak Games** (working title, `godot/games/frostpeak/`): playable with speed skating, the ski jump,
    the biathlon sprint and the four-man bobsled (push start, banked curves, brake, crash card), 1-4 players in hot seat, CPU rivals, podium and medal table, and a practice menu for any
-   single event. One continuous camera (`view3d/jump_camera.gd`, flights in `camera_flight.gd`), a TV replay of each
+   single event. Photographic look: `view3d/frost_photo.gd`, `tools/blender/frostpeak_{athletes,dress,crowd,trees}.py` on MakeHuman
+   bodies (`mh_body.py`, needs `MH_SRC`), `tools/frostpeak_mountains.py`, `tools/art_frostpeak_textures.py`. One continuous camera (`view3d/jump_camera.gd`, flights in `camera_flight.gd`), a TV replay of each
    jump (`view3d/replay.gd`). `--event=N` starts a capture at an event, `--practice` at the menu. Open items: the two-man
-   bob, hot dog, figure skating; a steady 60 fps (bob and biathlon run about 55 at 1080p); the opening ceremony; the biathlon scope overlay wants polish.
+   bob, hot dog, figure skating; a steady 60 fps (the GPU takes 15 to 16 ms at 1080p, with peaks at 19); the opening ceremony; the biathlon scope overlay wants polish.
 8. Game 6, **Muddy Boots** (working title, `godot/games/boots/`): playable campaign of three missions; squad
    orders, grenades, rockets, huts, hostages, mines; importer for the original map files (`engine/cf_import.gd`).
    Campaign packs (`packs/`: First Tour, The Long Monsoon) with story cards and a chooser (shared: `core/packs/`,
@@ -214,5 +215,5 @@ decisions below are settled unless the owner reopens them.
    The web build (`tools/build-web.sh`, `play/` on the site) downloads the games of `tools/web-games.txt` the same way;
    check new ones with `tools/test-web.sh <id>` before adding them. `--library-preview` fakes a channel for captures.
 42. **Photographic look** ([docs/photoreal.md](docs/photoreal.md)): Bastion Coast, Brassflow, Crate Keeper, Relic Run, Lantern Links,
-   Tinplate Turbo and Whisker Alley are rebuilt with CC0 scans, baked wear masks and a shared material (`core/art/photo.gd`), with a close-up
+   Tinplate Turbo, Whisker Alley and Frostpeak Games are rebuilt with CC0 scans, baked wear masks and a shared material (`core/art/photo.gd`), with a close-up
    camera at the end of a level. Read that page before giving another game the look. Weakest so far: people and plants.

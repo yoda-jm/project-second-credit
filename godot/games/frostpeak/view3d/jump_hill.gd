@@ -150,8 +150,7 @@ func _terrain() -> void:
 	st.generate_normals()
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
-	var m := ShaderMaterial.new()
-	m.shader = v._snow_mat.shader
+	var m := FrostPhoto.snow({"packed": 0.9})
 	m.set_shader_parameter("shade", Color(0.78, 0.84, 0.95))
 	m.set_shader_parameter("sparkle", 1.4)
 	m.set_shader_parameter("mark_tex", _markings())
@@ -261,13 +260,12 @@ func _inrun() -> void:
 	var a0 := SkiHill.TOP
 	var a1 := SkiHill.INRUN
 	var concrete := Pbr.material("metal", Color(0.62, 0.64, 0.68), 0.35, 0.0, 1.2)
-	var steel := Pbr.material("metal", Color(0.36, 0.4, 0.46), 0.8, 0.8, 0.6)
+	var steel := FrostPhoto.surface("steel", Color(0.45, 0.47, 0.5))
 	var wall := v._flat(Color(0.08, 0.22, 0.55), 0.45)
 	var white := v._flat(Color(0.93, 0.95, 0.98), 0.35)
-	var bed := v._flat(Color(0.88, 0.91, 0.96), 0.25)
-	var ice := v._flat(Color(0.62, 0.74, 0.86), 0.04)
-	ice.metallic_specular = 1.0
-	var lamp := v._flat(Color(1.0, 0.95, 0.82), 0.3, 1.6)
+	var bed := FrostPhoto.snow({"packed": 1.0, "bump_scale": 0.2})
+	var ice := FrostPhoto.ice()
+	var lamp := FrostPhoto.surface("plastic", Color(0.5, 0.51, 0.52))
 	# the deck, the track bed and the two ice grooves the skis ride in
 	_sweep([Vector2(-2.7, -0.08), Vector2(2.7, -0.08), Vector2(2.7, -0.6), Vector2(-2.7, -0.6)] as Array[Vector2], a0, a1, concrete, true)
 	_sweep([Vector2(-WALL + 0.1, -0.03), Vector2(WALL - 0.1, -0.03)] as Array[Vector2], a0, a1, bed)
@@ -279,11 +277,19 @@ func _inrun() -> void:
 		var w1: float = s * (WALL + 0.16)
 		_sweep([Vector2(w0, -0.08), Vector2(w0, 0.78), Vector2(w1, 0.78), Vector2(w1, -0.08)] as Array[Vector2], a0, a1, wall, true)
 		_sweep([Vector2(w0 - s * 0.02, 0.78), Vector2(w0 - s * 0.02, 0.86), Vector2(w1 + s * 0.02, 0.86), Vector2(w1 + s * 0.02, 0.78)] as Array[Vector2], a0, a1, white, true)
-		_sweep([Vector2(w0 - s * 0.01, 0.06), Vector2(w0 - s * 0.01, 0.12)] as Array[Vector2], a0, a1, lamp)
+		# (a thicker foot for the shadow map alone, or sun leaks in under the wall)
+		_sweep([Vector2(w0 + s * 0.06, -0.5), Vector2(w0 + s * 0.06, 0.6), Vector2(w1 + s * 0.45, 0.6), Vector2(w1 + s * 0.45, -0.5)] as Array[Vector2], a0, a1, wall, true).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		# snow swept against the foot of the walls, their panels joined under steel straps
+		_sweep([Vector2(w0 - s * 0.34, -0.035), Vector2(w0 - s * 0.16, 0.0), Vector2(w0 - s * 0.05, 0.07), Vector2(w0 + s * 0.01, 0.13)] as Array[Vector2], a0, a1, bed)
+		var at := a0 + 1.0
+		while at < a1:
+			var strap := v._box(root, inrun_at(at, s * (WALL + 0.08), 0.36), Vector3(0.07, 0.84, 0.19), steel)
+			strap.basis = inrun_basis(at)
+			at += 3.0
 	# two box girders under the deck, and the stair down the left side with its railing
 	for s in [-1.0, 1.0]:
 		_sweep([Vector2(s * 2.35, -0.6), Vector2(s * 2.35, -2.0), Vector2(s * 1.75, -2.0), Vector2(s * 1.75, -0.6)] as Array[Vector2], a0, a1 - 8.0, steel, true, 2.0)
-	_sweep([Vector2(-4.0, -0.4), Vector2(-2.7, -0.4), Vector2(-2.7, -0.55), Vector2(-4.0, -0.55)] as Array[Vector2], a0, a1 - 6.0, steel, true)
+	_sweep([Vector2(-4.0, -0.62), Vector2(-2.7, -0.62), Vector2(-2.7, -0.77), Vector2(-4.0, -0.77)] as Array[Vector2], a0, a1 - 6.0, steel, true)
 	_sweep([Vector2(-4.02, 1.05), Vector2(-3.98, 1.05), Vector2(-3.98, 1.0), Vector2(-4.02, 1.0)] as Array[Vector2], a0, a1 - 6.0, steel, true)
 	var steps: Array[Transform3D] = []
 	var posts: Array[Transform3D] = []
@@ -291,7 +297,7 @@ func _inrun() -> void:
 	var a := a0
 	while a < a1 - 6.0:
 		var th := SkiHill.inrun_angle(a)
-		var p := inrun_at(a, -3.35, -0.4)
+		var p := inrun_at(a, -3.35, -0.62)
 		steps.append(Transform3D(Basis.IDENTITY.scaled(Vector3(0.3, 0.02 + 0.3 * tan(th), 1.3)), p + Vector3(0, 0.15 * tan(th), 0)))
 		a += 0.3 / cos(th)
 	a = a0
@@ -344,7 +350,8 @@ func _inrun() -> void:
 		a += 4.6
 	# the start gate across the track, and the gate numbers on the wall above it
 	var gate := v._scene("start_gate")
-	gate.transform = Transform3D(Basis(Vector3.UP, PI * 0.5), inrun_at(0.0, 0.0, 0.3))
+	gate.transform = Transform3D(Basis(Vector3.UP, PI * 0.5), inrun_at(0.0, 0.0, 0.0))
+	v._texture(gate)
 	root.add_child(gate)
 	for i in 12:
 		var ga := -float(i) * 1.1
@@ -496,6 +503,8 @@ func _slope() -> void:
 			v._box(root, pts[i] + Vector3(0, 4.8, 0), Vector3(0.22, 9.8, 0.22), steel)
 	# distance boards on posts beside the fences: blue every 10 m, the K point red, the hill size green
 	for d in range(50, 141, 10):
+		if d == int(SkiHill.K):
+			continue
 		_distance_board(d, Color(0.95, 0.95, 0.97), Color(0.1, 0.2, 0.6), steel)
 	_distance_board(int(SkiHill.K), Color(0.85, 0.1, 0.12), Color.WHITE, steel, "K")
 	_distance_board(int(SkiHill.HS), Color(0.1, 0.55, 0.25), Color.WHITE, steel, "HS")
@@ -651,8 +660,7 @@ func _arena() -> void:
 		fans.append(Transform3D(Basis(Vector3.UP, -PI * 0.5 + rng.randf_range(-0.5, 0.5)), p))
 	v._crowd(fans, 31, 1.0)
 	# terraces for them: steps of packed snow rising away from the barrier
-	var terrace := ShaderMaterial.new()
-	terrace.shader = v._snow_mat.shader
+	var terrace := FrostPhoto.snow({"packed": 0.6})
 	for k in 6:
 		var dx := 4.0 + k * 3.6
 		var tb := v._box(root, Vector3(OUTRUN_STOP + 30.0 + dx, floor_y + (dx + 2.0) * 0.18 * 0.5, 0), Vector3(3.8, (dx + 2.0) * 0.18, 120.0), terrace)
@@ -730,7 +738,7 @@ func _trees() -> void:
 		if (trees.size() + near.size()) % 13 == 0:
 			rocks.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.8, 2.2)), p + Vector3(3.0, -0.3, 0)))
 	v._into = root
-	v._forest(trees, 8, false)
+	v._forest(trees, 8, false, 1400.0, terrain_y)
 	v._forest(near, 9, true)
-	v._forest_far(far)
+	v._forest_far(far, terrain_y)
 	v._multi("boulder", rocks)
