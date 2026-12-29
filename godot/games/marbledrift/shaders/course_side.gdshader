@@ -35,13 +35,13 @@ void fragment() {
 		// plies of uneven thickness, none quite straight
 		float run = a + wn.x * 37.0;
 		float wav = (texture(t_detail, vec2(run * 0.021, 0.37)).b - 0.4) * 0.03 + sin(run * 0.31) * 0.006;
-		float y = (d - 0.16 + wav) / 0.088;
+		float y = (d - 0.16 + wav) / 0.15;
 		float i = floor(y);
 		float at = y - i;
 		float cut = 0.5 + (hash2(vec2(i, 3.1)).x - 0.5) * 0.45;       // each pair shares its room unevenly
 		float odd = step(cut, at);
 		float f = odd < 0.5 ? at / cut : (at - cut) / (1.0 - cut);
-		float thick = 0.088 * (odd < 0.5 ? cut : 1.0 - cut);
+		float thick = 0.15 * (odd < 0.5 ? cut : 1.0 - cut);
 		vec2 h = hash2(vec2(i * 2.0 + odd, floor(wn.x * 2.0 + 5.0)));
 		vec3 g = LIN(texture(t_pale, odd < 0.5 ? vec2(run * 0.33 + h.x * 5.0, d * 0.9 + h.y) : vec2(d * 1.1 + h.y, run * 1.9 + h.x)).rgb);
 		g = max(vec3(0.76, 0.65, 0.48) + (g - vec3(0.76, 0.65, 0.48)) * 2.4, vec3(0.1));

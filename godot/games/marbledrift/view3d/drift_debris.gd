@@ -37,6 +37,9 @@ func _pool(kind: String, count: int) -> Dictionary:
 		m.vertex_color_is_srgb = true
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		m.roughness = 0.8
+		m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER      # none right in front of the lens
+		m.distance_fade_min_distance = 1.2
+		m.distance_fade_max_distance = 1.7
 		mi.material_override = m
 	mm.instance_count = count
 	for i in count:

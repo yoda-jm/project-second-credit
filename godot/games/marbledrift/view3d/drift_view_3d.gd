@@ -8,7 +8,7 @@ extends Node3D
 ## to rest in slow motion under the arch.
 
 const D = preload("res://games/marbledrift/engine/drift_engine.gd")
-const SLAB := 1.6             ## how deep the course is
+const SLAB := 1.15            ## how deep the course is
 const PANE := 0.22            ## how thick its glass is
 const YAW := deg_to_rad(45.0)
 const PITCH := deg_to_rad(48.0)
@@ -240,7 +240,7 @@ func _build_props(c: DriftCourse) -> void:
 		var perp := Vector2(-dir.y, dir.x)
 		var ring := MeshInstance3D.new()
 		ring.mesh = _ring_mesh(c, r)
-		var rm: ShaderMaterial = DriftPhoto.photo().material("brass_fit")
+		var rm: ShaderMaterial = DriftPhoto.photo().material("brass_ring")
 		ring.material_override = rm
 		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_stage.add_child(ring)
@@ -519,8 +519,8 @@ func _place_camera(delta: float, snap := false) -> void:
 	camera.position = _cam_pos + j
 	camera.look_at(_cam_look, Vector3.UP)
 	camera.fov = 40.0
-	_lens.dof_blur_far_distance = dist + 5.0
-	_lens.dof_blur_far_transition = 18.0
+	_lens.dof_blur_far_distance = dist + 7.5
+	_lens.dof_blur_far_transition = 16.0
 	_lens.dof_blur_near_enabled = false
 	_lens.dof_blur_amount = 0.055
 
@@ -544,6 +544,6 @@ func _finale_camera() -> void:
 	_lens.dof_blur_far_distance = lerpf(22.0, d + 0.2, k)
 	_lens.dof_blur_far_transition = lerpf(20.0, 3.2, k)
 	_lens.dof_blur_near_enabled = k > 0.6
-	_lens.dof_blur_near_distance = d * 0.62
-	_lens.dof_blur_near_transition = d * 0.35
+	_lens.dof_blur_near_distance = d * 0.82
+	_lens.dof_blur_near_transition = d * 0.4
 	_lens.dof_blur_amount = lerpf(0.055, 0.09, k)

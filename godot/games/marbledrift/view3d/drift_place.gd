@@ -9,29 +9,30 @@ const M := "res://games/marbledrift/art/models/"
 const GROUND := -9.0          ## how far below the course's lowest level the ground lies
 const KEY_AZ := 250.0         ## where the main light comes from: behind and to the side of what the camera sees
 
-## az, el: where the photograph's own main light stands; the surroundings are turned to bring it to KEY_AZ
+## az: where the photograph's own main light stands; el: its height here, raised a little so that the course's shadow falls in
+## view. The surroundings are turned to bring it to KEY_AZ
 const PLACES := [
-	{"name": "workshop", "hdr": "workshop", "az": 163.0, "el": 52.0, "env_energy": 1.0, "sun": Color(1.0, 0.93, 0.82), "sun_energy": 1.9, "amb": Color(0.62, 0.58, 0.55),
+	{"name": "workshop", "hdr": "workshop", "az": 163.0, "el": 66.0, "env_energy": 1.0, "sun": Color(1.0, 0.93, 0.82), "sun_energy": 1.9, "amb": Color(0.62, 0.58, 0.55),
 		"pale": Color(0.97, 0.9, 0.8), "dark": Color(0.62, 0.42, 0.29), "glass_col": Color(0.62, 0.86, 1.0),
 		"ground": {"scan": "bench", "mean": Color(0.5, 0.33, 0.18), "scale": 0.0155, "tint": Color(0.8, 0.78, 0.74), "contrast": 1.1, "saturation": 0.8, "bump": 1.4, "rough_lo": 0.45, "rough_hi": 0.85, "scratches": 0.8, "detail_scale": 0.03},
 		"things": [["plane", 1], ["saw", 1], ["mallet", 1, "flat"], ["tape", 1], ["drill", 1, "flat"], ["screwdriver", 2, "flat"], ["shaving_0", 22], ["shaving_1", 34], ["shaving_2", 22]]},
-	{"name": "salon", "hdr": "salon", "az": 227.0, "el": 40.0, "env_energy": 0.75, "sun": Color(1.0, 0.95, 0.88), "sun_energy": 1.7, "amb": Color(0.85, 0.75, 0.62),
+	{"name": "salon", "hdr": "salon", "az": 227.0, "el": 60.0, "env_energy": 0.75, "sun": Color(1.0, 0.95, 0.88), "sun_energy": 1.7, "amb": Color(0.85, 0.75, 0.62),
 		"pale": Color(0.97, 0.9, 0.8), "dark": Color(0.3, 0.42, 0.62), "glass_col": Color(0.65, 1.0, 0.8),
 		"ground": {"scan": "parquet", "mean": Color(0.572, 0.439, 0.302), "scale": 0.0115, "tint": Color(0.72, 0.6, 0.48), "rough_lo": 0.25, "rough_hi": 0.55, "scratches": 0.5, "detail_scale": 0.03, "coat": 0.4, "coat_rough": 0.2},
 		"things": [["tea", 1], ["chess", 1], ["duck", 1], ["clock", 1], ["sungka", 1], ["spectacles", 1], ["watch", 1, "flat"]]},
-	{"name": "garden", "hdr": "garden", "az": 216.0, "el": 42.0, "env_energy": 0.8, "sun": Color(1.0, 0.95, 0.86), "sun_energy": 2.6, "amb": Color(0.66, 0.72, 0.8),
+	{"name": "garden", "hdr": "garden", "az": 216.0, "el": 58.0, "env_energy": 0.8, "sun": Color(1.0, 0.95, 0.86), "sun_energy": 2.6, "amb": Color(0.66, 0.72, 0.8),
 		"pale": Color(0.97, 0.9, 0.8), "dark": Color(0.36, 0.5, 0.3), "glass_col": Color(1.0, 0.86, 0.6),
 		"ground": {"scan": "stone", "mean": Color(0.467, 0.399, 0.285), "scale": 0.0105, "bump": 1.5, "tint": Color(0.95, 0.95, 0.98), "saturation": 0.8, "rough_lo": 0.7, "rough_hi": 1.0, "specular": 0.3},
 		"things": [["potted", 2], ["pot", 2], ["watering", 1], ["gnome", 1], ["trowel", 1], ["gloves", 1], ["apple", 5], ["stone", 6], ["bark", 1]]},
-	{"name": "bar", "hdr": "bar", "az": 298.0, "el": 48.0, "env_energy": 0.5, "sun": Color(1.0, 0.86, 0.68), "sun_energy": 1.6, "amb": Color(0.85, 0.68, 0.5),
+	{"name": "bar", "hdr": "bar", "az": 298.0, "el": 64.0, "env_energy": 0.5, "sun": Color(1.0, 0.86, 0.68), "sun_energy": 1.6, "amb": Color(0.85, 0.68, 0.5),
 		"pale": Color(0.98, 0.9, 0.78), "dark": Color(0.55, 0.13, 0.09), "glass_col": Color(1.0, 0.55, 0.45),
 		"ground": {"scan": "bar", "mean": Color(0.243, 0.099, 0.041), "scale": 0.1, "tint": Color(1.2, 1.3, 1.35), "contrast": 0.8, "saturation": 0.75, "rough_lo": 0.3, "rough_hi": 0.55, "scratches": 0.7, "detail_scale": 0.05, "coat": 0.25, "coat_rough": 0.2},
 		"things": [["goblets", 2], ["lemon", 4], ["lighter", 1], ["candle", 1], ["watch", 1, "flat"], ["bowl", 1]]},
-	{"name": "foundry", "hdr": "foundry", "az": 79.0, "el": 50.0, "env_energy": 0.8, "sun": Color(0.93, 0.96, 1.0), "sun_energy": 1.7, "amb": Color(0.7, 0.71, 0.72),
+	{"name": "foundry", "hdr": "foundry", "az": 79.0, "el": 66.0, "env_energy": 0.8, "sun": Color(0.93, 0.96, 1.0), "sun_energy": 1.7, "amb": Color(0.7, 0.71, 0.72),
 		"pale": Color(0.95, 0.9, 0.82), "dark": Color(0.2, 0.19, 0.19), "glass_col": Color(1.0, 0.8, 0.4),
 		"ground": {"scan": "plate", "mean": Color(0.334, 0.283, 0.243), "scale": 0.02, "tint": Color(0.95, 0.95, 0.96), "metallic": 0.55, "rough_lo": 0.35, "rough_hi": 0.8, "scratches": 0.9, "detail_scale": 0.03},
 		"things": [["wrench", 1, "flat"], ["spanner", 2], ["vice", 1], ["pipe_wrench", 1, "flat"], ["hammer", 1, "flat"], ["oil", 1], ["screwdriver", 1, "flat"], ["hexnut", 34]]},
-	{"name": "winter", "hdr": "winter", "az": 251.0, "el": 32.0, "env_energy": 0.42, "sun": Color(0.62, 0.74, 1.0), "sun_energy": 0.8, "amb": Color(0.62, 0.76, 1.0),
+	{"name": "winter", "hdr": "winter", "az": 251.0, "el": 50.0, "env_energy": 0.42, "sun": Color(0.62, 0.74, 1.0), "sun_energy": 0.8, "amb": Color(0.62, 0.76, 1.0),
 		"pale": Color(0.95, 0.92, 0.88), "dark": Color(0.2, 0.36, 0.42), "glass_col": Color(0.75, 0.8, 1.0),
 		"ground": {"scan": "snow", "mean": Color(0.614, 0.606, 0.585), "scale": 0.014, "tint": Color(1.2, 1.22, 1.26), "saturation": 0.4, "contrast": 0.75, "rough_lo": 0.6, "rough_hi": 0.95, "bump": 1.3},
 		"things": [["lantern", 3], ["branches", 1], ["bucket", 1], ["stone", 6], ["bark", 1], ["shaving_0", 0]]},
@@ -78,8 +79,8 @@ func light(sun: DirectionalLight3D) -> void:
 	sun.shadow_bias = 0.06
 	sun.shadow_normal_bias = 1.3
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_split_1 = 0.35
-	sun.directional_shadow_max_distance = 62.0
+	sun.directional_shadow_split_1 = 0.42
+	sun.directional_shadow_max_distance = 95.0
 
 
 func build(theme: int, c: DriftCourse) -> void:
@@ -125,7 +126,7 @@ func _shade(c: DriftCourse) -> void:
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.albedo_texture = ImageTexture.create_from_image(img)
-	m.albedo_color = Color(1, 1, 1, 0.62)
+	m.albedo_color = Color(1, 1, 1, 0.8)
 	var q := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(w, h)
@@ -179,7 +180,7 @@ func _posts(c: DriftCourse) -> void:
 		for z in range(int(t.z) - 1, int(t.z) + 1):       # a slope: the corbel meets the lowest side
 			for x in range(int(t.x) - 1, int(t.x) + 1):
 				low = minf(low, minf(minf(c.vertex(x, z), c.vertex(x + 1, z)), minf(c.vertex(x, z + 1), c.vertex(x + 1, z + 1))))
-		var y := minf(t.y, low + 0.35) - 1.6
+		var y := minf(t.y, low + 0.35) - 1.15
 		var h := _model("post_head")
 		h.position = Vector3(t.x, y + 0.02, t.z)
 		add_child(h)

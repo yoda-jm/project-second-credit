@@ -26,6 +26,7 @@ const KINDS := {
 	"dowel_c": {"scan": "oak", "mean": OAK, "tint": Color(1.25, 1.12, 0.92), "contrast": 1.2, "world": true, "scale": 0.33, "edge": 0.0, "dirt": 0.0, "contact": 0.0},
 	"brass_fit": {"scan": "iron", "mean": IRON, "metallic": 1.0, "scale": 1.5, "tint": Color(1.55, 1.2, 0.6), "contrast": 0.7, "rough_lo": 0.16, "rough_hi": 0.5, "bump": 0.3, "edge": 0.5,
 		"edge_col": Color(0.95, 0.76, 0.42), "edge_rough": 0.18, "dirt": 1.0, "dirt_col": Color(0.07, 0.045, 0.02), "tarnish": 0.4, "tarnish_col": Color(0.4, 0.3, 0.18), "scratches": 0.5, "fingers": 0.4, "detail_scale": 1.6},
+	"brass_ring": {"scan": "iron", "mean": IRON, "metallic": 0.6, "scale": 1.5, "tint": Color(0.95, 0.68, 0.3), "contrast": 0.8, "rough_lo": 0.5, "rough_hi": 0.75, "bump": 0.3, "edge": 0.0, "dirt": 0.0, "specular": 0.2},
 	"steel_spring": {"scan": "iron", "mean": IRON, "metallic": 1.0, "scale": 2.0, "tint": Color(1.5, 1.5, 1.52), "contrast": 0.6, "rough_lo": 0.2, "rough_hi": 0.45, "bump": 0.3, "edge": 0.3, "dirt": 0.9},
 	"steel_nut": {"scan": "iron", "mean": IRON, "metallic": 1.0, "scale": 1.2, "tint": Color(1.2, 1.2, 1.2), "contrast": 1.0, "rough_lo": 0.22, "rough_hi": 0.6, "bump": 0.5, "edge": 0.6, "edge_col": Color(0.8, 0.79, 0.77),
 		"edge_rough": 0.25, "dirt": 1.0, "dirt_col": Color(0.08, 0.05, 0.03), "tarnish": 0.4, "scratches": 0.6},

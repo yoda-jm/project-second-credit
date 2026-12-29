@@ -76,7 +76,7 @@ void fragment() {
 			vec2 qc = floor(q);
 			par = mod(qc.x + qc.y, 2.0);
 			col = veneer(p * 1.0, qc, par);
-			col = par < 0.5 ? col * 1.05 : col * vec3(0.16, 0.13, 0.12);
+			col = par < 0.5 ? col * 1.05 : col * vec3(0.24, 0.20, 0.18);
 			vec2 e = min(q - qc, 1.0 - (q - qc));
 			gap = line(min(e.x, e.y) * 0.25, 0.004, px) * 0.8;
 			tilt = (hash2(qc) - 0.5) * 0.014;

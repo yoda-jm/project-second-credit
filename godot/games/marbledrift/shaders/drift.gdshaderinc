@@ -57,7 +57,7 @@ vec3 veneer(vec2 p, vec2 cell, float par) {
 		float fig = LIN(texture(t_dark, q * vec2(0.8, 0.5) + 0.3).rgb).g;                          // the figure in the maple
 		c *= mix(1.0, clamp(0.55 + fig * 2.1, 0.7, 1.1), 0.5);
 	} else {
-		c = LIN(texture(t_dark, q).rgb) * LIN(dark);
+		c = (LIN(texture(t_dark, q * 1.7).rgb) + 0.012) * LIN(dark);
 	}
 	return c * mix(0.66, 1.1, h.y) * mix(vec3(1.03, 0.98, 0.9), vec3(1.0, 1.0, 1.0), h.x);
 }
@@ -72,7 +72,7 @@ vec4 seen_course(vec2 p) {
 	if (k == 4) {                                                 // the small chequer of the goal
 		vec2 q = floor(p * 4.0);
 		par = mod(q.x + q.y, 2.0);
-		a = veneer(p, q, par) * (par < 0.5 ? vec3(1.05) : vec3(0.16, 0.13, 0.12));
+		a = veneer(p, q, par) * (par < 0.5 ? vec3(1.05) : vec3(0.24, 0.20, 0.18));
 	}
 	if (k == 6) { a = vec3(0.3, 0.13, 0.04); }
 	if (k == 3) { a = vec3(0.05, 0.3, 0.03); }
@@ -85,7 +85,7 @@ vec2 ball_light(vec3 w) {
 	for (int i = 0; i < 4; i++) {
 		if (balls[i].w < 0.5) { continue; }
 		vec3 d = balls[i].xyz - w;
-		float under = (exp(-dot(d.xz, d.xz) * 14.0) * 0.8 + exp(-dot(d.xz, d.xz) * 160.0)) * smoothstep(1.2, 0.2, d.y);  // where it touches
+		float under = (exp(-dot(d.xz, d.xz) * 9.0) * 0.75 + exp(-dot(d.xz, d.xz) * 120.0)) * smoothstep(1.2, 0.2, d.y);  // where it touches
 		sh *= 1.0 - min(under * 1.2, 0.95);
 		float t = dot(d, sun_dir);
 		if (t <= 0.0) { continue; }
@@ -121,7 +121,7 @@ vec4 ball_mirror(vec3 w, vec3 r) {
 		if (a > 0.0) {
 			vec3 n = normalize(r * t - d);
 			vec3 c = env(reflect(r, n), 4.0);
-			c = balls[i].w < 1.5 ? mix(LIN(glass_col) * amb_col * 0.8, c, 0.25) : c * 0.45;
+			c = balls[i].w < 1.5 ? mix(vec3(dot(amb_col, vec3(0.33))) * 0.3, c, 0.2) : c * 0.45;
 			return vec4(c, a);
 		}
 	}
