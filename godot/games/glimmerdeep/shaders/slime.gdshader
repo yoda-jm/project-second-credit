@@ -1,5 +1,14 @@
 shader_type spatial;
 render_mode cull_back;
+// The Compatibility renderer hands colours over as they are on the screen, not as light: there they are turned into light
+// on the way in and back on the way out.
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+#define LIN(c) pow(max(c, vec3(0.0)), vec3(2.2))
+#define OUT(c) pow(max(c, vec3(0.0)), vec3(0.4545))
+#else
+#define LIN(c) (c)
+#define OUT(c) (c)
+#endif
 // The amoeba: one wet, breathing body wherever the map's B channel says it lives, cells flowing into each other.
 uniform sampler2D t_map : filter_linear, repeat_disable;
 uniform vec2 map_size = vec2(64.0, 40.0);
@@ -56,10 +65,10 @@ void fragment() {
 	float bub = texture(t_cloud, wp.xy * 6.0 + vec2(0.0, -TIME * 0.03)).r;       // small bubbles held in it
 	c += vec3(0.05, 0.06, 0.02) * smoothstep(0.72, 0.8, bub);
 	c = mix(c, vec3(0.05, 0.065, 0.02), 0.6 * smoothstep(0.4, 0.13, occ));          // thin at the rim: the ground shows
-	ALBEDO = c;
+	ALBEDO = OUT(c);
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(b - 0.5, a - 0.5, 0.0, 0.0)).xyz * 0.12);
 	ROUGHNESS = 0.26 + 0.3 * b;
 	SPECULAR = 0.3 * smoothstep(0.13, 0.4, occ);
-	EMISSION = vec3(0.03, 0.065, 0.006) * (0.08 + 0.5 * thick * a + 0.25 * f) * (0.8 + 0.2 * sin(TIME * 2.0 + wp.x));
-	BACKLIGHT = vec3(0.05, 0.1, 0.01);
+	EMISSION = OUT(vec3(0.03, 0.065, 0.006) * (0.08 + 0.5 * thick * a + 0.25 * f) * (0.8 + 0.2 * sin(TIME * 2.0 + wp.x)));
+	BACKLIGHT = OUT(vec3(0.05, 0.1, 0.01));
 }

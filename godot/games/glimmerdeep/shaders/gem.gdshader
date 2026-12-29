@@ -1,5 +1,14 @@
 shader_type spatial;
 render_mode unshaded, cull_back, shadows_disabled;
+// The Compatibility renderer hands colours over as they are on the screen, not as light: there they are turned into light
+// on the way in and back on the way out.
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+#define LIN(c) pow(max(c, vec3(0.0)), vec3(2.2))
+#define OUT(c) pow(max(c, vec3(0.0)), vec3(0.4545))
+#else
+#define LIN(c) (c)
+#define OUT(c) (c)
+#endif
 // A cut diamond, followed ray by ray: light enters by the facet we look at, bounces inside off the 57 facets of a round
 // brilliant and leaves for the photographed surroundings, split into its colours. The facets are those of the model
 // (tools/blender/glimmerdeep_models.py, gem()): girdle radius 1, table up.
@@ -70,8 +79,8 @@ vec3 sky(vec3 d, vec3 lamp) {
 	vec2 uv = vec2(atan(w.x, -w.z) / 6.2831853 + 0.5, acos(clamp(w.y, -1.0, 1.0)) / 3.14159265);
 	vec3 c = textureLod(t_env, uv, 0.0).rgb;
 	c = min(c, vec3(9.0));
-	c += key_col * (smoothstep(0.95, 0.985, dot(w, key_dir)) * 6.0 + smoothstep(0.7, 0.97, dot(w, key_dir)) * 0.3);
-	c += lamp_col * smoothstep(0.965, 0.992, dot(w, normalize(lamp + 1e-4))) * 11.0 / (1.0 + dot(lamp, lamp) * 0.12);
+	c += LIN(key_col) * (smoothstep(0.95, 0.985, dot(w, key_dir)) * 6.0 + smoothstep(0.7, 0.97, dot(w, key_dir)) * 0.3);
+	c += LIN(lamp_col) * smoothstep(0.965, 0.992, dot(w, normalize(lamp + 1e-4))) * 11.0 / (1.0 + dot(lamp, lamp) * 0.12);
 	return c;
 }
 
@@ -83,10 +92,10 @@ void fragment() {
 	vec3 lamp = lamp_pos - centre;
 	float c0 = clamp(-dot(n, d), 0.0, 1.0);
 	float fr = 0.172 + 0.6 * pow(1.0 - c0, 5.0);
-	vec3 col = min(sky(reflect(d, n), lamp), vec3(2.5)) * fr * mirror * mix(vec3(1.0), body * 1.1, 0.75);
+	vec3 col = min(sky(reflect(d, n), lamp), vec3(2.5)) * fr * mirror * mix(vec3(1.0), LIN(body) * 1.1, 0.75);
 	vec3 left = vec3(1.0 - fr);
 	d = refract(d, n, 1.0 / IOR);
-	vec3 absorb = -log(max(body * inst.rgb, vec3(0.02)));
+	vec3 absorb = -log(max(LIN(body) * inst.rgb, vec3(0.02)));
 	for (int i = 0; i < bounces; i++) {
 		vec3 f;
 		float t = skin(o, d, f);
@@ -108,5 +117,5 @@ void fragment() {
 		if (max(left.r, max(left.g, left.b)) < 0.02) { break; }
 	}
 	col += left * vec3(0.05, 0.08, 0.09);
-	ALBEDO = min(col * light * inst.a, vec3(14.0));
+	ALBEDO = OUT(min(col * light * inst.a, vec3(14.0)));
 }

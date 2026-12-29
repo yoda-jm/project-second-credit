@@ -1,5 +1,14 @@
 shader_type spatial;
 render_mode cull_disabled, depth_prepass_alpha, alpha_to_coverage;
+// The Compatibility renderer hands colours over as they are on the screen, not as light: there they are turned into light
+// on the way in and back on the way out.
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+#define LIN(c) pow(max(c, vec3(0.0)), vec3(2.2))
+#define OUT(c) pow(max(c, vec3(0.0)), vec3(0.4545))
+#else
+#define LIN(c) (c)
+#define OUT(c) (c)
+#endif
 // Beard and hair in layers (UV2.y: 0 at the skin, 1 at the tips): each keeps fewer and thinner hairs than the one below,
 // and they thin out toward the cheek (UV2.x: 0 at the edge).
 uniform vec3 dark : source_color = vec3(0.2, 0.15, 0.115);
@@ -27,10 +36,15 @@ void fragment() {
 	keep = mix(keep, smoothstep(0.0, 0.9, edge + (s.x - 0.5) * 0.25) * mix(0.55, 1.0, edge) * mix(1.0, 0.45, layer), far);
 	s.y = mix(s.y, 0.5, far * 0.7);
 	float shade = mix(0.45, 1.25, layer);
-	ALBEDO = mix(dark, pale, s.y * s.y * 0.8) * shade;
+	ALBEDO = OUT(mix(LIN(dark), LIN(pale), s.y * s.y * 0.8) * shade);
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	ALPHA = keep;
+	ALPHA_SCISSOR_THRESHOLD = 0.4;      // (each lamp is added there without regard to alpha: soft hairs turn white)
+#else
 	ALPHA = keep;
 	ALPHA_ANTIALIASING_EDGE = 0.3;
 	ALPHA_TEXTURE_COORDINATE = vec2(ang * 260.0, p.y * 60.0);
+#endif
 	NORMAL = normalize(NORMAL + vec3((s.y - 0.5) * 0.7, 0.0, 0.0));
 	ROUGHNESS = 0.55;
 	SPECULAR = 0.25;

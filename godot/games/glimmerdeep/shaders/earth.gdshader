@@ -1,4 +1,13 @@
 shader_type spatial;
+// The Compatibility renderer hands colours over as they are on the screen, not as light: there they are turned into light
+// on the way in and back on the way out.
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+#define LIN(c) pow(max(c, vec3(0.0)), vec3(2.2))
+#define OUT(c) pow(max(c, vec3(0.0)), vec3(0.4545))
+#else
+#define LIN(c) (c)
+#define OUT(c) (c)
+#endif
 // The cave's earth as one unbroken surface: a fine sheet pushed forward where there is soil and back to the rock wall
 // where it has been dug, read from a small map (one texel a cell: R soil, G the rock around the cave). Cells melt into
 // each other, tunnels get rough round edges, and digging is only a texel fading. Scans: soil, grit, rock (CC0).
@@ -76,13 +85,13 @@ void fragment() {
 	float bed = texture(t_cloud, vec2(wp.x * 0.012 + 0.3, wp.y * 0.11 + cl * 0.06)).r;   // the layers it was laid in
 	float bedrock = texture(t_map, (vec2(wp.x, -wp.y) - map_from + 0.5) / map_size).g;
 
-	vec3 soil = texture(t_soil, uf).rgb;
+	vec3 soil = LIN(texture(t_soil, uf).rgb);
 	vec3 soil_n = texture(t_soil_n, uf).rgb * 2.0 - 1.0;
-	vec3 g = texture(t_grit, wp.xy * 0.33 + 0.21).rgb;
+	vec3 g = LIN(texture(t_grit, wp.xy * 0.33 + 0.21).rgb);
 	vec3 g_n = texture(t_grit_n, wp.xy * 0.33 + 0.21).rgb * 2.0 - 1.0;
-	vec3 r = texture(t_rock, wp.xy * 0.13).rgb;
+	vec3 r = LIN(texture(t_rock, wp.xy * 0.13).rgb);
 	vec3 r_n = texture(t_rock_n, wp.xy * 0.13).rgb * 2.0 - 1.0;
-	vec3 s = textureGrad(t_soil, us, dx * 0.42, dy * 0.42).rgb;
+	vec3 s = LIN(textureGrad(t_soil, us, dx * 0.42, dy * 0.42).rgb);
 	vec3 s_n = textureGrad(t_soil_n, us, dx * 0.42, dy * 0.42).rgb * 2.0 - 1.0;
 
 	// everything brought to the same middle brightness, then given the cave's colours
@@ -92,19 +101,19 @@ void fragment() {
 	vec3 r1 = r / vec3(0.24, 0.16, 0.1);
 	soil = mix(vec3(dot(soil, vec3(0.34, 0.36, 0.3))), soil, 0.6);
 	s = mix(vec3(dot(s, vec3(0.34, 0.36, 0.3))), s, 0.75);
-	vec3 sg = textureGrad(t_grit, us * 1.6, dx * 0.67, dy * 0.67).rgb / vec3(0.13, 0.11, 0.08);
+	vec3 sg = LIN(textureGrad(t_grit, us * 1.6, dx * 0.67, dy * 0.67).rgb) / vec3(0.13, 0.11, 0.08);
 	s = mix(s, sg, smoothstep(0.42, 0.62, texture(t_cloud, us * 0.8 + 0.4).r) * 0.75);      // stones stick out of the cut
 	s *= 0.55 + 0.9 * texture(t_cloud, us * 2.3).r;      // torn by the spade: lumps and hollows
 	float stony = smoothstep(0.62 - grit * 0.45, 0.8 - grit * 0.3, bed * 0.3 + cf * 0.42 + cl * 0.42);
-	vec3 front = mix(soil * soil_tint, g1 * mix(soil_tint, vec3(0.26, 0.24, 0.22), 0.45), stony);
+	vec3 front = mix(soil * LIN(soil_tint), g1 * mix(LIN(soil_tint), vec3(0.26, 0.24, 0.22), 0.45), stony);
 	vec3 front_n = mix(soil_n * vec3(1.5, 1.5, 1.0), g_n * vec3(1.3, 1.3, 1.0), stony);
 	front *= mix(0.72, 1.15, bed) * mix(0.66, 1.25, cl);
-	vec3 rock = r1 * rock_tint * mix(0.75, 1.2, cl);
+	vec3 rock = r1 * LIN(rock_tint) * mix(0.75, 1.2, cl);
 	float back = 1.0 - smoothstep(0.12, 0.5, v_front);
 	float hard = max(back, bedrock);
 	front = mix(front, mix(rock, front * 0.75, 0.3 * (1.0 - bedrock)), hard);
 	front_n = mix(front_n, r_n * vec3(1.5, 1.5, 1.0), hard);
-	vec3 wall = s * soil_tint * mix(0.6, 1.0, bed);
+	vec3 wall = s * LIN(soil_tint) * mix(0.6, 1.0, bed);
 	vec3 col = mix(wall * 0.85, front, w);
 
 	vec3 nn = n;
@@ -117,7 +126,7 @@ void fragment() {
 	float shut = mix(1.0, 0.28 + 0.72 * smoothstep(0.42, 0.0, v_occ), back * (1.0 - bedrock));
 	float wet = damp * smoothstep(0.45, 0.7, cf * 0.5 + (1.0 - bed) * 0.6);
 	col *= mix(1.0, 0.62, wet);
-	ALBEDO = col;
+	ALBEDO = OUT(col);
 	AO = shut;
 	AO_LIGHT_AFFECT = 0.85;
 	ROUGHNESS = mix(0.95, 0.45, wet);

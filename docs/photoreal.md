@@ -49,7 +49,8 @@ the script that gives them their scanned surfaces; the launcher loads them on a 
 
 - 16.6 ms a frame at 1080p on the development GPU (`godot/tools/perf/perf_probe.tscn`), about 40 MB a pack.
 - Signs of play come first: an oil slick or a goal must be seen at a glance, even if a real one would not be.
-- Check the Compatibility renderer too: the web build uses it.
+- Check the Compatibility renderer too: the web build uses it. It hands colours over as they show on screen, not as light: a shader
+  that divides or multiplies by constants needs the `LIN` and `OUT` macros of the Glimmerdeep shaders, or it comes out washed or black.
 
 ## Learned on the way
 
