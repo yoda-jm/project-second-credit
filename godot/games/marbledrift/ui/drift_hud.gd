@@ -64,7 +64,7 @@ func _draw() -> void:
 	elif e.phase == DriftEngine.Phase.FINISHED:
 		var last := game.index + 1 >= game.courses.size()
 		HudKit.banner(self, vp, vp.y * 0.36, "ALL COURSES DONE!" if last else "GOAL!",
-			"%d SECONDS CARRY OVER" % int(e.clock), HudKit.GOLD, clampf((3.0 - e.phase_t) * 3.0, 0.0, 1.0))
+			"%d SECONDS CARRY OVER" % int(e.clock), HudKit.GOLD, clampf((5.5 - e.phase_t) * 3.0, 0.0, 1.0) * clampf((e.phase_t - 2.9) * 2.0, 0.0, 1.0))
 	elif e.phase == DriftEngine.Phase.OVER or game.over:
 		HudKit.banner(self, vp, vp.y * 0.42, "TIME UP" if not game.won else "WELL ROLLED!",
 			"PRESS ENTER" if not game.demo else "", HudKit.BAD if not game.won else HudKit.GOLD, 1.0)

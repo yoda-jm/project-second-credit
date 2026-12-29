@@ -1,0 +1,232 @@
+class_name DriftPlace
+extends Node3D
+## Where a course stands: six real places, one a theme (a workshop, a drawing room, a garden terrace, a bar at night, a
+## foundry, a snowy park at dusk). The course is a toy, one cell 27 mm across, on posts above the bench, the parquet or the
+## snow, among scanned things of their true size. Which thing lies where is drawn by lot (seeded by the course), never
+## through the course nor between it and the camera.
+
+const M := "res://games/marbledrift/art/models/"
+const GROUND := -9.0          ## how far below the course's lowest level the ground lies
+const KEY_AZ := 250.0         ## where the main light comes from: behind and to the side of what the camera sees
+
+## az, el: where the photograph's own main light stands; the surroundings are turned to bring it to KEY_AZ
+const PLACES := [
+	{"name": "workshop", "hdr": "workshop", "az": 178.0, "el": 50.0, "env_energy": 1.0, "sun": Color(1.0, 0.93, 0.82), "sun_energy": 1.9, "amb": Color(0.62, 0.58, 0.55),
+		"pale": Color(0.97, 0.9, 0.8), "dark": Color(0.62, 0.42, 0.29), "glass_col": Color(0.62, 0.86, 1.0),
+		"ground": {"scan": "bench", "mean": Color(0.327, 0.186, 0.084), "scale": 0.04, "tint": Color(0.95, 0.9, 0.82), "contrast": 1.2, "rough_lo": 0.45, "rough_hi": 0.85, "scratches": 0.8, "detail_scale": 0.03},
+		"things": [["plane", 1], ["saw", 1], ["mallet", 1, "flat"], ["tape", 1], ["drill", 1, "flat"], ["screwdriver", 2, "flat"], ["shaving_0", 14], ["shaving_1", 18], ["shaving_2", 12]]},
+	{"name": "salon", "hdr": "salon", "az": 227.0, "el": 40.0, "env_energy": 0.75, "sun": Color(1.0, 0.95, 0.88), "sun_energy": 1.7, "amb": Color(0.85, 0.75, 0.62),
+		"pale": Color(0.97, 0.9, 0.8), "dark": Color(0.3, 0.42, 0.62), "glass_col": Color(0.65, 1.0, 0.8),
+		"ground": {"scan": "parquet", "mean": Color(0.572, 0.439, 0.302), "scale": 0.018, "tint": Color(0.72, 0.6, 0.48), "rough_lo": 0.25, "rough_hi": 0.55, "scratches": 0.5, "detail_scale": 0.03, "coat": 0.4, "coat_rough": 0.2},
+		"things": [["tea", 1], ["chess", 1], ["duck", 1], ["clock", 1], ["sungka", 1], ["spectacles", 1], ["watch", 1, "flat"]]},
+	{"name": "garden", "hdr": "garden", "az": 216.0, "el": 42.0, "env_energy": 0.8, "sun": Color(1.0, 0.95, 0.86), "sun_energy": 2.6, "amb": Color(0.66, 0.72, 0.8),
+		"pale": Color(0.97, 0.9, 0.8), "dark": Color(0.36, 0.5, 0.3), "glass_col": Color(1.0, 0.86, 0.6),
+		"ground": {"scan": "stone", "mean": Color(0.467, 0.399, 0.285), "scale": 0.016, "tint": Color(0.95, 0.95, 0.98), "saturation": 0.8, "rough_lo": 0.7, "rough_hi": 1.0, "specular": 0.3},
+		"things": [["fern", 2], ["pot", 3], ["watering", 1], ["gnome", 1], ["trowel", 1], ["gloves", 1], ["apple", 5], ["stone", 6], ["bark", 1]]},
+	{"name": "bar", "hdr": "bar", "az": 298.0, "el": 48.0, "env_energy": 0.42, "sun": Color(1.0, 0.72, 0.42), "sun_energy": 1.5, "amb": Color(0.95, 0.62, 0.36),
+		"pale": Color(0.98, 0.9, 0.78), "dark": Color(0.55, 0.13, 0.09), "glass_col": Color(1.0, 0.55, 0.45),
+		"ground": {"scan": "bar", "mean": Color(0.243, 0.099, 0.041), "scale": 0.027, "tint": Color(0.85, 0.75, 0.7), "rough_lo": 0.15, "rough_hi": 0.4, "scratches": 0.7, "fingers": 0.5, "detail_scale": 0.03, "coat": 0.6, "coat_rough": 0.13},
+		"things": [["goblets", 2], ["lemon", 4], ["lighter", 1], ["candle", 1], ["watch", 1, "flat"], ["bowl", 1]]},
+	{"name": "foundry", "hdr": "foundry", "az": 79.0, "el": 50.0, "env_energy": 0.8, "sun": Color(0.93, 0.96, 1.0), "sun_energy": 1.7, "amb": Color(0.7, 0.71, 0.72),
+		"pale": Color(0.95, 0.9, 0.82), "dark": Color(0.2, 0.19, 0.19), "glass_col": Color(1.0, 0.8, 0.4),
+		"ground": {"scan": "plate", "mean": Color(0.334, 0.283, 0.243), "scale": 0.02, "tint": Color(0.95, 0.95, 0.96), "metallic": 0.55, "rough_lo": 0.35, "rough_hi": 0.8, "scratches": 0.9, "detail_scale": 0.03},
+		"things": [["wrench", 1, "flat"], ["spanner", 2], ["vice", 1], ["pipe_wrench", 1, "flat"], ["hammer", 1, "flat"], ["oil", 1], ["screwdriver", 1, "flat"], ["hexnut", 34]]},
+	{"name": "winter", "hdr": "winter", "az": 251.0, "el": 32.0, "env_energy": 0.42, "sun": Color(0.62, 0.74, 1.0), "sun_energy": 0.8, "amb": Color(0.62, 0.76, 1.0),
+		"pale": Color(0.95, 0.92, 0.88), "dark": Color(0.2, 0.36, 0.42), "glass_col": Color(0.75, 0.8, 1.0),
+		"ground": {"scan": "snow", "mean": Color(0.614, 0.606, 0.585), "scale": 0.014, "tint": Color(1.2, 1.22, 1.26), "saturation": 0.4, "contrast": 0.75, "rough_lo": 0.6, "rough_hi": 0.95, "bump": 1.3},
+		"things": [["lantern", 3], ["branches", 1], ["bucket", 1], ["stone", 6], ["bark", 1], ["shaving_0", 0]]},
+]
+
+var place: Dictionary
+var ground_y := GROUND
+
+
+static func of(theme: int) -> Dictionary:
+	var p: Dictionary = PLACES[posmod(theme, PLACES.size())].duplicate()
+	p["turn"] = fposmod(p["az"] - KEY_AZ, 360.0)
+	return p
+
+
+## Towards the main light.
+static func sun_dir(p: Dictionary) -> Vector3:
+	var a := deg_to_rad(KEY_AZ)
+	var e := deg_to_rad(p["el"])
+	return Vector3(sin(a) * cos(e), sin(e), -cos(a) * cos(e))
+
+
+func environment() -> Environment:
+	var env := Photo.environment(DriftPhoto.T + place["hdr"] + ".hdr", place["env_energy"], 1.0, place["turn"])
+	env.glow_enabled = true
+	env.glow_intensity = 0.35
+	env.glow_bloom = 0.02
+	env.glow_hdr_threshold = 1.4
+	env.ssao_radius = 0.7
+	env.ssao_intensity = 2.0
+	return env
+
+
+func light(sun: DirectionalLight3D) -> void:
+	sun.look_at_from_position(Vector3.ZERO, -sun_dir(place), Vector3.UP)
+	sun.light_color = place["sun"]
+	sun.light_energy = place["sun_energy"]
+	sun.light_angular_distance = 1.2
+	sun.shadow_enabled = true
+	sun.shadow_blur = 1.4
+	sun.shadow_bias = 0.05
+	sun.shadow_normal_bias = 1.2
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_split_1 = 0.35
+	sun.directional_shadow_max_distance = 62.0
+
+
+func build(theme: int, c: DriftCourse) -> void:
+	place = of(theme)
+	var g := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(260, 260)
+	g.mesh = pm
+	g.position = Vector3(c.w * 0.5, ground_y, c.h * 0.5)
+	var k: Dictionary = place["ground"].duplicate()
+	k["level"] = true
+	k["edge"] = 0.0
+	k["dirt"] = 0.0
+	g.material_override = Photo.new(DriftPhoto.T, {"ground": k}).material("ground")
+	add_child(g)
+	_posts(c)
+	_things(theme, c)
+
+
+func _model(name: String) -> Node3D:
+	var n: Node3D = (load(M + name + ".glb") as PackedScene).instantiate()
+	DriftPhoto.dress(n, name)
+	return n
+
+
+## The posts: a corbel under the course, a dowel, a turned foot. Not under glass, nor where a lower part of the course runs.
+func _posts(c: DriftCourse) -> void:
+	var tops: Array[Vector3] = []
+	for z in range(1, c.h - 1):
+		for x in range(1, c.w - 1):
+			if c.kind(x, z) in ["_", "="] or c.kind(x - 1, z) in ["_", "="] or c.kind(x, z - 1) in ["_", "="]:
+				continue
+			var p := Vector3(x, c.vertex(x, z), z)
+			var free := true
+			for t in tops:
+				if Vector2(t.x - p.x, t.z - p.z).length() < 6.5:
+					free = false
+					break
+			if free:
+				tops.append(p)
+	var rod := CylinderMesh.new()
+	rod.top_radius = 0.15
+	rod.bottom_radius = 0.15
+	rod.height = 1.0
+	rod.radial_segments = 24
+	rod.rings = 1
+	for t in tops:
+		var low := INF
+		for z in range(int(t.z) - 1, int(t.z) + 1):       # a slope: the corbel meets the lowest side
+			for x in range(int(t.x) - 1, int(t.x) + 1):
+				low = minf(low, minf(minf(c.vertex(x, z), c.vertex(x + 1, z)), minf(c.vertex(x, z + 1), c.vertex(x + 1, z + 1))))
+		var y := minf(t.y, low + 0.35) - 1.6
+		var h := _model("post_head")
+		h.position = Vector3(t.x, y + 0.02, t.z)
+		add_child(h)
+		var f := _model("post_foot")
+		f.position = Vector3(t.x, ground_y, t.z)
+		add_child(f)
+		var r := MeshInstance3D.new()
+		r.mesh = rod
+		r.material_override = DriftPhoto.photo().material("dowel")
+		var a := ground_y + 0.45
+		var b := y - 0.58
+		r.position = Vector3(t.x, (a + b) * 0.5, t.z)
+		r.scale = Vector3(1, b - a, 1)
+		add_child(r)
+
+
+func _things(theme: int, c: DriftCourse) -> void:
+	var rnd := RandomNumberGenerator.new()
+	rnd.seed = 77 + theme * 13
+	var taken: Array[Vector3] = []          # x, z, radius
+	for t in place["things"]:
+		var small: bool = t[1] > 8
+		for i in int(t[1]):
+			var name: String = t[0]
+			var n := _model(name if name.begins_with("shaving") or name == "hexnut" else "set_" + name)
+			var box := AABB()
+			for m in n.find_children("*", "MeshInstance3D", true, false):
+				box = box.merge((m as MeshInstance3D).get_aabb()) if box.size != Vector3.ZERO else (m as MeshInstance3D).get_aabb()
+			var lay := Basis.IDENTITY
+			if t.size() > 2:
+				lay = Basis(Vector3.RIGHT, PI * 0.5)
+			elif name == "hexnut" and rnd.randf() < 0.2:
+				lay = Basis(Vector3.RIGHT, PI * 0.5)
+			var lying := Transform3D(lay, Vector3.ZERO) * box
+			var rad := Vector2(lying.size.x, lying.size.z).length() * 0.5 * (0.8 if not small else 1.0)
+			var best := Vector2.INF
+			var score := -INF
+			for k in 60:
+				var p := Vector2(rnd.randf_range(-13, c.w + 13), rnd.randf_range(-6, c.h + 9))
+				var s := _room(c, p, rad, ground_y + lying.size.y, taken, small)
+				if s > -INF:
+					s += rnd.randf() * 6.0
+				if s > score:
+					score = s
+					best = p
+			if best == Vector2.INF:
+				n.free()
+				continue
+			taken.append(Vector3(best.x, best.y, rad))
+			var turn := Basis(Vector3.UP, rnd.randf() * TAU)
+			n.basis = turn * lay
+			var mid := lying.get_center()
+			n.position = Vector3(best.x, ground_y - lying.position.y, best.y) - turn * Vector3(mid.x, 0, mid.z)
+			add_child(n)
+			if name == "lantern" or name == "candle":
+				var l := OmniLight3D.new()
+				l.light_color = Color(1.0, 0.62, 0.28)
+				l.light_energy = 42.0 if name == "lantern" else 14.0
+				l.omni_range = 26.0
+				l.omni_attenuation = 1.4
+				l.position = Vector3(best.x, ground_y + lying.size.y * (0.42 if name == "lantern" else 1.05), best.y)
+				l.shadow_enabled = false
+				add_child(l)
+				if name == "lantern":
+					var fl := MeshInstance3D.new()
+					var cm := SphereMesh.new()
+					cm.radius = 0.32
+					cm.height = 1.5
+					fl.mesh = cm
+					var fm := StandardMaterial3D.new()
+					fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+					fm.albedo_color = Color(6.0, 3.0, 0.9)
+					fl.material_override = fm
+					fl.position = l.position
+					fl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					add_child(fl)
+
+
+## Is there room at p for something this wide whose top reaches `top`? -INF, or the better the nearer to the course.
+func _room(c: DriftCourse, p: Vector2, rad: float, top: float, taken: Array[Vector3], small: bool) -> float:
+	for t in taken:
+		if Vector2(t.x, t.y).distance_to(p) < t.z + rad + (0.2 if small else 1.0):
+			return -INF
+	var near := INF
+	for z in c.h:
+		for x in c.w:
+			if c.kind(x, z) == "_":
+				continue
+			var q := Vector2(x + 0.5, z + 0.5)
+			var y := c.vertex(x, z)
+			var d := q.distance_to(p)
+			near = minf(near, d - rad)
+			if d < rad + 1.2 and top > y - 2.4:
+				return -INF
+			# the camera looks from +x +z, 48 degrees down: what it sees of the course must stay clear
+			var w := p - q
+			var along := (w.x + w.y) * 0.7071
+			var across := absf(w.x - w.y) * 0.7071
+			if along > 0.0 and across < rad + 2.0 and top > y + maxf(0.0, along - rad) * 0.9:
+				return -INF
+	return -absf(near - 2.0)

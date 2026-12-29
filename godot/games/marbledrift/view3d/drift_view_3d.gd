@@ -1,105 +1,78 @@
 class_name DriftView3D
 extends Node3D
-## Marble Drift in 3D: the course is a shiny toy track floating in the sky (the DriftSky backdrop for its theme), built
-## from its height field: a chequered top per cell (the surface shader reads the cell's kind from the vertex colour),
-## walls rising as blocks, slab sides dropping into the abyss wherever the floor ends, pylons holding it up from
-## below, checkpoint gates (a ring on the floor where they count, a beacon either side), an arch across the way into
-## the goal. The marble is glass with a glowing swirl inside, rolling
-## for real; the steelie is dark steel; hoppers bounce. The camera looks down the course from the classic diagonal,
-## follows the marble with a little lead, pulls back at speed, watches a fall go down, and swings round at the goal.
+## Marble Drift in 3D: a marble run such as a cabinet maker would build, inlaid with squares of veneer and edged with brass,
+## standing on turned posts in a real place (DriftPlace: a workshop, a drawing room, a garden...). The course is built from its
+## height field; its shaders know the cells (a map texture), the light and the marbles, so shadows, the light a glass marble
+## gathers and the reflections in the lacquer are worked out rather than faked. The camera looks down the course from the
+## classic diagonal, focused on the course, what lies below out of focus; at the goal it goes down to the marble as it rolls
+## to rest in slow motion under the arch.
 
 const D = preload("res://games/marbledrift/engine/drift_engine.gd")
-const M := "res://games/marbledrift/art/models/"
-const SH := "res://games/marbledrift/shaders/"
-const SKY := "res://games/marbledrift/view3d/drift_sky.gd"
-const SLAB := 1.6            ## how deep the course's slab is under its top
+const SLAB := 1.6             ## how deep the course is
+const PANE := 0.22            ## how thick its glass is
 const YAW := deg_to_rad(45.0)
 const PITCH := deg_to_rad(48.0)
 
 @export var game: DriftGame
 
 var camera: Camera3D
-var _env: Environment
 var _we: WorldEnvironment
 var _sun: DirectionalLight3D
 var _stage: Node3D
-var _sky: Node3D
-var _marble: Node3D
-var _marble_core: Node3D
-var _marble_light: OmniLight3D
+var _place: DriftPlace
+var _marble: MeshInstance3D
 var _enemy_nodes: Array[Node3D] = []
-var _beacons: Array[Node3D] = []
-var _gate_rings: Array[MeshInstance3D] = []
-var _goal: Node3D
+var _gates: Array[Dictionary] = []      ## each: its ring's material, its bulbs, how far they are lit, whether it is passed
+var _arch: Node3D
+var _debris: DriftDebris
 var _fx: Bursts
+var _lens: CameraAttributesPractical
+var _shared: Array[ShaderMaterial] = []
+var _ball_mats: Array[ShaderMaterial] = []
+var _aa := []
 var _time := 0.0
 var _shake := 0.0
 var _cam_pos := Vector3.ZERO
 var _cam_look := Vector3.ZERO
-var _orbit := 0.0
-var _top_mat: Material
-var _side_mat: Material
+var _roll_at := Vector3.ZERO
+var _roll_v := Vector3.ZERO
+var _done := -1.0              ## seconds since the goal, by the wall clock; < 0: not there yet
+var _from := []
+var _ring := 0.0
 
 
 func _ready() -> void:
-	_env = Environment.new()
-	_env.background_mode = Environment.BG_COLOR
-	_env.background_color = Color(0.05, 0.06, 0.12)
-	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_env.ambient_light_color = Color(0.5, 0.55, 0.7)
-	_env.ambient_light_energy = 0.6
-	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	_env.glow_enabled = true
-	_env.glow_intensity = 0.7
-	_env.ssao_enabled = true
-	_env.ssr_enabled = true
 	_we = WorldEnvironment.new()
-	_we.environment = _env
 	add_child(_we)
 	_sun = DirectionalLight3D.new()
-	_sun.rotation_degrees = Vector3(-50, -30, 0)
-	_sun.shadow_enabled = true
-	_sun.directional_shadow_max_distance = 40.0
 	add_child(_sun)
 	camera = Camera3D.new()
 	camera.fov = 40
-	camera.far = 4000.0
+	camera.near = 0.08
+	camera.far = 400.0
 	camera.current = true
+	_lens = CameraAttributesPractical.new()
+	_lens.dof_blur_far_enabled = true
+	_lens.dof_blur_amount = 0.055
+	camera.attributes = _lens
 	add_child(camera)
 	_fx = Bursts.new()
 	add_child(_fx)
+	_aa = Photo.smooth_view(get_viewport())
 	game.course_started.connect(_on_course)
 	if game.engine:
 		_on_course(game.engine)
 
 
-func _scene(name: String) -> Node3D:
-	var path := M + name + ".glb"
-	if ResourceLoader.exists(path):
-		return (load(path) as PackedScene).instantiate()
-	return null
+func _exit_tree() -> void:
+	if get_viewport():
+		Photo.restore_view(get_viewport(), _aa)
 
 
-func _mat(col: Color, rough := 0.4, metal := 0.0, emit := 0.0) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = col
-	m.roughness = rough
-	m.metallic = metal
-	if emit > 0.0:
-		m.emission_enabled = true
-		m.emission = col
-		m.emission_energy_multiplier = emit
-	return m
-
-
-func _shader_mat(name: String, fallback: Color) -> Material:
-	if ResourceLoader.exists(SH + name + ".gdshader"):
-		var m := ShaderMaterial.new()
-		m.shader = load(SH + name + ".gdshader")
-		return m
-	var f := _mat(fallback, 0.25)
-	f.vertex_color_use_as_albedo = false
-	return f
+func _model(name: String, mask := "") -> Node3D:
+	var n: Node3D = (load(DriftPlace.M + name + ".glb") as PackedScene).instantiate()
+	DriftPhoto.dress(n, mask if mask != "" else name)
+	return n
 
 
 func _on_course(e: DriftEngine) -> void:
@@ -109,241 +82,181 @@ func _on_course(e: DriftEngine) -> void:
 	_stage = Node3D.new()
 	add_child(_stage)
 	_enemy_nodes.clear()
-	_beacons.clear()
+	_gates.clear()
+	_shared.clear()
+	_ball_mats.clear()
+	_done = -1.0
 	var c := e.course
-	# the backdrop and its light
-	_sky = null
-	var pal := {}
-	if ResourceLoader.exists(SKY):
-		_sky = (load(SKY) as GDScript).new()
-		_stage.add_child(_sky)
-		_sky.call("build", c.theme, Vector3(c.w, 12, c.h))  # the scenery frames this course
-		var d: Dictionary = _sky.call("environment_for", c.theme)
-		_env = _sky.call("make_environment", d)
-		_we.environment = _env
-		_sky.call("setup_sun", _sun, d)
-		pal = _sky.call("palette", c.theme)
-	_top_mat = _shader_mat("course_top", Color(0.85, 0.85, 0.9))
-	_side_mat = _shader_mat("course_side", Color(0.3, 0.32, 0.4))
-	for k in pal:
-		if _top_mat is ShaderMaterial:
-			(_top_mat as ShaderMaterial).set_shader_parameter(k, pal[k])
-		if _side_mat is ShaderMaterial:
-			(_side_mat as ShaderMaterial).set_shader_parameter(k, pal[k])
-	_build_course(c)
+	_place = DriftPlace.new()
+	_stage.add_child(_place)
+	_place.build(c.theme, c)
+	_we.environment = _place.environment()
+	_place.light(_sun)
+	var img := Image.create(c.w, c.h, false, Image.FORMAT_R8)
+	for z in c.h:
+		for x in c.w:
+			img.set_pixel(x, z, Color(DriftCourse.KINDS.find(c.kind(x, z)) * 36.0 / 255.0, 0, 0))
+	var map := ImageTexture.create_from_image(img)
+	_build_course(c, map)
 	_build_props(c)
-	# the marble: glass, a glowing swirl inside, a little light of its own
-	_marble = Node3D.new()
-	var glass := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = D.R
-	sm.height = D.R * 2.0
-	sm.radial_segments = 48
-	sm.rings = 24
-	glass.mesh = sm
-	var gm := StandardMaterial3D.new()
-	gm.albedo_color = Color(0.75, 0.9, 1.0, 0.35)
-	gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	gm.roughness = 0.02
-	gm.metallic_specular = 1.0
-	gm.clearcoat_enabled = true
-	gm.clearcoat = 1.0
-	gm.rim_enabled = true
-	gm.rim = 0.8
-	gm.refraction_enabled = true
-	gm.refraction_scale = 0.08
-	glass.material_override = gm
-	_marble.add_child(glass)
-	_marble_core = Node3D.new()
-	for i in 3:
-		var ribbon := MeshInstance3D.new()
-		var tm := TorusMesh.new()
-		tm.inner_radius = D.R * 0.35
-		tm.outer_radius = D.R * 0.62
-		ribbon.mesh = tm
-		ribbon.rotation = Vector3(i * 1.05, i * 0.7, 0)
-		ribbon.material_override = _mat(Color.from_hsv(0.55 + i * 0.12, 0.8, 1.0), 0.3, 0.0, 1.6)
-		ribbon.scale = Vector3(1, 0.35, 1)
-		_marble_core.add_child(ribbon)
-	_marble.add_child(_marble_core)
-	_marble_light = OmniLight3D.new()
-	_marble_light.light_color = Color(0.5, 0.85, 1.0)
-	_marble_light.light_energy = 0.8
-	_marble_light.omni_range = 2.2
-	_marble.add_child(_marble_light)
+	_debris = DriftDebris.new()
+	_debris.course = c
+	_stage.add_child(_debris)
+	_debris.ready_all()
+	_marble = _ball(map, false)
 	_stage.add_child(_marble)
-	# enemies
 	for en in e.enemies:
-		var n := _scene(en["kind"])
-		if n == null:
-			if en["kind"] == "steelie":
-				n = MeshInstance3D.new()
-				var s2 := SphereMesh.new()
-				s2.radius = D.R
-				s2.height = D.R * 2.0
-				(n as MeshInstance3D).mesh = s2
-				(n as MeshInstance3D).material_override = _mat(Color(0.12, 0.12, 0.14), 0.15, 1.0)
-			else:
-				n = MeshInstance3D.new()
-				var cy := CylinderMesh.new()
-				cy.top_radius = 0.2
-				cy.bottom_radius = 0.25
-				cy.height = 0.6
-				(n as MeshInstance3D).mesh = cy
-				(n as MeshInstance3D).material_override = _mat(Color(1.0, 0.5, 0.2), 0.4, 0.0, 0.4)
-		var ap: AnimationPlayer = n.find_child("AnimationPlayer", true, false)
-		if ap and ap.has_animation("hop"):
-			ap.get_animation("hop").loop_mode = Animation.LOOP_LINEAR
-			ap.play("hop")
+		var n: Node3D
+		if en["kind"] == "steelie":
+			n = _ball(map, true)
+		else:
+			n = _model("hopper")
+			var ap: AnimationPlayer = n.find_child("AnimationPlayer", true, false)
+			if ap and ap.has_animation("hop"):
+				ap.get_animation("hop").loop_mode = Animation.LOOP_LINEAR
+				ap.play("hop")
+				ap.seek(randf(), true)
 		_stage.add_child(n)
 		_enemy_nodes.append(n)
-	_orbit = 0.0
 	_place_camera(1.0, true)
 
 
-## The course mesh: tops (two triangles a cell, the kind in the vertex colour), walls as blocks, slab sides.
-func _build_course(c: DriftCourse) -> void:
-	var top := SurfaceTool.new()
-	top.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var side := SurfaceTool.new()
-	side.begin(Mesh.PRIMITIVE_TRIANGLES)
+func _ball(map: Texture2D, steel: bool) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = D.R
+	sm.height = D.R * 2.0
+	sm.radial_segments = 96
+	sm.rings = 48
+	mi.mesh = sm
+	var m := DriftPhoto.course("marble", map, _place.place)
+	m.set_shader_parameter("steel", steel)
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF     # the course draws a marble's shadow itself
+	mi.basis = Basis.from_euler(Vector3(0.5, 0.4, 0.9))
+	_ball_mats.append(m)
+	return mi
+
+
+## The course: its tops, its glass, its flanks, each a surface with its own material.
+func _build_course(c: DriftCourse, map: Texture2D) -> void:
+	var st := {}
+	for k in ["course_top", "course_glass", "course_side"]:
+		st[k] = SurfaceTool.new()
+		st[k].begin(Mesh.PRIMITIVE_TRIANGLES)
 	for z in c.h:
 		for x in c.w:
 			var k := c.kind(x, z)
 			if k == "_":
 				continue
 			var lift := 1.5 if k == "#" else 0.0
-			var y00 := c.vertex(x, z) + lift
-			var y10 := c.vertex(x + 1, z) + lift
-			var y01 := c.vertex(x, z + 1) + lift
-			var y11 := c.vertex(x + 1, z + 1) + lift
-			var col := Color(float(DriftCourse.KINDS.find(k)) / 6.0, 0, 0)
-			var a := Vector3(x, y00, z)
-			var b := Vector3(x + 1, y10, z)
-			var cc := Vector3(x, y01, z + 1)
-			var d := Vector3(x + 1, y11, z + 1)
-			_quad(top, a, b, d, cc, col, true)
-			# sides where the neighbour is void (down through the slab) or lower (a wall's flank)
-			var edges := [[Vector2i(0, -1), a, b], [Vector2i(1, 0), b, d], [Vector2i(0, 1), d, cc], [Vector2i(-1, 0), cc, a]]
-			for ed in edges:
+			var a := Vector3(x, c.vertex(x, z) + lift, z)
+			var b := Vector3(x + 1, c.vertex(x + 1, z) + lift, z)
+			var cc := Vector3(x, c.vertex(x, z + 1) + lift, z + 1)
+			var d := Vector3(x + 1, c.vertex(x + 1, z + 1) + lift, z + 1)
+			_quad(st["course_glass" if k == "=" else "course_top"], a, b, d, cc)
+			for ed in [[Vector2i(0, -1), a, b], [Vector2i(1, 0), b, d], [Vector2i(0, 1), d, cc], [Vector2i(-1, 0), cc, a]]:
 				var nb: Vector2i = ed[0]
 				var nk := c.kind(x + nb.x, z + nb.y)
 				var p0: Vector3 = ed[1]
 				var p1: Vector3 = ed[2]
-				var low0 := p0.y - lift - SLAB
-				var low1 := p1.y - lift - SLAB
-				if nk == "_":
-					pass
-				elif k == "#" and nk != "#":
-					low0 = p0.y - lift
-					low1 = p1.y - lift
-				else:
-					continue
-				_side(side, p0, p1, low0, low1)
-	var mesh := ArrayMesh.new()
-	top.generate_normals()
-	top.commit(mesh)
-	side.generate_normals()
-	side.commit(mesh)
-	mesh.surface_set_material(0, _top_mat)
-	mesh.surface_set_material(1, _side_mat)
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	_stage.add_child(mi)
+				if k == "=":
+					if nk == "_":
+						_side(st["course_glass"], p0, p1, 0.0, PANE, Color(1, 0, 0))
+				elif k == "#":
+					if nk != "#":
+						_side(st["course_side"], p0, p1, 0.0, 1.5, Color(1, 0, 0))
+						if nk in ["_", "="]:
+							_side(st["course_side"], p0 - Vector3(0, 1.5, 0), p1 - Vector3(0, 1.5, 0), 0.0, SLAB, Color(0, 0, 0))
+				elif nk in ["_", "="]:
+					_side(st["course_side"], p0, p1, 0.0, SLAB, Color(0, 0, 0))
+	for k in st:
+		(st[k] as SurfaceTool).generate_normals()
+		var mesh: ArrayMesh = st[k].commit()
+		if mesh.get_surface_count() == 0:
+			continue
+		var m := DriftPhoto.course(k, map, _place.place)
+		_shared.append(m)
+		mesh.surface_set_material(0, m)
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		if k == "course_glass":
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_stage.add_child(mi)
 
 
-func _quad(st: SurfaceTool, a: Vector3, b: Vector3, d: Vector3, c: Vector3, col: Color, uv_xz: bool) -> void:
+func _quad(st: SurfaceTool, a: Vector3, b: Vector3, d: Vector3, c: Vector3) -> void:
 	for p in [a, b, d, a, d, c]:
-		st.set_color(col)
-		st.set_uv(Vector2(p.x, p.z) if uv_xz else Vector2.ZERO)
+		st.set_color(Color(0, 0, 0))
+		st.set_uv(Vector2(p.x, p.z))
+		st.set_uv2(Vector2.ZERO)
 		st.add_vertex(p)
 
 
-func _side(st: SurfaceTool, p0: Vector3, p1: Vector3, low0: float, low1: float) -> void:
-	var q0 := Vector3(p0.x, low0, p0.z)
-	var q1 := Vector3(p1.x, low1, p1.z)
-	var along := p0.distance_to(p1)
-	var pts := [[p0, Vector2(0, p0.y)], [q1, Vector2(along, low1)], [p1, Vector2(along, p1.y)],
-		[p0, Vector2(0, p0.y)], [q0, Vector2(0, low0)], [q1, Vector2(along, low1)]]
-	for pt in pts:
-		st.set_color(Color(0, 0, 0))
-		st.set_uv(pt[1])
-		st.add_vertex(pt[0])
+func _side(st: SurfaceTool, p0: Vector3, p1: Vector3, top: float, deep: float, col: Color) -> void:
+	var u0 := p0.x + p0.z                 # runs on from cell to cell
+	var u1 := p1.x + p1.z
+	for q in [[p0, u0, top], [p1, u1, deep], [p1, u1, top], [p0, u0, top], [p0, u0, deep], [p1, u1, deep]]:
+		st.set_color(col)
+		st.set_uv(Vector2(q[1], q[0].y - q[2]))
+		st.set_uv2(Vector2(q[2], 0))
+		st.add_vertex(q[0] - Vector3(0, q[2], 0))
 
 
-## Pylons under the course, beacons at the checkpoints, the goal arch.
+## The checkpoints (a brass ring let into the floor, a lamp on either side) and the arch at the goal.
 func _build_props(c: DriftCourse) -> void:
-	var placed := {}
-	for z in range(2, c.h, 9):
-		for x in range(1, c.w, 7):
-			var k := c.kind(x, z)
-			if k == "_" or k == "#":
-				continue
-			var key := Vector2i(x / 6, z / 9)
-			if placed.has(key):
-				continue
-			placed[key] = true
-			var py := _scene("pylon")
-			if py == null:
-				py = MeshInstance3D.new()
-				var b := BoxMesh.new()
-				b.size = Vector3(0.6, 12, 0.6)
-				(py as MeshInstance3D).mesh = b
-				(py as MeshInstance3D).material_override = _mat(Color(0.25, 0.27, 0.35), 0.4, 0.6)
-				py.position.y = -6.0
-				var holder := Node3D.new()
-				holder.add_child(py)
-				py = holder
-			py.position = Vector3(x + 0.5, c.height_at(Vector2(x + 0.5, z + 0.5)) - SLAB, z + 0.5)
-			_stage.add_child(py)
-	# the checkpoints: a glowing ring on the floor shows where the gate counts, a beacon either side of the way
-	_gate_rings.clear()
-	var gates := c.gates()
-	for i in gates:
+	for i in c.gates():
 		var r: Vector2 = c.route[i]
 		var before: Vector2 = c.route[i - 1] if i > 0 else c.start
 		var dir := (c.route[i + 1] - before).normalized()
 		var perp := Vector2(-dir.y, dir.x)
-		var gate := Node3D.new()
-		gate.position = Vector3(r.x, c.height_at(r), r.y)
-		_stage.add_child(gate)
 		var ring := MeshInstance3D.new()
-		var tm := TorusMesh.new()
-		tm.inner_radius = D.GATE_R - 0.12
-		tm.outer_radius = D.GATE_R
-		tm.rings = 48
-		ring.mesh = tm
-		ring.scale = Vector3(1.0, 0.25, 1.0)
-		ring.position.y = 0.04
-		ring.material_override = _mat(Color(0.45, 0.85, 1.0), 0.3, 0.0, 0.9)
+		ring.mesh = _ring_mesh(c, r)
+		var rm: ShaderMaterial = DriftPhoto.photo().material("brass_fit")
+		ring.material_override = rm
 		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		gate.add_child(ring)
-		_gate_rings.append(ring)
-		var posts := Node3D.new()
-		gate.add_child(posts)
+		_stage.add_child(ring)
+		var glow := MeshInstance3D.new()       # what lights up when it is passed: a thread of light in the brass
+		glow.mesh = _ring_mesh(c, r, 0.018, 0.012)
+		var gm := StandardMaterial3D.new()
+		gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		gm.albedo_color = Color(0.05, 0.03, 0.015)
+		glow.material_override = gm
+		glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_stage.add_child(glow)
+		var gate := {"ring": gm, "bulbs": [], "lights": [], "on": 0.12, "passed": false, "pos": Vector3(r.x, c.height_at(r), r.y)}
 		for sgn in [-1.0, 1.0]:
-			var at := Vector2.ZERO
+			var at := Vector2.INF
 			for dist in [D.GATE_R + 0.2, D.GATE_R - 0.3, 1.0]:
 				var q: Vector2 = r + perp * sgn * dist
 				var k := c.kind(int(floor(q.x)), int(floor(q.y)))
 				if k != "_" and k != "#" and absf(c.height_at(q) - c.height_at(r)) < 0.8:
 					at = q
 					break
-			if at == Vector2.ZERO:
+			if at == Vector2.INF:
 				continue
-			var bn := _scene("beacon")
-			if bn == null:
-				bn = MeshInstance3D.new()
-				var cy := CylinderMesh.new()
-				cy.top_radius = 0.05
-				cy.bottom_radius = 0.08
-				cy.height = 1.0
-				(bn as MeshInstance3D).mesh = cy
-				(bn as MeshInstance3D).material_override = _mat(Color(0.6, 0.8, 1.0), 0.3, 0.0, 0.8)
-			bn.position = Vector3(at.x - r.x, c.height_at(at) - c.height_at(r), at.y - r.y)
-			posts.add_child(bn)
-		_beacons.append(posts)
-	# the goal arch stands across the way in, where the route first meets the goal, facing the marble's approach
+			var n := _model("beacon")
+			n.position = Vector3(at.x, c.height_at(at) - 0.01, at.y)
+			_stage.add_child(n)
+			var fm := StandardMaterial3D.new()
+			fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			(n.find_child("filament", true, false) as MeshInstance3D).set_surface_override_material(0, fm)
+			for m in n.find_children("*", "MeshInstance3D", true, false):
+				for s in (m as MeshInstance3D).mesh.get_surface_count():
+					if (m as MeshInstance3D).mesh.surface_get_material(s).resource_name == "beacon_glow":
+						(m as MeshInstance3D).set_surface_override_material(s, fm)
+			gate["bulbs"].append(fm)
+			var l := OmniLight3D.new()
+			l.light_color = Color(1.0, 0.68, 0.36)
+			l.omni_range = 3.4
+			l.light_energy = 0.0
+			l.position = Vector3(0, 0.95, 0)
+			n.add_child(l)
+			gate["lights"].append(l)
+		_gates.append(gate)
+	_light_gates(0.0)
+	# the arch stands across the way in, where the route first meets the goal, facing the marble's approach
+	_arch = null
 	var last: Vector2 = c.route[c.route.size() - 1] if not c.route.is_empty() else c.start
 	var from: Vector2 = c.route[c.route.size() - 2] if c.route.size() > 1 else c.start
 	var gdir := (last - from).normalized()
@@ -354,87 +267,96 @@ func _build_props(c: DriftCourse) -> void:
 			entry = q
 			break
 		q += gdir * 0.1
-	if entry != Vector2.INF:
-		# the goal's width across the way, to size the arch
-		var gperp := Vector2(-gdir.y, gdir.x)
-		var span := [0.0, 0.0]
-		for side in 2:
-			var sg := 1.0 if side == 0 else -1.0
-			var t := 0.0
-			while t < 8.0 and c.kind(int(floor(entry.x + gperp.x * sg * (t + 0.1))), int(floor(entry.y + gperp.y * sg * (t + 0.1)))) == "G":
-				t += 0.1
-			span[side] = t
-		var mid: Vector2 = entry + gperp * (span[0] - span[1]) * 0.5
-		var width: float = span[0] + span[1]
-		_goal = _scene("goal_arch")
-		if _goal == null:
-			_goal = MeshInstance3D.new()
-			var tm := TorusMesh.new()
-			tm.inner_radius = 1.2
-			tm.outer_radius = 1.4
-			(_goal as MeshInstance3D).mesh = tm
-			(_goal as MeshInstance3D).material_override = _mat(Color(1.0, 0.85, 0.3), 0.2, 0.3, 1.5)
-			_goal.rotation.x = PI * 0.5
-			_goal.position.y = 1.3
-		var holder := Node3D.new()
-		holder.add_child(_goal)
-		holder.position = Vector3(mid.x, c.height_at(mid + gdir * 0.3), mid.y) + Vector3(gdir.x, 0, gdir.y) * 0.3
-		holder.rotation.y = atan2(-gdir.x, -gdir.y)   # the arch's front (+Z) towards the coming marble
-		var k := maxf(1.0, (width + 0.6) / 3.0)
-		holder.scale = Vector3(k, maxf(1.0, k * 0.8), 1.0)
-		_stage.add_child(holder)
-		var gl := OmniLight3D.new()
-		gl.light_color = Color(1.0, 0.85, 0.4)
-		gl.light_energy = 2.0
-		gl.omni_range = 5.0
-		gl.position = Vector3(0, 2.0, 0)
-		holder.add_child(gl)
-		_goal = holder
+	if entry == Vector2.INF:
+		return
+	var gperp := Vector2(-gdir.y, gdir.x)
+	var span := [0.0, 0.0]
+	for side in 2:
+		var sg := 1.0 if side == 0 else -1.0
+		var t := 0.0
+		while t < 8.0 and c.kind(int(floor(entry.x + gperp.x * sg * (t + 0.1))), int(floor(entry.y + gperp.y * sg * (t + 0.1)))) == "G":
+			t += 0.1
+		span[side] = t
+	var mid: Vector2 = entry + gperp * (span[0] - span[1]) * 0.5
+	var width: float = span[0] + span[1]
+	_arch = _model("goal_arch", "goal")
+	_arch.position = Vector3(mid.x, c.height_at(mid + gdir * 0.3), mid.y) + Vector3(gdir.x, 0, gdir.y) * 0.3
+	_arch.rotation.y = atan2(-gdir.x, -gdir.y)   # its front (+Z) towards the coming marble
+	var k := clampf((width - 0.3) / 3.0, 0.8, 1.6)
+	_arch.scale = Vector3(k, k, k)
+	_stage.add_child(_arch)
+
+
+## A flat brass ring that follows the floor.
+func _ring_mesh(c: DriftCourse, at: Vector2, wide := 0.05, up := 0.006) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 72
+	var r := D.GATE_R - 0.1
+	var pts := []
+	for i in n + 1:
+		var a := TAU * i / n
+		var row := []
+		for w in [-wide, wide]:
+			var p: Vector2 = at + Vector2(cos(a), sin(a)) * (r + float(w))
+			var y := c.height_at(p)
+			row.append(Vector3(p.x, y + up, p.y) if y > -INF and c.kind(int(floor(p.x)), int(floor(p.y))) != "#" else Vector3.INF)
+		pts.append(row)
+	for i in n:
+		var q := [pts[i][0], pts[i][1], pts[i + 1][1], pts[i + 1][0]]
+		if q.any(func(v): return v == Vector3.INF) or absf(pts[i][0].y - pts[i + 1][0].y) > 0.35 or absf(pts[i][0].y - pts[i][1].y) > 0.2:
+			continue
+		for j in [0, 1, 2, 0, 2, 3]:
+			st.set_color(Color.WHITE)
+			st.set_uv(Vector2(0.5, 0.5))
+			st.add_vertex(q[j])
+	st.generate_normals()
+	return st.commit()
+
+
+func _light_gates(delta: float) -> void:
+	for g in _gates:
+		var want := 1.0 if g["passed"] else 0.12
+		g["on"] = move_toward(g["on"], want, delta * 2.2)
+		var v: float = g["on"] * g["on"]
+		for m in g["bulbs"]:
+			m.albedo_color = Color(0.5 + 9.0 * v, 0.2 + 4.6 * v, 0.06 + 1.5 * v)
+		for l in g["lights"]:
+			l.light_energy = 2.0 * v
+			l.visible = v > 0.05
+		g["ring"].albedo_color = Color(0.05 + 3.2 * v, 0.03 + 1.6 * v, 0.015 + 0.55 * v)
 
 
 func _on_event(kind: String, d: Dictionary) -> void:
 	var e := game.engine
+	var g: Color = _place.place["glass_col"]
 	match kind:
 		"shatter":
 			var p: Vector3 = d["pos"] + Vector3(0, D.R, 0)
-			_fx.burst(p, Color(0.7, 0.9, 1.0), 40, 5.0, 1.0, 0.08, 1.0, -12.0, 1.0, "glow")
-			_fx.burst(p, Color(1, 1, 1), 16, 3.0, 0.5, 0.12, 1.0, -6.0, 1.0, "glow")
-			_fx.flash(p + Vector3(0, -1.0, 1.0), Color(0.7, 0.9, 1.0), 2.5)
+			_debris.burst("shard", p, e.ball["vel"] * Vector3(1, 0, 1), 60, 4.5, 2.2, [Color(g, 0.45), Color(1, 1, 1, 0.35), Color(0.1, 0.3, 0.8, 0.8), Color(0.95, 0.75, 0.15, 0.8)])
 			_shake = 0.6
 		"acid":
 			var p: Vector3 = d["pos"]
-			_fx.burst(p, Color(0.5, 1.0, 0.3), 40, 2.0, 1.2, 0.12, 1.0, 2.0, 1.0, "glow")
-			_fx.burst(p, Color(0.4, 0.6, 0.3), 20, 1.0, 1.5, 0.3, 0.0, 1.5, 1.0, "smoke")
+			_fx.burst(p, Color(0.3, 0.55, 0.12), 26, 1.6, 0.8, 0.07, 0.3, -6.0, 1.0, "glow")
+			_fx.burst(p, Color(0.62, 0.68, 0.55, 0.5), 14, 0.6, 1.8, 0.35, 0.0, 1.2, 1.0, "smoke")
 		"land":
-			var p: Vector3 = e.ball["pos"]
-			_fx.burst(p, Color(0.8, 0.85, 1.0), 10, 2.0, 0.4, 0.07, 1.0, -4.0, 0.5, "glow")
 			_shake = maxf(_shake, clampf(d["drop"] * 0.08, 0.0, 0.3))
 		"bump":
 			_shake = maxf(_shake, clampf(d["speed"] * 0.02, 0.0, 0.2))
 		"knock":
-			var p: Vector3 = e.ball["pos"]
-			_fx.burst(p + Vector3(0, D.R, 0), Color(1.0, 0.8, 0.4), 14, 3.0, 0.4, 0.07, 1.0, -3.0, 1.0, "glow")
 			_shake = maxf(_shake, 0.2)
 		"checkpoint":
 			var i: int = d["n"] - 1
-			if i >= 0 and i < _beacons.size():
-				var gate := _beacons[i].get_parent() as Node3D
-				_fx.burst(gate.position + Vector3(0, 0.6, 0), Color(0.5, 0.9, 1.0), 30, 2.5, 0.7, 0.08, 1.0, 1.0, 1.0, "glow")
-				_gate_rings[i].material_override = _mat(Color(0.5, 1.0, 0.75), 0.3, 0.0, 2.5)
-				for bn in _beacons[i].get_children():
-					var l := OmniLight3D.new()
-					l.light_color = Color(0.5, 1.0, 0.8)
-					l.light_energy = 1.5
-					l.omni_range = 2.5
-					l.position = Vector3(0, 1.2, 0)
-					bn.add_child(l)
+			if i >= 0 and i < _gates.size():
+				_gates[i]["passed"] = true
 		"finish":
-			var p: Vector3 = e.ball["pos"]
-			for i in 6:
-				_fx.burst(p + Vector3(randf_range(-2, 2), 2.0 + randf(), randf_range(-2, 2)), Color.from_hsv(i / 6.0, 0.7, 1.0), 30, 4.0, 1.2, 0.1, 1.0, -3.0, 1.0, "glow")
-		"respawn":
-			var p: Vector3 = e.ball["pos"]
-			_fx.burst(p + Vector3(0, 0.5, 0), Color(0.7, 0.9, 1.0), 30, 1.5, 0.8, 0.08, 1.0, 1.0, 1.0, "glow")
+			_done = 0.0
+			_ring = 1.0
+			_roll_at = e.ball["pos"]
+			_roll_v = e.ball["vel"] * Vector3(1, 0, 1)
+			_from = [_cam_pos, _cam_look, camera.fov]
+			_debris.burst("paper", _roll_at + Vector3(0, 2.6, 0), Vector3.ZERO, 120, 3.2, 7.0,
+				[Color(0.75, 0.12, 0.08), Color(0.85, 0.65, 0.2), Color(0.88, 0.84, 0.74), Color(0.15, 0.32, 0.4), Color(0.82, 0.78, 0.66)])
 
 
 func _process(delta: float) -> void:
@@ -442,63 +364,144 @@ func _process(delta: float) -> void:
 	var e := game.engine
 	if e == null or _marble == null:
 		return
+	if e.phase == D.Phase.FINISHED and _done >= 0.0:
+		_done += delta
+	var slow := 1.0
+	if _done >= 0.0:
+		slow = lerpf(1.0, 0.3, smoothstep(0.0, 0.5, _done)) if _done < 3.4 else lerpf(0.3, 0.8, smoothstep(3.4, 5.0, _done))
 	var b: Dictionary = e.ball
 	var broken := e.phase == D.Phase.DYING and e.death in ["shatter", "acid"]
-	_marble.visible = not broken
-	_marble.position = b["pos"] + Vector3(0, D.R, 0)
-	# it rolls: turn by the distance covered, about the axis across its motion
 	var v: Vector3 = b["vel"]
-	var hv := Vector2(v.x, v.z)
-	if hv.length() > 0.01:
-		var axis := Vector3(hv.y, 0, -hv.x).normalized()
-		_marble.rotate(axis, hv.length() * delta / D.R)
-	_marble_core.rotation.y += delta * 0.5
-	_marble_light.light_energy = 0.6 + 0.4 * clampf(hv.length() / 8.0, 0.0, 1.0)
-	# a sparkling trail at speed
-	if hv.length() > 7.0 and not b["air"] and fmod(_time, 0.06) < delta:
-		_fx.burst(b["pos"] + Vector3(0, 0.05, 0), Color(0.6, 0.85, 1.0), 2, 0.4, 0.4, 0.05, 1.0, 0.0, 1.0, "glow")
+	var at: Vector3 = b["pos"]
+	if _done >= 0.0:
+		at = _coast(delta * slow)
+		v = _roll_v * slow
+	_marble.visible = not broken and at.y > _place.ground_y
+	_marble.position = at + Vector3(0, D.R, 0)
+	_spin(_marble, v, delta)
+	var list: Array[Vector4] = [Vector4(_marble.position.x, _marble.position.y, _marble.position.z, 1.0 if _marble.visible else 0.0)]
 	for i in e.enemies.size():
 		var en: Dictionary = e.enemies[i]
 		var n := _enemy_nodes[i]
 		n.visible = en["gone"] <= 0.0
-		if en["kind"] == "steelie" and en.has("b"):
-			n.position = en["b"]["pos"] + Vector3(0, D.R, 0)
-			var sv: Vector3 = en["b"]["vel"]
-			var sh := Vector2(sv.x, sv.z)
-			if sh.length() > 0.01:
-				n.rotate(Vector3(sh.y, 0, -sh.x).normalized(), sh.length() * delta / D.R)
+		if en["kind"] == "steelie":
+			if en.has("b"):
+				n.position = en["b"]["pos"] + Vector3(0, D.R, 0)
+				_spin(n, en["b"]["vel"], delta)
+			else:
+				var p: Vector2 = en["pos"]
+				n.position = Vector3(p.x, e.course.height_at(p) + D.R, p.y)
+			n.visible = n.visible and n.position.y > _place.ground_y
+			if list.size() < 4:
+				list.append(Vector4(n.position.x, n.position.y, n.position.z, 2.0 if n.visible else 0.0))
 		else:
 			var p: Vector2 = en["pos"]
+			var was := n.position
 			n.position = Vector3(p.x, e.course.height_at(p), p.y)
-	if _goal:
-		var banner := _goal.find_child("banner", true, false) as Node3D
+			var go := n.position - was
+			if go.length() > 0.001 and go.length() < 0.5:
+				n.rotation.y = lerp_angle(n.rotation.y, atan2(go.x, go.z), minf(1.0, delta * 6.0))
+	while list.size() < 4:
+		list.append(Vector4.ZERO)
+	for m in _shared:
+		m.set_shader_parameter("balls", list)
+	for m in _ball_mats:
+		m.set_shader_parameter("balls", list)
+	_ball_mats[0].set_shader_parameter("floor_y", _floor_under(at))
+	var si := 1
+	for i in e.enemies.size():
+		if e.enemies[i]["kind"] == "steelie" and si < _ball_mats.size():
+			_ball_mats[si].set_shader_parameter("floor_y", _floor_under(_enemy_nodes[i].position - Vector3(0, D.R, 0)))
+			si += 1
+	_light_gates(delta)
+	_debris.step(delta * slow)
+	if _arch:
+		_ring = maxf(0.0, _ring - delta * 0.16)
+		var bell := _arch.find_child("bell", true, false) as Node3D
+		if bell:
+			bell.rotation.x = sin(_time * 7.5 * (0.6 if _done >= 0.0 else 1.0)) * 0.5 * _ring * _ring
+		var banner := _arch.find_child("banner", true, false) as Node3D
 		if banner:
-			banner.rotation.x = sin(_time * 3.0) * 0.08
+			banner.rotation.x = sin(_time * 1.3) * 0.025 + sin(_time * 3.1) * 0.05 * _ring
 	_shake = maxf(0.0, _shake - delta * 1.8)
-	if e.phase == D.Phase.FINISHED:
-		_orbit += delta * 0.6
 	_place_camera(delta)
 
 
-## The classic diagonal view, following the marble with a little lead along its motion, pulled back at speed, staying
-## up to watch a fall, swinging round the goal at the finish.
+func _floor_under(at: Vector3) -> float:
+	var g := game.engine.course.height_at(Vector2(at.x, at.z))
+	return g if g > -INF and g < at.y + 0.3 else -1000.0
+
+
+func _spin(n: Node3D, v: Vector3, delta: float) -> void:
+	var hv := Vector2(v.x, v.z)
+	if hv.length() > 0.01:
+		n.rotate(Vector3(hv.y, 0, -hv.x).normalized(), hv.length() * delta / D.R)
+		n.basis = n.basis.orthonormalized()
+
+
+## Past the line the rules stop; the marble rolls on by itself and comes to rest on the goal's squares.
+func _coast(dt: float) -> Vector3:
+	var c := game.engine.course
+	_roll_v *= exp(-dt * 2.6)
+	var nx := _roll_at + _roll_v * dt
+	for axis in [0, 2]:
+		var probe := _roll_at
+		probe[axis] = nx[axis] + signf(_roll_v[axis]) * 0.45
+		if c.kind(int(floor(probe.x)), int(floor(probe.z))) != "G":
+			_roll_v[axis] *= -0.35
+			nx[axis] = _roll_at[axis]
+	nx.y = c.height_at(Vector2(nx.x, nx.z))
+	_roll_at = nx
+	return nx
+
+
+## The classic diagonal view, following the marble with a little lead along its motion, pulled back at speed, staying up to
+## watch a fall; at the goal it comes down to the marble.
 func _place_camera(delta: float, snap := false) -> void:
 	var e := game.engine
 	var p: Vector3 = e.ball["pos"]
 	var v: Vector3 = e.ball["vel"]
-	# look ahead: down the course (+z) and along the marble's motion, so what comes next is in view
+	if _done >= 0.0:
+		_finale_camera()
+		return
 	var lead := Vector3(v.x, 0, v.z) * 0.4 + Vector3(0, 0, 2.0)
 	var look := p + lead
 	if e.ball["air"] or e.phase == D.Phase.DYING:
-		# watch the fall from where it left the course
 		look.y = maxf(look.y, e.ball.get("fall_from", p.y) - 2.0)
-	var dist := 19.0 + clampf(Vector2(v.x, v.z).length() * 0.35, 0.0, 4.0)
-	var yaw := YAW + _orbit
-	var off := Vector3(sin(yaw) * cos(PITCH), sin(PITCH), cos(yaw) * cos(PITCH)) * dist
-	var pos := look + off
-	var j := Vector3(sin(_time * 47.0), cos(_time * 41.0), 0) * _shake * _shake * (0.3 if Settings.camera_shake else 0.0)
+	var dist := 16.5 + clampf(Vector2(v.x, v.z).length() * 0.4, 0.0, 4.5)
+	var off := Vector3(sin(YAW) * cos(PITCH), sin(PITCH), cos(YAW) * cos(PITCH)) * dist
 	var k := 1.0 if snap else minf(1.0, delta * 4.0)
-	_cam_pos = _cam_pos.lerp(pos, k)
+	_cam_pos = _cam_pos.lerp(look + off, k)
 	_cam_look = _cam_look.lerp(look, k)
+	var j := Vector3(sin(_time * 47.0), cos(_time * 41.0), 0) * _shake * _shake * (0.3 if Settings.camera_shake else 0.0)
 	camera.position = _cam_pos + j
 	camera.look_at(_cam_look, Vector3.UP)
+	camera.fov = 40.0
+	_lens.dof_blur_far_distance = dist + 5.5
+	_lens.dof_blur_far_transition = 16.0
+	_lens.dof_blur_near_enabled = false
+	_lens.dof_blur_amount = 0.055
+
+
+func _finale_camera() -> void:
+	var m := _roll_at + Vector3(0, D.R, 0)
+	var k := smoothstep(0.0, 1.0, clampf(_done / 1.9, 0.0, 1.0))
+	# down on the far side of the marble's light, so that it glows, then slowly round it
+	var yaw := YAW + 0.25 - k * 0.55 - maxf(0.0, _done - 1.2) * 0.085
+	var dist := lerpf(19.0, 2.7 - minf(_done, 5.0) * 0.12, pow(k, 0.55))
+	var pitch := lerpf(PITCH, deg_to_rad(17.0), k)
+	var pos := m + Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)) * dist
+	var look := m + Vector3(0, 0.12, 0) * k
+	var w := smoothstep(0.0, 1.0, clampf(_done / 0.8, 0.0, 1.0))
+	_cam_pos = (_from[0] as Vector3).lerp(pos, w)
+	_cam_look = (_from[1] as Vector3).lerp(look, w)
+	camera.position = _cam_pos
+	camera.look_at(_cam_look, Vector3.UP)
+	camera.fov = lerpf(40.0, 34.0, k)
+	var d := _cam_pos.distance_to(m)
+	_lens.dof_blur_far_distance = lerpf(24.0, d + 0.35, k)
+	_lens.dof_blur_far_transition = lerpf(16.0, 5.0, k)
+	_lens.dof_blur_near_enabled = k > 0.6
+	_lens.dof_blur_near_distance = d * 0.62
+	_lens.dof_blur_near_transition = d * 0.35
+	_lens.dof_blur_amount = lerpf(0.055, 0.09, k)

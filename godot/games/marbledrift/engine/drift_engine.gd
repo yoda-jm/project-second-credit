@@ -272,7 +272,7 @@ func _die(how: String) -> void:
 
 func _finish() -> void:
 	phase = Phase.FINISHED
-	phase_t = 3.0
+	phase_t = 5.5
 	score += int(clock * 10.0) + 1000
 	event.emit("finish", {"time_left": clock})
 

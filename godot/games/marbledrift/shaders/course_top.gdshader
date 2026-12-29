@@ -1,173 +1,174 @@
 shader_type spatial;
-// Marble Drift: the course's top faces (our own design, CC BY-SA 4.0). Polished chequered tiles like a lacquered toy
-// track: each 1-unit tile is a slightly domed pillow with a soft bevel, a dark groove and a thin glowing seam, under a
-// glossy clear coat (the environment's sky gives the reflections). Steeper faces are a touch darker.
-// Mesh contract (built by the view from the height field): UV = world x, z (1 unit per cell); COLOR.r = the cell's
-// kind index in ".#_~G=^" order / 6 (give a cell's four vertices the same colour). Per kind:
-//   .  floor: the chequer                     #  wall top: brushed metal trim with a glowing inset band
-//   _  void: discarded (never drawn)          ~  acid: bubbling green glow
-//   G  goal: a fine chequered finish with light rings and a chase of light along z
-//   =  glass: icy translucent-looking floor with frozen veins inside and glints   ^  rough: studded rubber grip
-// Everything animates on TIME (deterministic with a fixed frame rate). DriftSky.palette(theme) gives the colours.
-render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
+// Marble Drift: the top of the course, as a cabinet maker would lay it. Squares of two veneers under lacquer, each cut from
+// its own place in the sheet and lying a hair out of level with its neighbours, so the light breaks from one to the next;
+// brass at the edges over the drop; cork where the floor holds, a small ebony and maple chequer at the goal, a brass tray of
+// green acid, oak blocks for walls. UV = world x, z; the kinds come from the map (drift.gdshaderinc). CC BY-SA 4.0.
+render_mode cull_back;
+#include "res://games/marbledrift/shaders/drift.gdshaderinc"
 
-#include "res://games/marbledrift/shaders/drift_noise.gdshaderinc"
+uniform sampler2D t_cork : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D t_cork_nrm : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D t_oak : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D t_pale_nrm : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D t_iron : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D t_detail : filter_linear_mipmap_anisotropic, repeat_enable;
 
-uniform vec3 tile_a : source_color = vec3(0.93, 0.94, 0.97);   // the light squares
-uniform vec3 tile_b : source_color = vec3(0.13, 0.40, 0.88);   // the coloured squares
-uniform vec3 seam : source_color = vec3(0.45, 0.88, 1.0);      // the glowing seams between tiles
-uniform vec3 accent : source_color = vec3(1.0, 0.72, 0.22);    // goal lights, wall trim band
-uniform vec3 trim : source_color = vec3(0.78, 0.8, 0.86);      // wall tops (brushed metal)
-uniform vec3 glass : source_color = vec3(0.5, 0.85, 1.0);
-uniform vec3 acid : source_color = vec3(0.4, 1.0, 0.18);
-uniform float seam_energy = 2.4;
-uniform float gloss : hint_range(0.0, 1.0) = 0.1;              // tile roughness (lower = sharper reflections)
-uniform float bevel : hint_range(0.02, 0.3) = 0.11;            // bevel width, in tile units
-uniform float bevel_depth : hint_range(0.0, 0.08) = 0.028;     // how much the bevel tilts the normal
-uniform float slope_shade : hint_range(0.0, 1.0) = 0.32;       // darkening of steep faces
-
-varying flat int v_kind;
-varying vec3 v_wpos;
-varying vec3 v_wn;
+varying vec3 wpos;
+varying vec3 wnrm;
 
 void vertex() {
-	v_kind = int(round(COLOR.r * 6.0));
-	v_wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	v_wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wnrm = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 }
 
-// d/dx smoothstep(0, b, x)
-float ss_d(float b, float x) {
-	float t = clamp(x / b, 0.0, 1.0);
-	return 6.0 * t * (1.0 - t) / b;
+float line(float d, float w, float px) {        // a line of half width w at distance d, never thinner than a pixel
+	return clamp((w - d) / px + 0.5, 0.0, 1.0) * clamp(2.0 * w / px, 0.0, 1.0);
 }
 
 void fragment() {
-	int k = v_kind;
-	if (k == 2) {
-		discard;
-	}
-	float t = TIME;
 	vec2 p = UV;
 	vec2 cell = floor(p);
-	vec2 f = fract(p);
-	vec2 e = min(f, 1.0 - f);
-	float edge = min(e.x, e.y);
+	ivec2 ic = ivec2(cell);
+	int k = kind_at(ic);
+	if (k == VOID || k == 5) { discard; }
+	vec2 f = p - cell;
+	float px = max(length(fwidth(p)) * 0.7, 1e-4);
 	float par = mod(cell.x + cell.y, 2.0);
-	vec3 wn = normalize(v_wn);
+	vec2 h = hash2(cell);
+	vec3 wn = normalize(wnrm);
 	vec3 tx = normalize(vec3(1.0, 0.0, 0.0) - wn * wn.x);
 	vec3 tz = normalize(vec3(0.0, 0.0, 1.0) - wn * wn.z);
-	vec3 wv = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);   // towards the camera
-	float px = max(fwidth(p.x), fwidth(p.y));                        // one pixel, in tile units
-	float detail = 1.0 - smoothstep(0.04, 0.2, px);                  // fine detail fades when tiles are tiny
-
-	// the pillow bevel: the height rises over `bevel` from each edge; its gradient tilts the normal outwards
-	vec2 g = vec2(ss_d(bevel, e.x) * sign(0.5 - f.x), ss_d(bevel, e.y) * sign(0.5 - f.y)) * bevel_depth * detail;
-	float groove = smoothstep(0.0, 0.03 + px, edge);                 // 0 in the groove between tiles
-	float seam_line = 1.0 - smoothstep(0.004, 0.004 + px * 1.3, edge);
-	float rim = 1.0 - smoothstep(0.0, bevel, edge);                  // over the bevel
-
-	vec3 base = mix(tile_a, tile_b, par);
-	base *= 0.95 + 0.05 * (f.x + f.y) * 0.5 + 0.03 * (md_hash(cell + 3.1) - 0.5);
-	float rough = gloss;
+	vec4 near = vec4(f.x, 1.0 - f.x, f.y, 1.0 - f.y);                // to the cell's four edges
+	int ks[4] = {kind_at(ic + ivec2(-1, 0)), kind_at(ic + ivec2(1, 0)), kind_at(ic + ivec2(0, -1)), kind_at(ic + ivec2(0, 1))};
+	float rim = 9.0;               // distance to the drop
+	float wall = 9.0;              // to the foot of a wall
+	float other = 9.0;             // to another kind of floor
+	vec2 slope = vec2(0.0);
+	for (int i = 0; i < 4; i++) {
+		vec2 dir = i < 2 ? vec2(i == 0 ? -1.0 : 1.0, 0.0) : vec2(0.0, i == 2 ? -1.0 : 1.0);
+		if (ks[i] == VOID || ks[i] == 5 || (k == 1 && ks[i] != 1)) { if (near[i] < rim) { rim = near[i]; slope = dir; } }
+		else if (ks[i] == 1 && k != 1) { wall = min(wall, near[i]); }
+		if (ks[i] != k && ks[i] != VOID) { other = min(other, near[i]); }
+	}
+	// an inner corner: only the diagonal neighbour is missing
+	for (int i = 0; i < 4; i++) {
+		vec2 s = vec2(i % 2 == 0 ? -1.0 : 1.0, i < 2 ? -1.0 : 1.0);
+		if (kind_at(ic + ivec2(s)) == VOID && kind_at(ic + ivec2(int(s.x), 0)) != VOID && kind_at(ic + ivec2(0, int(s.y))) != VOID && k != 1) {
+			vec2 q = vec2(s.x < 0.0 ? f.x : 1.0 - f.x, s.y < 0.0 ? f.y : 1.0 - f.y);
+			float m = max(q.x, q.y);
+			if (m < rim) { rim = m; slope = q.x > q.y ? vec2(s.x, 0.0) : vec2(0.0, s.y); }
+		}
+	}
+	vec3 det = texture(t_detail, p * 0.31).rgb;
+	vec3 fine = texture(t_detail, p.yx * 0.83 + 0.37).rgb;
+	vec3 col;
+	float rough = 0.2;
 	float metal = 0.0;
 	float coat = 1.0;
+	vec2 tilt = (h - 0.5) * 0.012;                         // no tile lies quite level
 	vec3 emit = vec3(0.0);
-	vec3 seam_col = seam;
-	float seam_e = seam_energy;
-	vec2 bump = vec2(0.0);
+	float joint = min(min(near.x, near.y), min(near.z, near.w));
+	float gap = line(joint, 0.007, px);
 
-	if (k == 1) {
-		// wall top: brushed metal, a bright bevel and a glowing inset band
-		float br = md_noise(vec2(p.x * 3.0, p.y * 140.0)) * 0.6 + md_noise(vec2(p.x * 9.0, p.y * 400.0)) * 0.4;
-		base = trim * (0.8 + 0.25 * br);
-		metal = 0.95;
-		rough = 0.22 + 0.12 * br;
-		coat = 0.3;
-		float band = smoothstep(0.12, 0.13 + px, edge) * (1.0 - smoothstep(0.155, 0.165 + px, edge));
-		emit += accent * band * 2.2 * detail;
-		seam_col = accent;
-		seam_e *= 0.7;
-	} else if (k == 3) {
-		// acid: dark lacquer over a churning green glow, bubbles that swell and pop
-		vec2 q = p * 2.2 + vec2(0.0, -t * 0.12);
-		float sw = md_fbm(p * 1.3 + vec2(t * 0.07, -t * 0.11), 3);
-		vec2 c = md_cells(q + sw * 0.6);
-		float life = fract(t * 0.35 + c.y * 7.0);
-		float r = 0.12 + 0.32 * life;
-		float shell = smoothstep(r - 0.07, r - 0.01, c.x) * (1.0 - smoothstep(r - 0.01, r + 0.015, c.x));
-		float inside = 1.0 - smoothstep(r - 0.02, r, c.x);
-		float pop = smoothstep(0.85, 1.0, life);
-		base = vec3(0.01, 0.04, 0.01);
-		rough = 0.05;
-		coat = 1.0;
-		emit = acid * (0.35 + 0.9 * sw * sw) + acid * shell * (1.6 - 1.4 * pop) + vec3(0.8, 1.0, 0.6) * inside * 0.08;
-		bump = vec2(md_noise(q * 3.0 + t) - 0.5, md_noise(q * 3.0 - t + 5.0) - 0.5) * 0.25;
-		seam_col = acid;
-	} else if (k == 4) {
-		// goal: a fine chequered finish, rings of light swelling from each tile and a chase along the course
-		vec2 q = floor(p * 4.0);
-		float c4 = mod(q.x + q.y, 2.0);
-		base = mix(vec3(0.03, 0.03, 0.04), vec3(0.92, 0.92, 0.9), c4);
-		rough = 0.08;
-		float rr = length(f - 0.5);
-		float ring = exp(-pow((rr - fract(t * 0.6) * 0.75) * 16.0, 2.0)) * (1.0 - fract(t * 0.6));
-		float chase = pow(0.5 + 0.5 * sin((p.y - t * 4.0) * 1.1), 10.0);
-		emit = accent * (ring * 2.4 + chase * 1.3 * (0.4 + 0.6 * c4) + 0.12);
-		seam_col = accent;
-		seam_e *= 1.3;
-	} else if (k == 5) {
-		// glass: nearly black so the reflections carry it, frozen veins seen through depth, glints that move
-		vec2 depth_off = -wv.xz / max(wv.y, 0.25);
-		vec2 p1 = p + depth_off * 0.18;
-		vec2 p2 = p + depth_off * 0.42;
-		float v1 = 1.0 - smoothstep(0.0, 0.035, abs(md_noise(p1 * 2.3) - 0.5));
-		float v2 = 1.0 - smoothstep(0.0, 0.06, abs(md_noise(p2 * 1.4 + 7.0) - 0.5));
-		float cloud = md_fbm(p2 * 0.9, 3);
-		base = glass * 0.08;
-		rough = 0.025;
-		coat = 1.0;
-		float fres = pow(1.0 - clamp(dot(wn, wv), 0.0, 1.0), 4.0);
-		emit = glass * (0.1 + 0.35 * cloud * cloud + 0.7 * v1 * detail + 0.3 * v2 * detail + 0.5 * fres);
-		vec2 sc = floor(p * 26.0);
-		float h = md_hash(sc + floor(wv.xz * 9.0) * 17.0);
-		float tw = 0.5 + 0.5 * sin(t * 4.0 + h * 60.0);
-		vec2 so = fract(p * 26.0) - 0.5;
-		float spark = step(0.965, h) * tw * (1.0 - smoothstep(0.0, 0.18, length(so)));
-		emit += vec3(1.0) * spark * 6.0 * detail;
-		seam_col = mix(glass, vec3(1.0), 0.4);
+	if (k == 0 || k == 4) {
+		if (k == 4) {
+			vec2 q = p * 4.0;
+			vec2 qc = floor(q);
+			par = mod(qc.x + qc.y, 2.0);
+			col = veneer(p * 1.0, qc, par);
+			col = par < 0.5 ? col * 1.05 : col * vec3(0.16, 0.13, 0.12);
+			vec2 e = min(q - qc, 1.0 - (q - qc));
+			gap = line(min(e.x, e.y) * 0.25, 0.004, px) * 0.8;
+			tilt = (hash2(qc) - 0.5) * 0.014;
+		} else {
+			col = veneer(p, cell, par);
+		}
+		vec3 n = texture(t_pale_nrm, (par < 0.5 ? p.yx : p) * 0.23 + h * 7.0).rgb * 2.0 - 1.0;
+		tilt += n.xy * 0.03;
+		rough = 0.17 + 0.1 * fine.b;
+		// worn along the middle of the way, where everything rolls: the lacquer is duller there
+		col = mix(col, vec3(0.018, 0.01, 0.006), gap * 0.85);
 	} else if (k == 6) {
-		// rough: studded rubber grip, four by four studs per tile
-		vec2 s = fract(p * 4.0) - 0.5;
-		float r = length(s);
-		float stud = 1.0 - smoothstep(0.25, 0.3 + px * 4.0, r);
-		float hgt = sqrt(max(0.09 - r * r, 0.0));
-		bump = s / max(hgt, 0.08) * stud * 0.35 * detail;
-		base = mix(base * vec3(0.55, 0.55, 0.6), base * 0.9 + 0.04, stud);
-		rough = mix(0.65, 0.4, stud);
+		vec2 q = p * 0.42;
+		col = LIN(texture(t_cork, q).rgb) * vec3(0.5, 0.42, 0.36);
+		vec3 n = texture(t_cork_nrm, q).rgb * 2.0 - 1.0;
+		tilt = n.xy * 0.9;
+		rough = 0.85;
 		coat = 0.0;
-		groove *= mix(0.6, 1.0, smoothstep(0.2, 0.32, r));
-		seam_e *= 0.6;
+		gap = 0.0;
+	} else if (k == 1) {
+		vec2 q = p * vec2(0.23, 0.23) + hash2(vec2(cell.x + cell.y * 0.0, 5.0)) * 3.0;
+		col = LIN(texture(t_oak, q.yx).rgb) * vec3(0.95, 0.78, 0.6) * mix(0.85, 1.12, h.x);
+		rough = 0.34;
+		coat = 0.5;
+		float bev = smoothstep(0.075, 0.0, rim);
+		tilt += slope * bev * bev * 0.9;
+		col *= 1.0 + bev * 0.35;
+		rim = 9.0;
+		col = mix(col, vec3(0.02, 0.012, 0.007), gap * 0.9 * step(0.02, 9.0));
 	} else {
-		// floor: tiny paint flakes catch the light near the camera
-		float fl = md_hash(floor(p * 60.0));
-		emit += seam * step(0.992, fl) * 0.6 * detail * (0.5 + 0.5 * sin(t * 2.0 + fl * 80.0));
-		emit += seam * rim * 0.06 * seam_e;
+		// the acid: a thin green liquid moving in its tray
+		vec2 q = p * 1.7;
+		float t = TIME * 0.55;
+		vec2 g = vec2(0.0);
+		for (int i = 0; i < 5; i++) {
+			float a = float(i) * 2.4 + 0.5;
+			vec2 d = vec2(cos(a), sin(a));
+			float fr = 1.6 + float(i) * 1.15;
+			g += d * cos(dot(q, d) * fr + t * (1.0 + float(i) * 0.33) + float(i)) * 0.5 / fr * fr * 0.16;
+		}
+		tilt = g * 0.55;
+		vec2 bed = p + g * 0.12;
+		float dots = texture(t_iron, bed * 0.33).r;
+		float caus = pow(clamp(0.5 + 0.5 * sin(bed.x * 7.0 + g.x * 9.0 + t) * sin(bed.y * 7.0 + g.y * 9.0 - t * 0.8), 0.0, 1.0), 5.0);
+		col = vec3(0.02, 0.10, 0.006) * (0.3 + dots * 1.6);
+		emit = vec3(0.045, 0.22, 0.01) * (0.1 + caus * 0.55) * (0.4 + dots);
+		vec2 bc = floor(p * 3.0 + vec2(0.0, 0.0));
+		vec2 bh = hash2(bc + floor(TIME * 0.4 + hash2(bc).x) * 7.0);
+		float age = fract(TIME * 0.4 + hash2(bc).x);
+		float bd = length(fract(p * 3.0) - 0.3 - bh * 0.4) - 0.2 * age * bh.x;
+		float bub = smoothstep(0.03, 0.0, abs(bd)) * step(age, 0.94) * step(0.5, bh.y);
+		emit += vec3(0.2, 0.5, 0.1) * bub * 0.35;
+		rough = 0.05;
+		gap = 0.0;
 	}
+	// strips of brass: over the drop, and between one floor and another
+	float strip = k == 1 ? 0.0 : max(line(abs(rim - 0.045), 0.045, px), line(other, k == 3 ? 0.07 : 0.028, px));
+	if (strip > 0.001) {
+		float along = abs(slope.x) > 0.5 ? p.y : p.x;
+		float b = texture(t_iron, vec2(along * 0.12, rim * 2.0) + 0.2).r;
+		vec3 brass = vec3(0.62, 0.42, 0.17) * (0.72 + b * 0.65);
+		brass = mix(brass, vec3(0.2, 0.12, 0.05), smoothstep(0.45, 0.8, det.b) * 0.45);
+		col = mix(col, brass, strip);
+		metal = strip;
+		rough = mix(rough, 0.24 + b * 0.2 + fine.r * 0.15, strip);
+		coat *= 1.0 - strip;
+		emit *= 1.0 - strip;
+		tilt = mix(tilt, slope * smoothstep(0.05, 0.0, rim) * 0.8 + (fine.xy - 0.4) * 0.03, strip);
+		col = mix(col, vec3(0.02, 0.012, 0.006), line(abs(rim - 0.094), 0.005, px) * 0.8);
+	}
+	// handling: fine scratches, and what fingers leave
+	rough += det.g * 0.09 + det.r * 0.12;
+	col *= 1.0 + det.r * 0.05;
+	// shelter at the foot of the walls
+	float shade = 1.0 - 0.5 * exp(-wall * 5.0);
+	vec2 bl = ball_light(wpos);
+	col *= shade * bl.x;
+	emit += (metal > 0.5 ? vec3(0.4, 0.3, 0.16) : min(col / max(bl.x, 0.2) * 1.4, vec3(1.0))) * LIN(glass_col) * sun_col * bl.y * 0.8;
+	vec3 n = normalize(wn + tx * tilt.x + tz * tilt.y);
+	// the marbles stand mirrored in the lacquer
+	vec3 wv = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
+	vec3 r = reflect(-wv, n);
+	vec4 bm = ball_mirror(wpos, r);
+	float fres = 0.04 + 0.96 * pow(1.0 - clamp(dot(n, wv), 0.0, 1.0), 5.0);
+	float shine = mix(fres * coat, 0.6, metal) * (k == 6 ? 0.0 : 1.0);
+	emit += bm.rgb * bm.a * shine * 0.9;
 
-	// slope: steeper faces a touch darker
-	float slope = clamp((1.0 - wn.y) * 3.0, 0.0, 1.0);
-	base *= 1.0 - slope_shade * slope;
-
-	vec3 n = normalize(wn - tx * (g.x + bump.x) - tz * (g.y + bump.y));
-	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
-	ALBEDO = base * mix(0.18, 1.0, groove);
-	ROUGHNESS = mix(0.5, rough, groove);
+	ALBEDO = OUT(col);
 	METALLIC = metal;
-	SPECULAR = 0.6;
-	CLEARCOAT = coat * groove;
-	CLEARCOAT_ROUGHNESS = 0.04;
-	AO = mix(0.35, 1.0, groove);
-	AO_LIGHT_AFFECT = 0.3;
-	EMISSION = emit + seam_col * seam_line * seam_e * mix(0.35, 1.0, detail);
+	ROUGHNESS = clamp(rough, 0.06, 1.0);
+	SPECULAR = 0.38 * (1.0 - bm.a * 0.85);
+	EMISSION = OUT(emit);
+	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+	AO = shade * mix(1.0, bl.x, 0.6);
 }
