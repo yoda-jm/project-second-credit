@@ -96,7 +96,7 @@ void fragment() {
 	col += left * (sky_col * 0.6 + sun_col * lit * 0.12);
 	col += sun_col * lit * (pow(max(dot(r, sun_dir), 0.0), 1500.0) * 6.0 + pow(max(dot(r, sun_dir), 0.0), 40.0) * 0.03);
 	col += (sky_col * 0.5 + sun_col * lit * 0.35) * arris * 0.45 * smoothstep(0.45, 0.8, texture(t_detail, lpos.xz * 1.7 + lpos.y + tint.a).b);
-	float rough = clamp(0.22 + 0.7 * smoothstep(0.45, 0.8, texture(t_detail, lpos.xy * 1.3 + lpos.z + tint.a * 3.0).b) + arris * 0.3, 0.0, 0.9);     // broken ice is white where it is crushed
+	float rough = clamp(0.12 + 0.55 * smoothstep(0.35, 1.15, texture(t_detail, lpos.xy * 0.45 + lpos.zx * 0.31 + tint.a * 3.0, 1.5).b) + arris * 0.3, 0.0, 0.9);     // broken ice is white where it is crushed
 	vec3 white = vec3(0.82, 0.90, 0.95) * (sky_col * (0.65 + 0.35 * n.y) + sun_col * lit * (max(dot(n, sun_dir), 0.0) * 0.8 + 0.12) + warm(wpos, n));
 	ALBEDO = ART(mix(col, white, rough));
 }

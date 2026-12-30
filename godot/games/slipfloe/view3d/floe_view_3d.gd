@@ -318,7 +318,7 @@ func _on_event(kind: String, d: Dictionary) -> void:
 			_sync_blocks(e)
 			var p := cell(Vector2(d["cell"]), 0.0)
 			_powder(p + Vector3(0, 0.12, 0), 8, 1.6, 0.6)
-			_chips.shatter(p, Vector3.ZERO, 6, 0.6, 0.5)
+			_chips.shatter(p, Vector3.ZERO, 6, 0.6, 0.29)
 		"shatter":
 			var p := cell(Vector2(d["cell"]))
 			var f := Vector2(e.otter["facing"])
@@ -381,8 +381,10 @@ func _process(delta: float) -> void:
 	_lamps(e)
 	var feet := PackedVector4Array()
 	var along := Vector3(sin(_otter.rotation.y), 0, cos(_otter.rotation.y)) * 0.22
-	for p: Vector3 in [_otter.position - along * 0.6, _otter.position - along * 2.3]:
-		feet.append(Vector4(p.x, p.z, 0.16, 1.0))
+	var across := Vector3(along.z, 0, -along.x) * 0.5
+	var up := _otter_anim != null and _otter_anim.current_animation == "cheer"      # sitting up, it only stands on its hind feet
+	for p: Vector3 in ([_otter.position - along * 2.45 + across, _otter.position - along * 2.45 - across] if up else [_otter.position - along * 0.6, _otter.position - along * 2.3]):
+		feet.append(Vector4(p.x, p.z, 0.11 if up else 0.17, 1.0))
 	for v in _mites.values():
 		if feet.size() < 8:
 			feet.append(Vector4(v["node"].position.x, v["node"].position.z, 0.30, 1.0))

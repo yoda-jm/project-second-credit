@@ -128,7 +128,7 @@ float dusting(vec2 p, float more) {
 	float s = big * 0.55 + mid * 0.35 + fine * 0.22 - 0.84 + more;
 	vec2 uv = (p + vec2(6.5, 7.5)) / vec2(13.0, 15.0);
 	if (uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0) { s -= texture(t_trail, uv).r * (0.45 + 0.3 * fine); }
-	return smoothstep(-0.02, 0.30, s + 0.10 * (texture(t_detail, p * 2.3).g - 0.5));
+	return smoothstep(-0.02, 0.30, s + 0.06 * (texture(t_detail, p * 2.3).g - 0.5));
 }
 
 // The lake's own ice: dark water under it, white cracks at more than one depth.
@@ -150,7 +150,7 @@ vec3 lake_ice(vec2 p, vec3 v) {
 		float rough = texture(t_detail, vec2(along * 0.35, k)).b;
 		s += vec3(0.42, 0.55, 0.60) * smoothstep(0.030 * rough, 0.004, l) * rough;
 		float sheet = clamp((fract(k) - 0.5) * 7.3 / (abs(dp) < 0.01 ? 0.01 : dp), -1.0, 1.0);
-		s += vec3(0.10, 0.19, 0.22) * step(0.0, sheet) * step(sheet, 0.98) * smoothstep(0.4, 0.75, texture(t_detail, vec2(along * 0.5, sheet * 0.3)).b);
+		s += vec3(0.10, 0.19, 0.22) * step(0.0, sheet) * (1.0 - sheet) * smoothstep(0.4, 0.75, texture(t_detail, vec2(along * 0.5, sheet * 0.3)).b);
 	}
 	return s * 0.62 + vec3(0.003, 0.008, 0.012);
 }

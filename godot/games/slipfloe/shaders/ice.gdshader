@@ -56,7 +56,7 @@ void fragment() {
 	float gl = max(dot(r, sun_dir), 0.0);
 	col += sun_col * lit * (pow(gl, 500.0) * 3.0 + pow(gl, 40.0) * 0.16 + pow(gl, 9.0) * 0.03);
 	vec3 melt = textureLod(t_detail, fs * 0.40 + 0.7, 5.5).rgb - 0.5;                    // it bends what is behind it, never evenly
-	vec3 d = refract(v, normalize(n + (top ? vec3(melt.b, 0.0, melt.g) : vec3(melt.b * abs(gn.z), melt.g * 0.8, melt.b * abs(gn.x))) * 0.55), 1.0 / 1.31);
+	vec3 d = refract(v, normalize(mix(gn, n, 0.12) + (top ? vec3(melt.b, 0.0, melt.g) : vec3(melt.b * abs(gn.z), melt.g * 0.8, melt.b * abs(gn.x))) * 0.40), 1.0 / 1.31);
 	vec3 left = vec3(1.0 - f);
 	float clean = fract(seed * 23.7);                                                    // some blocks have hardly a bubble
 	vec3 absorb = -log(DEEP) * (1.0 + 0.5 * (fract(seed * 7.31) - 0.5));
@@ -119,7 +119,7 @@ void fragment() {
 		float murk = 0.0;
 		murk += 0.08 + 0.75 * smoothstep(0.74, 0.90, p0.y + (d1.b - 0.5) * 0.22) + 0.5 * smoothstep(0.3, 1.0, texture(t_detail, p0.xz * 0.9 + p0.y * 0.2 + seed, 2.0).b);
 		murk += 0.08 + 0.75 * smoothstep(0.74, 0.90, p1.y + (d1.b - 0.5) * 0.22) + 0.5 * smoothstep(0.3, 1.0, texture(t_detail, p1.xz * 0.9 + p1.y * 0.2 + seed, 2.0).b);
-		float held = 1.0 - exp(-murk * (kind > 1.5 && i == 0 ? 0.12 : 0.36) * t);
+		float held = 1.0 - exp(-murk * (kind > 1.5 && i == 0 ? 0.12 : 0.27) * t);
 		if (glow.r > 0.0) {                                                              // the flame in it: all the light it throws our way along the ray
 			vec3 c = vec3(0.0, 0.40, 0.0) - o;
 			float b = dot(c, d);
@@ -154,7 +154,7 @@ void fragment() {
 			break;
 		}
 		// the way it bends
-		vec3 nn = normalize(-m + (vec3(textureLod(t_detail, o.xz * 0.9 + seed, 3.0).b, 0.5, textureLod(t_detail, o.zx * 0.9 + o.y, 3.0).b) - 0.5) * 0.35);
+		vec3 nn = normalize(-m + (vec3(textureLod(t_detail, o.xz * 0.5 + seed, 5.0).b, 0.5, textureLod(t_detail, o.zx * 0.5 + o.y * 0.4, 5.0).b) - 0.5) * 0.35);
 		vec3 q = refract(d, nn, 1.31);
 		if (dot(q, q) > 0.0) {
 			float c = 1.0 - clamp(-dot(q, nn), 0.0, 1.0);
