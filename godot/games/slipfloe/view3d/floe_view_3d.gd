@@ -27,6 +27,7 @@ var _to_sun := Vector3.UP
 var _shared: Array[ShaderMaterial] = []      ## all that know the map and the sun
 var _ice: ShaderMaterial
 var _snow: ShaderMaterial
+var _lake: ShaderMaterial
 var _ice_mesh: Array[Mesh] = []
 var _cap_mesh: Array[Mesh] = []
 var _map: Image
@@ -85,6 +86,7 @@ func _ready() -> void:
 	_sun.directional_shadow_fade_start = 1.0
 	_sun.shadow_bias = 0.05
 	_sun.shadow_normal_bias = 1.5
+	_sun.shadow_blur = 1.6
 	add_child(_sun)
 	camera = Camera3D.new()
 	camera.fov = 30
@@ -153,7 +155,8 @@ func _play(ap: AnimationPlayer, anim: String, loop := false, speed := 1.0) -> vo
 
 
 func _build_world() -> void:
-	FloeShore.build(self, _surface("lake"), _snow, _ice, _surface("water"))
+	_lake = _surface("lake")
+	FloeShore.build(self, _lake, _snow, _ice, _surface("water"))
 	var bank := _surface("snow")
 	bank.set_shader_parameter("bank", 1.0)
 	var pieces: Array[Mesh] = []
@@ -171,8 +174,8 @@ func _build_world() -> void:
 				Vector2i(1, 0): c = Vector2(E.W - 1 + 0.79, i)
 			var w := _put(pieces[(i * 7 + side.x * 2 + side.y + 9) % 3], bank, cell(c, -0.03))
 			var h := sin(i * 12.9 + side.x * 7.0 + side.y * 3.0)
-			w.rotation = Vector3(0, (0.0 if side.x == 0 else PI * 0.5) + (PI if h > 0.0 else 0.0) + h * 0.03, 0)
-			w.scale.y = 1.0 + 0.10 * sin(i * 5.3 + side.y)
+			w.rotation = Vector3(h * 0.05, (0.0 if side.x == 0 else PI * 0.5) + (PI if h > 0.0 else 0.0) + h * 0.07, sin(i * 4.1) * 0.03)
+			w.scale = Vector3(1.05 + 0.13 * sin(i * 7.9 + side.x), 1.0 + 0.20 * sin(i * 5.3 + side.y), 1.0 + 0.16 * sin(i * 3.7 + side.x * 2.0))
 			w.set_meta("base", w.position)
 			list.append(w)
 		_walls[side] = list
@@ -204,6 +207,7 @@ func _on_stage(e: FloeEngine) -> void:
 	_stage.add_child(_otter)
 	_otter.scale = Vector3.ONE * 1.24
 	_otter_anim = _otter.find_child("AnimationPlayer", true, false)
+	FloePhoto.fur_fill((HOURS[e.stage % HOURS.size()][3] as Vector3) * 1.5 + (HOURS[e.stage % HOURS.size()][2] as Vector3) * 0.09)
 	_play(_otter_anim, "idle", true)
 	_sync_blocks(e)
 	_fit_aspect = 0.0
@@ -375,6 +379,16 @@ func _process(delta: float) -> void:
 			w.position = (w.get_meta("base") as Vector3) + Vector3(side.x, 0, side.y) * sin(k * 60.0) * k * 0.12
 	_bright = move_toward(_bright, 2.2 if e.gem_done else 1.0, delta * 2.0)
 	_lamps(e)
+	var feet := PackedVector4Array()
+	var along := Vector3(sin(_otter.rotation.y), 0, cos(_otter.rotation.y)) * 0.22
+	for p: Vector3 in [_otter.position - along * 0.6, _otter.position - along * 2.3]:
+		feet.append(Vector4(p.x, p.z, 0.20, 1.0))
+	for v in _mites.values():
+		if feet.size() < 8:
+			feet.append(Vector4(v["node"].position.x, v["node"].position.z, 0.30, 1.0))
+	while feet.size() < 8:
+		feet.append(Vector4(0, 0, 1, 0))
+	_lake.set_shader_parameter("feet", feet)
 	if _swept:
 		_swept = false
 		_trail_tex.update(_trail)

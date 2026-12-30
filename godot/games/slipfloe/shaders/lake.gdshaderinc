@@ -23,7 +23,7 @@ uniform vec4 lamps[8];                               // flames: where, and how s
 const float HIGH = 0.9;
 const float HALF = 0.475;
 const vec3 FLAME = vec3(1.0, 0.42, 0.10);
-const vec3 DEEP = vec3(0.34, 0.80, 0.86);            // what a metre of ice leaves of white
+const vec3 DEEP = vec3(0.46, 0.82, 0.87);            // what a metre of ice leaves of white
 
 vec2 hash2(vec2 p) {
 	vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
@@ -66,7 +66,7 @@ vec3 ice_shade(vec3 p, vec2 h, float seed) {
 	float thread = exp(-wave * wave * 420.0) * 0.8;                                      // light gathered by its waves
 	float top = e.y > HIGH - 0.01 ? 0.75 : 1.0;
 	float rim = smoothstep(0.0, 0.22, len);
-	return pow(DEEP, vec3(len * 0.9)) * mix(0.62, (0.40 + thread) * top, rim);
+	return pow(DEEP, vec3(len * 0.9)) * mix(0.80, (0.56 + thread) * top, rim);
 }
 
 vec3 through(vec3 p) {
@@ -125,7 +125,7 @@ float dusting(vec2 p, float more) {
 	float big = texture(t_detail, p * 0.043 + 0.17).b;
 	float mid = texture(t_detail, p * vec2(0.16, 0.11) + 0.4).b;
 	float fine = texture(t_detail, p * 0.71).b;
-	float s = big * 0.55 + mid * 0.35 + fine * 0.22 - 0.60 + more;
+	float s = big * 0.55 + mid * 0.35 + fine * 0.22 - 0.84 + more;
 	vec2 uv = (p + vec2(6.5, 7.5)) / vec2(13.0, 15.0);
 	if (uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0) { s -= texture(t_trail, uv).r * (0.45 + 0.3 * fine); }
 	return smoothstep(0.0, 0.20, s);
@@ -138,8 +138,21 @@ vec3 lake_ice(vec2 p, vec3 v) {
 	vec3 b = LIN(texture(t_ice, (p + slip * 0.16).yx * 0.083 + 0.37).rgb);
 	vec3 c = LIN(texture(t_ice, (p + slip * 0.42) * 0.051 + 0.71).rgb);
 	vec3 s = a * vec3(0.62, 0.86, 0.98) + max(b - 0.05, vec3(0.0)) * vec3(0.42, 0.78, 0.92) + max(c - 0.06, vec3(0.0)) * vec3(0.20, 0.55, 0.70);
-	s = mix(vec3(dot(s, vec3(0.3, 0.5, 0.2))), s, 0.80);
-	return s * 0.72 + vec3(0.003, 0.011, 0.017);
+	float big = textureLod(t_detail, p * 0.021 + 0.6, 3.0).b;                                   // clear black ice here, cloudy there
+	s = mix(vec3(dot(s, vec3(0.3, 0.5, 0.2))) * vec3(0.9, 1.0, 1.08), s, 0.62) * mix(0.40, 1.15, smoothstep(0.15, 0.85, big));
+	vec2 q = p + (textureLod(t_detail, p * 0.035, 5.0).br - 0.5) * 3.0;                              // long cracks, from shore to shore, that go down
+	for (int i = 0; i < 3; i++) {
+		vec2 a1 = vec2(cos(float(i) * 2.2 + 0.5), sin(float(i) * 2.2 + 0.5));
+		float k = dot(q, a1) / 7.3 + float(i) * 0.31;
+		float l = abs(fract(k) - 0.5) * 7.3;
+		float dp = dot(slip, a1) * 0.30;
+		float along = dot(q, vec2(-a1.y, a1.x));
+		float rough = texture(t_detail, vec2(along * 0.35, k)).b;
+		s += vec3(0.42, 0.55, 0.60) * smoothstep(0.030 * rough, 0.004, l) * rough;
+		float sheet = clamp((fract(k) - 0.5) * 7.3 / (abs(dp) < 0.01 ? 0.01 : dp), -1.0, 1.0);
+		s += vec3(0.10, 0.19, 0.22) * step(0.0, sheet) * step(sheet, 0.98) * smoothstep(0.4, 0.75, texture(t_detail, vec2(along * 0.5, sheet * 0.3)).b);
+	}
+	return s * 0.78 + vec3(0.003, 0.008, 0.012);
 }
 
 vec3 lake_light(vec3 p) { return sun_col * sun_dir.y * through(p) + sky_col * nook(p) + warm(p, vec3(0.0, 1.0, 0.0)); }

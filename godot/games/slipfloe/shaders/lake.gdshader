@@ -9,6 +9,7 @@ varying vec3 wpos;
 varying float more;
 varying vec3 v_sun;
 varying float v_snow;
+uniform vec4 feet[8];                   // who stands on it: x, z, how wide, there or not
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	more = COLOR.r;
@@ -24,7 +25,7 @@ void fragment() {
 	vec2 tilt = a.xy * mix(0.5, 1.5, deep) + b.yx * mix(0.9, 0.55, deep);
 	float lip = dusting(wpos.xz + sun_dir.xz * 0.05, more) - s;                       // the edge of a patch stands up a little
 	float grain = texture(t_detail, wpos.xz * 3.1).r - 0.5;
-	vec3 ns = normalize(up + vec3(tilt.x, 0.0, -tilt.y) * 0.55 - vec3(sun_dir.x, 0.0, sun_dir.z) * lip * 0.7 + vec3(grain, 0.0, grain) * 0.10);
+	vec3 ns = normalize(up + vec3(tilt.x, 0.0, -tilt.y) * 0.55 - vec3(sun_dir.x, 0.0, sun_dir.z) * lip * 1.6 + vec3(grain, 0.0, grain) * 0.10);
 	vec3 det = texture(t_detail, wpos.xz * 0.23).rgb;
 	vec3 ni = normalize(vec3((det.b - 0.5) * 0.05, 1.0, (det.r - 0.5) * 0.03));
 	vec3 n = normalize(mix(ni, ns, s));
@@ -38,10 +39,16 @@ void fragment() {
 	float f = 0.02 + 0.98 * pow(1.0 - clamp(-dot(v, ni), 0.0, 1.0), 5.0);
 	vec3 r = reflect(v, ni);
 	float gl = max(dot(r, sun_dir), 0.0);
-	vec3 shine = env(r, 2.5) * f * mix(1.0, 0.4, det.b) + sun_col * v_sun * (pow(gl, 300.0) * 1.5 + pow(gl, 24.0) * 0.03);
+	vec3 shine = env(r, 2.5) * (f + 0.03) * mix(1.6, 0.5, det.b) + sun_col * v_sun * (pow(gl, 300.0) * 1.5 + pow(gl, 14.0) * 0.045 * det.b);
 	float spark = step(0.990, texture(t_detail, wpos.xz * 7.3).r) * step(0.6, texture(t_detail, wpos.zx * 1.3 + v.xz).b);
 	EMISSION = ART(mix(shine, sun_col * v_sun * spark * 0.35, s) + mix(ice, snow, s) * warm(wpos, n));
-	AO = nook(wpos);
+	float under = 1.0;
+	for (int i = 0; i < 8; i++) {
+		vec2 q = wpos.xz - feet[i].xy;
+		under *= 1.0 - feet[i].w * 0.55 * exp(-dot(q, q) / (feet[i].z * feet[i].z));
+	}
+	v_sun *= mix(1.0, under, 0.5);
+	AO = nook(wpos) * under;
 	AO_LIGHT_AFFECT = 0.0;
 }
 void light() {

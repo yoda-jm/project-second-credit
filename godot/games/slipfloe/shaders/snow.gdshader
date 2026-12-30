@@ -17,16 +17,18 @@ void fragment() {
 	vec3 a = (texture(t_snow_nrm, wpos.zy * 0.5).rgb * w.x + texture(t_snow_nrm, wpos.xz * 0.5).rgb * w.y + texture(t_snow_nrm, wpos.xy * 0.5).rgb * w.z) * 2.0 - 1.0;
 	float g = texture(t_detail, wpos.zy * 2.6).r * w.x + texture(t_detail, wpos.xz * 2.6).r * w.y + texture(t_detail, wpos.xy * 2.6).r * w.z - 0.5;
 	float cut = (texture(t_detail, vec2((wpos.x + wpos.z) * 1.1, wpos.y * 0.12)).b - 0.5) * (1.0 - w.y) * bank;
-	n = normalize(n + a.xyx * 0.5 + g * 0.22 + cut * 0.5);
+	n = normalize(n + a.xyx * 0.6 + g * 0.50 + cut * 0.5);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	v_sun = through(wpos + wnrm * 0.04);
 	float low = bank * smoothstep(0.45, 0.0, wpos.y);
-	vec3 snow = mix(vec3(0.87, 0.895, 0.93), vec3(0.66, 0.78, 0.88), low * 0.7) * (0.95 + g * 0.16 + cut * 0.25);
+	vec3 snow = mix(vec3(0.87, 0.895, 0.93), vec3(0.66, 0.78, 0.88), low * 0.7) * (0.93 + g * 0.30 + cut * 0.25);
 	ALBEDO = ART(snow);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	AO = mix(1.0, 0.6, low);
-	EMISSION = ART(snow * warm(wpos, n));
+	vec3 v = normalize(wpos - CAMERA_POSITION_WORLD);
+	float spark = step(0.988, texture(t_detail, wpos.xz * 6.1 + wpos.y).r) * step(0.55, texture(t_detail, wpos.zx * 1.3 + v.xz).b);
+	EMISSION = ART(snow * warm(wpos, n) + sun_col * v_sun * spark * 0.4);
 }
 void light() {
 	float d = dot(NORMAL, LIGHT);

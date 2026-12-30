@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_back, diffuse_lambert_wrap, specular_disabled;
+render_mode cull_back, specular_disabled;
 // Fur: the same skinned body drawn again and again, each time a little further out, keeping only the strands that reach
 // that far (art/textures/strands.png). The strands lie along the body from nose to tail and down the legs, in locks; roots
 // sit in the shade of the others and tips catch the light. The coat's colours are the model's own vertex colours, their alpha how long the hair is there.
@@ -23,6 +23,7 @@ varying vec3 on;
 varying vec3 tint;
 varying float down;
 varying vec3 comb;
+uniform vec3 fill = vec3(0.2);            // light from the snow and the sky all round, that gets in between the hairs
 
 void vertex() {
 	op = VERTEX;
@@ -80,4 +81,17 @@ void fragment() {
 	// a soft sheen across the strands, the way hair shines
 	vec3 t = normalize(comb + vec3(1e-5));
 	NORMAL = normalize(NORMAL - t * 0.25 * shell);
+	EMISSION = ALBEDO * fill * (0.45 + 0.55 * shell) * (0.75 + 0.25 * on.y);
+}
+
+void light() {
+	float d = dot(NORMAL, LIGHT);
+	float wrap = clamp((d + 0.45) / 1.45, 0.0, 1.0);
+	float shade = mix(ATTENUATION, sqrt(ATTENUATION), 0.6);                          // no hard line across a coat
+	vec3 t = normalize(comb + vec3(1e-5));
+	float th = dot(t, normalize(LIGHT + VIEW));                                      // hair shines in a band across its lay
+	float band = pow(sqrt(max(1.0 - th * th, 0.0)), 28.0) * smoothstep(-0.1, 0.4, d);
+	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0) * clamp(dot(LIGHT, -VIEW) * 0.5 + 0.5, 0.0, 1.0);
+	DIFFUSE_LIGHT += (wrap * wrap + rim * 0.5) * shade * LIGHT_COLOR / PI;
+	SPECULAR_LIGHT += band * shade * LIGHT_COLOR * 0.018 * shell;
 }

@@ -1,5 +1,5 @@
 shader_type canvas_item;
-// Prism Breaker: the camera: a little dark in the corners, a little grain where it is dark. CC BY-SA 4.0.
+// Slipfloe: the camera: a little dark in the corners, a little grain where it is dark. CC BY-SA 4.0.
 uniform float strength = 1.0;
 float h(vec2 p) {
 	vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));

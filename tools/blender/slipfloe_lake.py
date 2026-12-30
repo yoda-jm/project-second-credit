@@ -79,15 +79,15 @@ for i in range(3):                                             # ice, sawn squar
     export([obj("ice_%d" % i, vs, fs, "ice")], "ice_%d" % i)
 
 for i, (cover, tilt) in enumerate(((0.34, (0.5, 0.35)), (0.42, (-0.55, 0.1)), (0.62, (0.15, -0.3)), (0.20, (0.1, 0.1)))):      # snow left on top of them
-    N, vs, fs, H = 30, [], [], {}
+    N, vs, fs, H = 46, [], [], {}
     for a in range(N + 1):
         for b in range(N + 1):
             x, y = a / N - 0.5, b / N - 0.5
             edge = min(0.5 - abs(x), 0.5 - abs(y))
             f = fbm((x * 2.6 + i * 9, y * 2.6, 3), 5) + x * tilt[0] * 1.3 + y * tilt[1] * 1.3 + (cover - 0.5) * 1.1
-            h = max(0.0, min(f, 0.45))
-            h = 0.105 * math.sqrt(h) * min(1.0, (edge + 0.004) / 0.07) ** 0.5 + 0.010 * max(0.0, fbm((x * 11, y * 11, i))) * (h > 0)
-            H[a, b] = h if edge > 0.0 else 0.0
+            h = min(f, 0.45)
+            h = 0.105 * math.copysign(math.sqrt(abs(h)), h) * min(1.0, (edge + 0.004) / 0.07) ** 0.5 + 0.016 * fbm((x * 9, y * 9, i)) * min(abs(h) * 12, 1) + 0.007 * fbm((x * 25, y * 25, i)) * min(abs(h) * 12, 1)
+            H[a, b] = max(h, -0.04) if edge > 0.0 else -0.02
     for a in range(N):
         for b in range(N):
             if max(H[a, b], H[a + 1, b], H[a, b + 1], H[a + 1, b + 1]) > 0:
@@ -104,7 +104,7 @@ for i, (cover, tilt) in enumerate(((0.34, (0.5, 0.35)), (0.42, (-0.55, 0.1)), (0
 
 for i in range(4):                                             # the bank: snow cut with a spade, set on edge
     size = (1.02, 0.5, 0.62) if i < 3 else (0.62, 0.62, 0.72)
-    vs, fs = rounded(size, 22, lambda p: 0.05 + 0.09 * max(0.0, fbm(p * 2.3)), lambda p, d: 0.035 * fbm(p * 2.2) + 0.014 * fbm(p * 8) + 0.02 * max(0, d.z) * fbm(p * 4), i * 5.1 + 40)
+    vs, fs = rounded(size, 22, lambda p: 0.03 + 0.10 * max(0.0, fbm(p * 2.3)), lambda p, d: 0.035 * fbm(p * 2.2) + 0.024 * fbm(p * 8) + 0.02 * max(0, d.z) * fbm(p * 4), i * 5.1 + 40)
     export([obj("bank_%d" % i, vs, fs, "snow")], "bank_%d" % i)
 
 

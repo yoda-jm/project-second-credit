@@ -13,7 +13,10 @@ const KINDS := {
 }
 const SHELLS := 14
 ## how dull or bright each scan is taken
-const TINTS := {"scan_barrel": Color(0.85, 0.80, 0.76), "scan_stump": Color(0.9, 0.88, 0.86)}
+const TINTS := {"scan_barrel": Color(0.85, 0.80, 0.76), "scan_stump": Color(0.62, 0.60, 0.60)}
+
+## how much snow lies on each
+const SNOWED := {"scan_stump": 1.0, "scan_barrel": 0.72, "scan_crate": 0.55, "scan_sled_0": 0.62, "scan_sled_1": 0.6, "scan_lifebuoy": 0.5, "scan_lamp_0": 0.2, "scan_lamp2_0": 0.2, "scan_lamp2_1": 0.2}
 
 static var _photo: Photo
 static var _cache := {}
@@ -34,7 +37,7 @@ static func shader(name: String) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load(SH + name + ".gdshader")
 	m.set_shader_parameter("t_env", tex("lake.hdr"))
-	m.set_shader_parameter("t_detail", tex("detail.jpg"))
+	m.set_shader_parameter("t_detail", tex("clouds.png"))
 	m.set_shader_parameter("t_ice", tex("ice_col.jpg"))
 	if name == "ice":
 		m.set_shader_parameter("t_crab", tex("crab_in_ice.png"))
@@ -70,6 +73,15 @@ static func dress(root: Node, _id := "") -> void:
 				mi.set_surface_override_material(i, scan(id))
 			elif id == "otter_fur_vc":
 				mi.set_surface_override_material(i, fur(0.017, 21.0, 0.13))
+			elif id in ["eye_vc", "nose_vc"]:
+				if not _cache.has(id):
+					var m := StandardMaterial3D.new()
+					m.vertex_color_use_as_albedo = true
+					m.albedo_color = Color(0.45, 0.42, 0.40) if id == "eye_vc" else Color(0.8, 0.8, 0.8)
+					m.roughness = 0.10 if id == "eye_vc" else 0.46
+					m.metallic_specular = 0.35 if id == "eye_vc" else 0.3
+					_cache[id] = m
+				mi.set_surface_override_material(i, _cache[id])
 			elif id == "crab_shell":
 				mi.set_surface_override_material(i, crab())
 			elif id == "ice":                                # alone, in the menu
@@ -107,6 +119,14 @@ static func fur(length: float, density: float, leg_top: float) -> Material:
 	return next
 
 
+## The light all round, to every shell of the coat.
+static func fur_fill(fill: Vector3) -> void:
+	var m: ShaderMaterial = _cache.get("fur")
+	while m:
+		m.set_shader_parameter("fill", fill)
+		m = m.next_pass
+
+
 static func crab() -> StandardMaterial3D:
 	if not _cache.has("crab"):
 		var m := StandardMaterial3D.new()
@@ -120,7 +140,7 @@ static func crab() -> StandardMaterial3D:
 	return _cache["crab"]
 
 
-static func scan(id: String) -> StandardMaterial3D:
+static func scan(id: String) -> Material:
 	if _cache.has(id):
 		return _cache[id]
 	var m := StandardMaterial3D.new()
@@ -134,23 +154,16 @@ static func scan(id: String) -> StandardMaterial3D:
 		m.emission = Color(1.0, 0.55, 0.2)
 		m.emission_energy_multiplier = 1.2
 		return m
-	m.albedo_texture = tex(id + "_col.jpg")
-	m.albedo_color = TINTS.get(id, Color.WHITE)
-	if ResourceLoader.exists(T + id + "_nrm.jpg"):
-		m.normal_enabled = true
-		m.normal_texture = tex(id + "_nrm.jpg")
-	if ResourceLoader.exists(T + id + "_arm.jpg"):
-		var arm := tex(id + "_arm.jpg")
-		m.ao_enabled = true
-		m.ao_texture = arm
-		m.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
-		m.ao_light_affect = 0.4
-		m.roughness_texture = arm
-		m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
-		m.metallic = 1.0
-		m.metallic_texture = arm
-		m.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
-	return m
+	var s := ShaderMaterial.new()
+	_cache[id] = s
+	s.shader = load(SH + "scan.gdshader")
+	for k in ["col", "nrm", "arm"]:
+		if ResourceLoader.exists(T + id + "_" + k + ".jpg"):
+			s.set_shader_parameter("t_" + k, tex(id + "_" + k + ".jpg"))
+	s.set_shader_parameter("t_detail", tex("clouds.png"))
+	s.set_shader_parameter("tint", TINTS.get(id, Color.WHITE))
+	s.set_shader_parameter("snow", SNOWED.get(id, 0.55))
+	return s
 
 
 static func spruce(kind: String) -> Mesh:

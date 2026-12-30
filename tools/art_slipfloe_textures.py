@@ -40,6 +40,18 @@ for ext in ("col", "nrm", "rgh"):
     put(os.path.join(SRC, "coated_pine", ext + ".jpg"), "pine_%s.jpg" % ext, 512)
     shutil.copy(os.path.join(ROOT, "tinplate/art/textures/iron_%s.jpg" % ext), OUT)
 shutil.copy(os.path.join(ROOT, "nightbite/art/textures/detail.jpg"), OUT)
+# clouds for the shaders, evenly spread from 0 to 1: grain, middling, large
+rng, N = np.random.default_rng(17), 1024
+fx, fy = np.meshgrid(np.fft.fftfreq(N) * N, np.fft.fftfreq(N) * N)
+fr = np.hypot(fx, fy)
+fr[0, 0] = 1
+layers = []
+for lo, slope in ((60, 1.0), (7, 1.55), (2.5, 1.75)):
+    a = np.fft.ifft2(np.fft.fft2(rng.standard_normal((N, N))) * np.where(fr < lo, (fr / lo) ** 3, 1) * np.maximum(fr, lo) ** -slope).real
+    rank = np.empty(N * N)
+    rank[np.argsort(a.ravel())] = np.linspace(0, 1, N * N)
+    layers.append(rank.reshape(N, N))
+Image.fromarray((np.dstack(layers) * 255).astype("uint8")).save(os.path.join(OUT, "clouds.png"))
 shutil.copy(os.path.join(ROOT, "whisker/art/textures/strands.png"), OUT)
 for f in ("boughs_col.webp", "boughs_nrm.jpg", "bark_col.jpg"):
     shutil.copy(os.path.join(ROOT, "frostpeak/art/textures", f), OUT)
