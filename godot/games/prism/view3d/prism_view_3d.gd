@@ -93,6 +93,7 @@ func _ready() -> void:
 	add_child(we)
 	_sun = _daylight(1)
 	_sun_flat = _daylight(2)                          # the stone and the bench work out the window's bars themselves
+	_sun_flat.shadow_blur = 2.0
 	_sun_flat.shadow_caster_mask = 0xFFFFFFFF & ~4
 	camera = Camera3D.new()
 	camera.fov = 30
@@ -243,6 +244,7 @@ func _on_stage(e: PrismEngine) -> void:
 		var c := MAP_AT + Vector2i(s[0], s[1])
 		_put_brick(c, s[2])
 		var mi := _put(_glass_mesh, _glass[s[2]], _cell_pos(Vector2i(s[0], s[1])) + Vector3(0, -0.6, 0), _spares)
+		mi.rotation.y = sin(s[0] * 7.0 + s[1] * 3.0) * 0.05
 		mi.set_instance_shader_parameter("seed", fmod(s[0] * 0.37 + s[1] * 0.71, 1.0) + 1.0)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for c in e.bricks:
@@ -405,6 +407,14 @@ func _process(delta: float) -> void:
 	for i in 2:
 		_gate_open[i] = maxf(0.0, _gate_open[i] - delta)
 		_doors[i].position.y = move_toward(_doors[i].position.y, -0.47 if _gate_open[i] > 0.0 else 0.0, delta * 2.2)
+	var discs := PackedVector4Array()
+	for n: Node3D in _drones.values() + _capsules:
+		if discs.size() < 8:
+			discs.append(Vector4(n.position.x, n.position.z, 0.27, 0.42 if n.has_node("turning") else 0.46))
+	while discs.size() < 8:
+		discs.append(Vector4.ZERO)
+	_stone.set_shader_parameter("discs", discs)
+	_stone.set_shader_parameter("rail", Vector4(_paddle.position.x, _paddle.position.z, _pw * 0.5, 1.0 if _paddle.visible else 0.0))
 	_exit.position.y = move_toward(_exit.position.y, -0.47 if e.warp_open else 0.0, delta * 1.4)
 	_exit_lamp.visible = e.warp_open
 	_exit_lamp.light_energy = 5.0 + 1.5 * sin(_time * 5.0)

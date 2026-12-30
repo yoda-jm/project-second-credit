@@ -4,6 +4,8 @@ shader_type spatial;
 #include "res://games/prism/shaders/bench.gdshaderinc"
 uniform sampler2D t_stone_rgh : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec4 beads[6];               // steel balls: where, and how near the stone
+uniform vec4 discs[8];              // what turns or rolls on it: x, z, radius, height
+uniform vec4 rail = vec4(0.0, 0.0, 1.0, 0.0);      // the paddle: x, z, half its length, 1 if there
 uniform vec4 beams[8];               // light from the paddle: x, z, strength
 varying vec3 wpos;
 varying vec3 v_sun;
@@ -21,6 +23,34 @@ void fragment() {
 		if (beads[i].w > 0.0) {
 			vec2 o = wpos.xz - beads[i].xz;
 			ao *= 1.0 - 0.85 * exp(-dot(o, o) * 65.0) * beads[i].w;
+		}
+	}
+	// Every shadow on the stone is worked out, so that it is sharp at the foot and soft farther off.
+	vec2 fall = sun_dir.xz / sun_dir.y;
+	vec2 over = wpos.xz + fall * 0.62;                       // the tray's rails
+	v_sun *= smoothstep(-0.045, 0.045, 6.5 - abs(over.x)) * smoothstep(-0.045, 0.045, over.y + 8.5);
+	if (rail.w > 0.5 && abs(wpos.x - rail.x) < rail.z + 1.2 && abs(wpos.z - rail.y) < 1.2) {
+		float s = 1.0;
+		for (int i = 0; i < 18; i++) {
+			float h = 0.02 + float(i) * 0.02;
+			vec2 q = wpos.xz + fall * h - rail.xy - vec2(0.0, i > 11 ? 0.0 : 0.05);
+			vec2 d = abs(q) - vec2(i > 11 ? 0.3 : rail.z, i > 11 ? 0.05 : 0.15);
+			float away = length(max(d, vec2(0.0))) + min(max(d.x, d.y), 0.0) - 0.03;
+			s = min(s, smoothstep(-0.01 - h * 0.05, 0.01 + h * 0.05, away));
+		}
+		v_sun *= s;
+	}
+	for (int i = 0; i < 8; i++) {
+		if (discs[i].z > 0.0) {
+			float s = 1.0;
+			for (int k = 0; k < 4; k++) {
+				float h = discs[i].w * (0.1 + 0.4 * float(k));
+				float r = discs[i].z * sqrt(max(1.0 - pow(float(k) * 0.33 - 0.33, 2.0) * 1.4, 0.05));
+				s = min(s, smoothstep(-0.01 - h * 0.05, 0.01 + h * 0.05, length(wpos.xz + fall * h - discs[i].xy) - r));
+			}
+			v_sun *= s;
+			vec2 o = wpos.xz - discs[i].xy;
+			ao *= 1.0 - 0.6 * exp(-dot(o, o) * 30.0);
 		}
 	}
 	for (int i = 0; i < 6; i++) {                     // the shadow of a ball, softer the farther it falls
@@ -62,6 +92,6 @@ void fragment() {
 }
 
 void light() {
-	float l = clamp(dot(NORMAL, LIGHT), 0.0, 1.0) * ATTENUATION;
+	float l = clamp(dot(NORMAL, LIGHT), 0.0, 1.0) * (LIGHT_IS_DIRECTIONAL ? 1.0 : ATTENUATION);
 	DIFFUSE_LIGHT += l * LIGHT_COLOR / PI * (LIGHT_IS_DIRECTIONAL ? v_sun : vec3(1.0));
 }

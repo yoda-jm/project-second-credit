@@ -13,8 +13,8 @@ const KINDS := {
 		"edge_rough": 0.4, "dirt": 0.8, "contact": 0.4, "coat": 0.5, "coat_rough": 0.15, "scratches": 0.4, "fingers": 0.4},
 	"walnut": {"scan": "walnut", "by_uv2": true, "mean": WALNUT, "tint": Color(0.33, 0.185, 0.105), "contrast": 1.6, "scale": 0.16, "rough_lo": 0.25, "rough_hi": 0.5, "bump": 0.5, "edge": 0.45, "edge_col": Color(0.45, 0.29, 0.17), "edge_metal": 0.0,
 		"edge_rough": 0.45, "dirt": 0.9, "contact": 0.5, "coat": 0.45, "coat_rough": 0.16, "scratches": 0.5, "fingers": 0.4, "detail_scale": 0.35},
-	"brass_fit": {"scan": "iron", "mean": IRON, "metallic": 1.0, "scale": 0.9, "tint": Color(1.5, 1.14, 0.58), "contrast": 0.7, "rough_lo": 0.16, "rough_hi": 0.46, "bump": 0.3, "edge": 0.5, "edge_col": Color(0.95, 0.76, 0.42), "edge_rough": 0.18,
-		"dirt": 0.8, "dirt_col": Color(0.06, 0.04, 0.018), "tarnish": 0.15, "tarnish_col": Color(0.42, 0.3, 0.17), "scratches": 0.5, "fingers": 0.4, "detail_scale": 0.9},
+	"brass_fit": {"scan": "iron", "mean": IRON, "metallic": 1.0, "scale": 0.9, "tint": Color(1.75, 1.32, 0.66), "contrast": 0.7, "rough_lo": 0.12, "rough_hi": 0.34, "bump": 0.3, "edge": 0.5, "edge_col": Color(0.95, 0.76, 0.42), "edge_rough": 0.18,
+		"dirt": 0.3, "dirt_col": Color(0.06, 0.04, 0.018), "tarnish": 0.0, "tarnish_col": Color(0.42, 0.3, 0.17), "scratches": 0.5, "fingers": 0.4, "detail_scale": 0.9},
 	"brass_strip": {"scan": "iron", "mean": IRON, "metallic": 1.0, "scale": 0.35, "tint": Color(1.5, 1.12, 0.56), "contrast": 0.35, "rough_lo": 0.2, "rough_hi": 0.4, "bump": 0.15, "edge": 0.5, "edge_col": Color(0.95, 0.76, 0.42), "edge_rough": 0.18,
 		"dirt": 0.15, "dirt_col": Color(0.10, 0.065, 0.025), "tarnish": 0.0, "tarnish_col": Color(0.5, 0.36, 0.2), "scratches": 0.7, "fingers": 0.5, "detail_scale": 0.3},
 	"steel_part": {"scan": "iron", "mean": IRON, "metallic": 1.0, "scale": 1.0, "tint": Color(1.45, 1.45, 1.48), "contrast": 0.7, "rough_lo": 0.18, "rough_hi": 0.42, "bump": 0.3, "edge": 0.4, "edge_col": Color(0.85, 0.85, 0.85), "edge_rough": 0.2,
@@ -75,27 +75,17 @@ static func dress(root: Node, mask := "") -> void:
 			elif id == "ball_glass":                     # alone, in the menu
 				mi.set_surface_override_material(i, _alone("steel", {"alone": 1.0}))
 			elif id == "bearing_steel":
-				mi.set_surface_override_material(i, _bearing())
+				mi.set_surface_override_material(i, _alone("steel", {"alone": 1.0, "nest": 1.0}, "nest"))
 			elif id == "brick_glass":
 				mi.set_surface_override_material(i, _alone("glass", {"tint": GLASS["e"]}))
 
 
-static func _alone(name: String, set: Dictionary) -> ShaderMaterial:
+static func _alone(shader_name: String, set: Dictionary, name := shader_name) -> ShaderMaterial:
 	if not _cache.has(name):
-		_cache[name] = shader(name)
+		_cache[name] = shader(shader_name)
 		for k in set:
 			_cache[name].set_shader_parameter(k, set[k])
 	return _cache[name]
-
-
-static func _bearing() -> StandardMaterial3D:
-	if not _cache.has("bearing"):
-		var m := StandardMaterial3D.new()
-		m.metallic = 1.0
-		m.roughness = 0.1
-		m.albedo_color = Color(0.72, 0.72, 0.72)
-		_cache["bearing"] = m
-	return _cache["bearing"]
 
 
 static func scan(id: String) -> StandardMaterial3D:

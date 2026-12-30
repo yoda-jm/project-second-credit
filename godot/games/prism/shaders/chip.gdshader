@@ -21,8 +21,8 @@ void vertex() {
 }
 uniform vec4 planes[7];
 uniform int plane_n = 7;
-uniform vec4 balls[2];
-uniform int ball_n = 2;
+uniform vec4 balls[4];
+uniform int ball_n = 4;
 
 vec3 world(vec3 d) { return ax * d.x + ay * d.y + az * d.z; }
 vec3 out_there(vec3 p, vec3 r) {
@@ -41,11 +41,11 @@ void fragment() {
 		vec3 q;
 		if (i < plane_n) { k = abs(planes[i].w - dot(planes[i].xyz, lpos)); q = planes[i].xyz; }
 		else { vec4 s = balls[i - plane_n]; q = s.xyz - lpos; float l = length(q); k = abs(l - s.w); q /= l; }
-		if (k < near) { next = near; near = k; ln = q; cut = i > 1; } else { next = min(next, k); }
+		if (k < near) { next = near; near = k; ln = q; cut = i >= plane_n; } else { next = min(next, k); }
 	}
 	float arris = smoothstep(0.022, 0.004, next - near);                        // the very edge is a little worn: it catches light
 	float ring = cut ? sin(length(lpos - vec3(0.35, 0.2, 0.3)) * 46.0 + tint.a * 9.0) : 0.0;     // the ripples of a break
-	ln = normalize(ln + normalize(lpos) * ring * 0.018 + normalize(lpos) * arris * 0.5);
+	ln = normalize(ln + normalize(lpos) * ring * 0.035 + normalize(lpos) * arris * 0.5);
 	vec3 n = world(ln);
 	if (dot(n, v) > -0.02) { n = normalize(n - v * (dot(n, v) + 0.03)); }
 	float ndv = clamp(-dot(v, n), 0.0, 1.0);

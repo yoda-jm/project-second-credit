@@ -107,12 +107,15 @@ vec3 through(vec3 p) {
 				vec3 e = p + sun_dir * h.y;                                      // where the sun goes in
 				vec3 q = p + sun_dir * a;                                        // and comes out
 				bool top = e.y > foot + HIGH - 0.004;
-				float g2 = h.x <= 0.0 ? 1.0 : top ? 0.55 : 1.45;
+				float g2 = h.x <= 0.0 ? 1.0 : top ? 0.85 : 1.25;
 				vec2 u = (e.xz + e.yy * vec2(0.7, 0.3)) * vec2(1.3, 1.9);
 				float wave = texture(t_detail, u * 0.21 + vec2(c) * 0.37).b + texture(t_detail, u * 0.53 + 0.4).b * 0.6;
 				float lens = 1.0 + (wave - 0.75) * 2.4;                           // cast glass is never even
+				vec2 k = q.xz * vec2(2.1, 0.9) + vec2(wave * 0.5, float(c.x) * 0.37 + float(c.y) * 0.71);
+				float thread = abs(texture(t_detail, k * 0.16).b + texture(t_detail, k * 0.37 + 0.2).b * 0.5 - 0.74);
+				lens = lens * 0.8 + exp(-thread * thread * 2600.0) * 1.1 * smoothstep(0.02, 0.2, len);     // where its waves gather it: bright threads
 				float rim = smoothstep(0.0, 0.30, len);
-				tr *= pow(max(m.rgb, vec3(0.004)), vec3((0.35 + len * 0.9) * weigh)) * mix(1.0, (g2 * clamp(lens, 0.45, 1.9)) * mix(0.35, 1.0, rim), weigh);
+				tr *= pow(max(m.rgb, vec3(0.004)), vec3((0.55 + len * 0.8) * weigh)) * mix(1.0, (g2 * clamp(lens, 0.4, 2.4)) * mix(0.35, 1.0, rim), weigh);
 				weigh *= 0.22;
 			}
 		}
@@ -139,6 +142,8 @@ float nook(vec3 p) {
 
 vec3 stone(vec2 p) {
 	vec3 c = LIN(texture(t_stone, p * stone_scale + 0.31).rgb);
+	float g = texture(t_detail, p * 1.9).g * 0.6 + texture(t_detail, p.yx * 5.3).r * 0.4;                // crystals
+	c *= 0.93 + 0.14 * g;
 	return c * pow(clamp(dot(c, vec3(0.4)), 0.05, 1.0), 0.3);             // its veins a little deeper
 }
 

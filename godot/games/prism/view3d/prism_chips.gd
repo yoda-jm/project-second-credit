@@ -29,7 +29,7 @@ func _init() -> void:
 		m.set_shader_parameter("plane_n", planes.size())
 		m.set_shader_parameter("ball_n", balls.size())
 		planes.resize(7)
-		balls.resize(2)
+		balls.resize(4)
 		m.set_shader_parameter("planes", planes)
 		m.set_shader_parameter("balls", balls)
 		glass.append(m)

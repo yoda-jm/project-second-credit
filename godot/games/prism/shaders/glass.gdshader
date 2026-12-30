@@ -104,6 +104,8 @@ void fragment() {
 		left *= exp(-absorb * t);
 		o += d * t;
 		vec3 nn = normalize(-m + (vec3(textureLod(t_detail, o.xz * 0.7 + seed, 4.0).b, 0.5, textureLod(t_detail, o.zx * 0.7 + seed * 2.0, 4.0).b) - 0.5) * 0.10);
+		vec3 lim = vec3(HALF.x, HIGH * 0.5, HALF.y) - abs(o - vec3(0.0, HIGH * 0.5, 0.0)) + abs(m) * 9.0;      // towards an edge the wall rounds off
+		nn = normalize(nn - sign(o - vec3(0.0, HIGH * 0.5, 0.0)) * pow(clamp(1.0 - lim / 0.07, vec3(0.0), vec3(1.0)), vec3(2.0)) * 0.9);
 		vec3 q = refract(d, nn, 1.52);
 		if (dot(q, q) > 0.0) {
 			float c = 1.0 - clamp(-dot(q, nn), 0.0, 1.0);
