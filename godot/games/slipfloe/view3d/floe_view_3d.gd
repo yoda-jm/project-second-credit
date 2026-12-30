@@ -55,6 +55,7 @@ var _dist := 30.0
 var _fit_aspect := 0.0
 var _lamp_light := 1.0
 var _paw := 0.0
+var _seat := Vector3.ZERO      ## from the otter to where it is best seen from, once the stage is won
 
 
 static func cell(c: Vector2, y := 0.0) -> Vector3:
@@ -193,6 +194,7 @@ func _on_stage(e: FloeEngine) -> void:
 	_chips.clear()
 	_chips.rate = 1.0
 	_clear_t = -1.0
+	_seat = Vector3.ZERO
 	_stage_t = 0.0
 	_bright = 1.0
 	_trail.fill(Color(0, 0, 0))
@@ -200,7 +202,7 @@ func _on_stage(e: FloeEngine) -> void:
 	_light(e.stage)
 	_otter = FloePhoto.scene("otter")
 	_stage.add_child(_otter)
-	_otter.scale = Vector3.ONE * 1.02
+	_otter.scale = Vector3.ONE * 1.24
 	_otter_anim = _otter.find_child("AnimationPlayer", true, false)
 	_play(_otter_anim, "idle", true)
 	_sync_blocks(e)
@@ -386,10 +388,11 @@ func _update_otter(delta: float, e: FloeEngine) -> void:
 	var f := Vector2(o["facing"])
 	var to := atan2(f.x, f.y)
 	if _clear_t > 1.2:                                   # it turns to look at us
-		to = atan2(camera.position.x - _otter.position.x, camera.position.z - _otter.position.z) * 0.8
+		if _seat != Vector3.ZERO:
+			to = atan2(_seat.x, _seat.z) + 0.45
 	_otter.rotation.y = lerp_angle(_otter.rotation.y, to, minf(1.0, delta * (14.0 if _clear_t < 0.0 else 3.0)))
 	# a long animal turns about its middle, its body over the cell
-	_otter.position -= Vector3(sin(_otter.rotation.y), 0, cos(_otter.rotation.y)) * -0.30
+	_otter.position -= Vector3(sin(_otter.rotation.y), 0, cos(_otter.rotation.y)) * -0.36
 	if o["moving"]:
 		_paw += delta
 		if _paw > 0.07:
@@ -558,6 +561,28 @@ func _aim(dist: float, yaw: float, pitch: float, jitter: Vector3) -> void:
 	camera.look_at(target + jitter * 0.5, Vector3.UP)
 
 
+## From where the otter is seen with no block in between: low if it can be, on the shaded side, so that its coat is rimmed with light.
+func _best_seat() -> Vector3:
+	var at := _otter.position + Vector3(0, 0.35, 0)
+	var best := Vector3(0, 5.0, 2.0)
+	var most := -99.0
+	for up: float in [1.15, 1.7, 2.6, 3.8]:
+		for i in 24:
+			var a := i * TAU / 24.0
+			var to := Vector3(sin(a) * 3.5, up, cos(a) * 3.5)
+			var good := -up * 0.9 - 1.2 * Vector2(to.x, to.z).normalized().dot(Vector2(_to_sun.x, _to_sun.z).normalized()) + 0.8 * cos(a)
+			for k in 40:
+				for side: float in [-0.3, 0.3]:
+					var p := at + to * (k / 40.0) + Vector3(cos(a), 0, -sin(a)) * side
+					var c := Vector2i(roundi(p.x + 6.0), roundi(p.z + 7.0))
+					if (p.y < 1.02 and game.engine.at(c) > 0) or (p.y < 0.75 and game.engine.at(c) == -1):
+						good -= 1.0 if k > 3 else 0.3
+			if good > most:
+				most = good
+				best = to
+	return best
+
+
 func _place_camera() -> void:
 	var aspect := get_viewport().get_visible_rect().size.aspect()
 	if absf(aspect - _fit_aspect) > 0.001:
@@ -585,8 +610,9 @@ func _place_camera() -> void:
 		var b := _otter.position + Vector3(0, 0.42, 0)
 		var look := a.lerp(b, over)
 		sharp_at = look
-		var far := lerpf(5.6, 3.9, over)
-		var eye := look + Vector3(sin(turn) * far, lerpf(3.6, 1.55, over), cos(turn) * far)
+		if _clear_t > 0.9 and _seat == Vector3.ZERO:
+			_seat = _best_seat()
+		var eye := look + (Vector3(sin(turn) * 5.6, 3.6, cos(turn) * 5.6)).slerp(_seat.rotated(Vector3.UP, (_clear_t - 3.5) * 0.02) * lerpf(1.06, 0.92, smoothstep(2.0, 7.0, _clear_t)) if _seat != Vector3.ZERO else Vector3(0, 5, 2), over)
 		var from := camera.global_transform
 		var to := Transform3D(Basis(), eye).looking_at(look, Vector3.UP)
 		camera.global_transform = from.interpolate_with(to, near)

@@ -45,7 +45,7 @@ void fragment() {
 	float mid = hi.x + hi.y + hi.z - e1 - min(hi.x, min(hi.y, hi.z));
 	float arris = smoothstep(-0.075, -0.012, mid + (d2.b - 0.5) * 0.05);              // near an edge it is bruised white
 	// frost: what of the face is not clear
-	float frost = clamp((top ? 0.10 : 0.16) + 0.55 * smoothstep(0.46, 0.80, d1.b * 0.65 + d2.b * 0.42) + arris * 0.55, 0.0, 0.92);
+	float frost = clamp((top ? 0.04 : 0.14) + 0.50 * smoothstep(0.46, 0.80, d1.b * 0.65 + d2.b * 0.42) + arris * 0.55, 0.0, 0.92);
 	vec3 white = vec3(0.80, 0.88, 0.93) * (sky_col * (0.62 + 0.38 * n.y) + sun_col * lit * (max(dot(n, sun_dir), 0.0) * 0.85 + 0.10) + warm(wpos, gn) * 0.6);
 	white += vec3(0.30, 0.72, 0.85) * sun_col * lit * 0.05;                              // light that comes out from within
 	float ndv = clamp(-dot(v, n), 0.0, 1.0);
@@ -111,8 +111,8 @@ void fragment() {
 		vec3 p0 = o + d * t * 0.25;
 		vec3 p1 = o + d * t * 0.7;
 		float murk = 0.0;
-		murk += 0.10 + 1.7 * smoothstep(0.70, 0.90, p0.y + (d1.b - 0.5) * 0.22) + 0.5 * smoothstep(0.5, 0.8, texture(t_detail, p0.xz * 0.9 + p0.y * 0.2 + seed).b);
-		murk += 0.10 + 1.7 * smoothstep(0.70, 0.90, p1.y + (d1.b - 0.5) * 0.22) + 0.5 * smoothstep(0.5, 0.8, texture(t_detail, p1.xz * 0.9 + p1.y * 0.2 + seed).b);
+		murk += 0.08 + 0.75 * smoothstep(0.74, 0.90, p0.y + (d1.b - 0.5) * 0.22) + 0.5 * smoothstep(0.5, 0.8, texture(t_detail, p0.xz * 0.9 + p0.y * 0.2 + seed).b);
+		murk += 0.08 + 0.75 * smoothstep(0.74, 0.90, p1.y + (d1.b - 0.5) * 0.22) + 0.5 * smoothstep(0.5, 0.8, texture(t_detail, p1.xz * 0.9 + p1.y * 0.2 + seed).b);
 		float held = 1.0 - exp(-murk * 0.42 * t);
 		if (glow.r > 0.0) {                                                              // the flame in it: all the light it throws our way along the ray
 			vec3 c = vec3(0.0, 0.40, 0.0) - o;
@@ -146,8 +146,10 @@ void fragment() {
 		if (dot(q, q) > 0.0) {
 			float c = 1.0 - clamp(-dot(q, nn), 0.0, 1.0);
 			float back = 0.02 + 0.98 * c * c * c * c * c;
-			float far_frost = 0.30;
+			float far_frost = m.y < -0.5 ? 0.06 : 0.28;
 			vec3 e = outside(o, q, m) * (1.0 - far_frost) + far_frost * vec3(0.8, 0.9, 0.95) * (sky_col * 0.6 + sun_col * (dot(m, sun_dir) > 0.0 && m.y < 0.5 ? 0.36 : 0.08) * mix(vec3(1.0), lit, 0.5));
+			vec3 rag = texture(t_detail, (abs(m.y) > 0.5 ? o.xz : vec2(o.x + o.z, o.y)) * vec2(1.1, 0.8) + seed * 3.0).rgb;
+			e *= 0.45 + 1.1 * mix(rag.b, rag.g, 0.4);                                  // no wall is even
 			col += left * (1.0 - back) * e;
 			left *= back;
 		}

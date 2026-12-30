@@ -33,7 +33,8 @@ vec2 hash2(vec2 p) {
 
 vec3 env(vec3 d, float lod) {
 	vec2 uv = vec2(atan(d.x, -d.z) / 6.2831853 + 0.5 + env_turn, acos(clamp(d.y, -1.0, 1.0)) / 3.14159265);
-	return min(textureLod(t_env, uv, lod).rgb, vec3(9.0)) * env_energy;
+	vec3 c = min(textureLod(t_env, uv, lod).rgb, vec3(9.0)) * env_energy;
+	return mix(c, vec3(dot(c, vec3(0.3, 0.5, 0.2))) * sky_col / dot(sky_col, vec3(0.3, 0.5, 0.2)), 0.65);      // the open sky above, more than the far wood
 }
 
 vec4 cell_at(ivec2 c) {
@@ -137,7 +138,8 @@ vec3 lake_ice(vec2 p, vec3 v) {
 	vec3 b = LIN(texture(t_ice, (p + slip * 0.16).yx * 0.083 + 0.37).rgb);
 	vec3 c = LIN(texture(t_ice, (p + slip * 0.42) * 0.051 + 0.71).rgb);
 	vec3 s = a * vec3(0.62, 0.86, 0.98) + max(b - 0.05, vec3(0.0)) * vec3(0.42, 0.78, 0.92) + max(c - 0.06, vec3(0.0)) * vec3(0.20, 0.55, 0.70);
-	return s * 0.85 + vec3(0.003, 0.014, 0.020);
+	s = mix(vec3(dot(s, vec3(0.3, 0.5, 0.2))), s, 0.80);
+	return s * 0.72 + vec3(0.003, 0.011, 0.017);
 }
 
 vec3 lake_light(vec3 p) { return sun_col * sun_dir.y * through(p) + sky_col * nook(p) + warm(p, vec3(0.0, 1.0, 0.0)); }
