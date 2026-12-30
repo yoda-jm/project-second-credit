@@ -122,10 +122,10 @@ decisions below are settled unless the owner reopens them.
    a brick wall; `view3d/neon.gd` bends the tubes round the maze and works out their light, `night_photo.gd`, `night_wall.gd`,
    `tools/blender/nightbite_{models,scans}.py`. `--level=N`; `--last=N` leaves only N pellets, to reach the close-up.
 15. Game 13, **Prism Breaker** (Arkanoid-like, `godot/games/prism/`): eight walls in `levels/*.wall` (our format) or an
-   LBreakout2 set (`--walls=<file>`), capsules (wide, laser, catch, slow, multi, life, break), drones, autopilot. Photographic look: a
-   table game in the sun; glass, splinters, brass and stone share one map of the bricks and follow light through it
-   (`shaders/bench.gdshaderinc`), `prism_photo.gd`, `prism_chips.gd`, `tools/blender/prism_{bench,scans}.py` (`prism_models.py` only stays for
-   its helpers). `--level=N`, `--last=N` leaves N bricks.
+   LBreakout2 set (`--walls=<file>`), capsules (wide, laser, catch, slow, multi, life, break), drones, autopilot. Futuristic look (the owner did not
+   want realism here): an arena of black glass over a city by night; crystal, splinters, metal and floor share one map of the bricks and the
+   ball's light goes through them (`shaders/arena.gdshaderinc`), `prism_look.gd`, `prism_city.gd`, `prism_chips.gd`,
+   `tools/blender/prism_arena.py` (`prism_models.py` only stays for its helpers). `--level=N`, `--last=N` leaves N bricks.
 16. Game 14, **Inkstorm** (Qix-like, `godot/games/inkstorm/`): claim 75% of the map; land rises as a painted relief
    (`shaders/ink_board.gdshader`), one storm then two, sparks and the fuse, slow lines score double; `--stage=N`.
 17. Game 15, **Mossfolk** (Lemmings-like, `godot/games/mossfolk/`): pixel terrain, eight skills, five levels in
@@ -230,5 +230,5 @@ decisions below are settled unless the owner reopens them.
    The web build (`tools/build-web.sh`, `play/` on the site) downloads the games of `tools/web-games.txt` the same way;
    check new ones with `tools/test-web.sh <id>` before adding them. `--library-preview` fakes a channel for captures.
 42. **Photographic look** ([docs/photoreal.md](docs/photoreal.md)): Glimmerdeep, Bastion Coast, Brassflow, Crate Keeper, Relic Run, Lantern Links,
-   Tinplate Turbo, Whisker Alley, Frostpeak Games, Marble Drift, Nightbite, Prism Breaker, Slipfloe and Ingot Run are rebuilt with CC0 scans, baked wear masks and a shared material (`core/art/photo.gd`), with a close-up
+   Tinplate Turbo, Whisker Alley, Frostpeak Games, Marble Drift, Nightbite, Slipfloe and Ingot Run are rebuilt with CC0 scans, baked wear masks and a shared material (`core/art/photo.gd`), with a close-up
    camera at the end of a level. Read that page before giving another game the look. Weakest so far: people and plants.

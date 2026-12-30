@@ -1,6 +1,6 @@
 class_name FloeShapes
 extends RefCounted
-## The pieces of a broken block (tools/blender/prism_bench.py): planes (outward normal, distance) and the balls their hollows are cut with.
+## The pieces of a broken block (tools/blender/prism_arena.py): planes (outward normal, distance) and the balls their hollows are cut with.
 
 const PLANES := [
 	[Vector4(0.0000, 1.0000, 0.0000, 0.340), Vector4(1.0000, 0.0000, 0.0000, 0.400), Vector4(-0.8480, 0.3180, -0.4240, 0.520), Vector4(0.3042, -0.8619, 0.4056, 0.480), Vector4(-0.1952, 0.0976, 0.9759, 0.500)],

@@ -7,8 +7,9 @@ Units: 1 = one brick's length. Blender X right, Y away from the player, Z up (Go
 frame.glb    round a field of 13 x 17, middle at the origin; children "gate_0", "gate_1", "exit" (doors that sink)
 paddle.glb   "mid" (one long, stretches along X), "end_l", "end_r"         drone_0..2.glb  "spin" turns about Z
 capsule.glb  a cell of light between two caps, axis along X               metal.glb       the bricks that are armour
+brick.glb    crystal         chip_0..3.glb  what a broken brick leaves (their shapes also go to view3d/chip_shapes.gd)
 """
-import bpy, math, os, sys
+import bpy, bmesh, math, os, random, sys
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -18,7 +19,8 @@ import photoreal as P
 
 TAU = 2 * math.pi
 W, H = 13.0, 17.0
-RAIL = 0.62
+HIGH = 0.62                        # a brick's height
+ART = "."
 
 
 def M(name):
@@ -265,15 +267,77 @@ def metal():
     P.export_glb(join(parts, "metal"), "metal")
 
 
+# -------------------------------------------------------------------------------------------------------------- crystal
+
+def brick(name="brick"):
+    o = box((0.955, 0.455, HIGH), (0, 0, HIGH / 2), M("brick_glass"), bevel=0.032, segs=4, smooth=60)
+    P.export_glb(o, name)
+
+
+def chips():
+    """Pieces of cast glass, each the space inside a few planes (the block's own polished faces, and flat breaks) and outside a
+    few balls (the hollows a break leaves). The same numbers go to view3d/chip_shapes.gd, so the shader follows light through
+    the very shape we see. Everything is written the game's way: y up."""
+    def unit(v):
+        return tuple(Vector(v).normalized())
+    #      planes: outward normal, distance              balls: middle, radius
+    kinds = [([((0, 1, 0), .34), ((1, 0, 0), .40), ((-.8, .3, -.4), .52), ((.3, -.85, .4), .48), ((-.2, .1, 1), .50)],
+              [((-.75, .95, .85), 1.0), ((.55, -.95, -.55), .92), ((-.75, -.75, .25), .82), ((.1, .15, -1.15), .84)]),
+             ([((0, 0, 1), .30), ((0, 1, 0), .30), ((.75, -.5, .1), .50), ((-.3, .2, -.95), .42), ((0, -1, .1), .44)],
+              [((1.0, .7, .3), .86), ((-1.0, .4, .45), .80), ((-.55, -.85, -.35), .80), ((.6, .1, -1.0), .86)]),
+             ([((0, 1, 0), .10), ((.12, -1, .06), .12), ((.8, .1, .5), .56), ((-.95, .1, -.1), .52), ((.1, .05, -1), .42)],
+              [((-.1, -1.75, .3), 1.68), ((.95, .2, .85), .92), ((-.65, .1, .9), .80), ((.75, .1, -.95), .88)]),
+             ([((0, 1, .15), .13), ((.05, -.6, .8), .14), ((.96, .2, .15), .80), ((-.9, -.35, .2), .74)],
+              [((.4, .25, -1.35), 1.26), ((-.35, -1.25, -.3), 1.20), ((.2, .5, 1.5), 1.42)])]
+    out = ["class_name PrismShapes", "extends RefCounted", "## The pieces of a broken brick (tools/blender/prism_arena.py): planes (outward normal, distance) and the balls their hollows are cut with.", "",
+           "const PLANES := ["]
+    for flats, _ in kinds:
+        out.append("\t[" + ", ".join("Vector4(%.4f, %.4f, %.4f, %.3f)" % (*unit(q), h) for q, h in flats) + "],")
+    out += ["]", "const BALLS := ["]
+    for _, balls in kinds:
+        out.append("\t[" + ", ".join("Vector4(%.3f, %.3f, %.3f, %.3f)" % (*c, r) for c, r in balls) + "],")
+    out += ["]", ""]
+    open(os.path.join(os.path.dirname(ART), "view3d", "chip_shapes.gd"), "w").write("\n".join(out))
+    for k, (flats, balls) in enumerate(kinds):
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=6, radius=1)
+        o = K.active()
+        me = o.data
+        F = [(Vector(q).normalized(), h) for q, h in flats]
+        B = [(Vector(c), r) for c, r in balls]
+        for v in me.vertices:
+            d = Vector((v.co.x, v.co.z, -v.co.y)).normalized()              # Blender's way to the game's
+            best = 1.2
+            for q, h in F:
+                c = q.dot(d)
+                if c > 1e-3:
+                    best = min(best, h / c)
+            for c, r in B:
+                b = c.dot(d)
+                disc = b * b - c.length_squared + r * r
+                if b > 0 and disc > 0:
+                    best = min(best, b - math.sqrt(disc))
+            p = d * best
+            v.co = Vector((p.x, -p.z, p.y))
+        o.modifiers.new("d", "DECIMATE").ratio = 0.035
+        bpy.ops.object.modifier_apply(modifier="d")
+        me = o.data
+        me.materials.clear()
+        me.materials.append(M("chip_glass"))
+        for p in me.polygons:
+            p.use_smooth = False
+        P.export_glb(o, "chip_%d" % k)
+
+
 def ball():
     P.export_glb(turned([(0.15 * math.sin(math.pi * i / 24), 0.15 * math.cos(math.pi * i / 24)) for i in range(25)], "plasma", 48), "ball")
 
 
-ALL = {"frame": frame, "paddle": paddle, "drone_0": lambda: drone(0), "drone_1": lambda: drone(1), "drone_2": lambda: drone(2), "capsule": capsule, "metal": metal, "ball": ball}
+ALL = {"brick": brick, "chips": chips, "frame": frame, "paddle": paddle, "drone_0": lambda: drone(0), "drone_1": lambda: drone(1), "drone_2": lambda: drone(2), "capsule": capsule, "metal": metal, "ball": ball}
 
 if __name__ == "__main__":
     argv = sys.argv[sys.argv.index("--") + 1:]
-    K.OUT = os.path.join(os.path.abspath(argv[0]), "models")
+    ART = os.path.abspath(argv[0])
+    K.OUT = os.path.join(ART, "models")
     K.reset()
     for name in argv[1:] or ALL:
         ALL[name]()

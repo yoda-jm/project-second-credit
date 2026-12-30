@@ -1,7 +1,7 @@
 # The photographic look
 
 Fourteen games are rebuilt this way: Glimmerdeep, Bastion Coast, Brassflow, Crate Keeper, Relic Run, Lantern Links, Tinplate Turbo,
-Whisker Alley, Frostpeak Games, Marble Drift, Nightbite, Prism Breaker, Slipfloe and Ingot Run. The rules, levels
+Whisker Alley, Frostpeak Games, Marble Drift, Nightbite, Slipfloe and Ingot Run. The rules, levels
 and controls did not change; only what you see did.
 
 ## How it is made
@@ -39,7 +39,8 @@ Scores of the fourth critic, out of 10 (10 passes for a photograph):
 Glimmerdeep got a single score for all its pictures: 5.5, 5.5, 5.5, then 6 from the fourth critic. Its weakest part is the miner's head.
 Marble Drift, seen from above and close up, by its four critics: 5 and 6, 5.5 and 6, 5 and 5.5, then 5.5 and 6.5. Its weakest part is the board's edge.
 Nightbite, the same way: 5.5 and 3.5, 5.5 and 4, 6 and 5, then 6 and 5. Its weakest part is the scanned things on the wall, soft beside the sign.
-Prism Breaker: 5 and 5, 5.5 and 4.5, 5 and 5.5, then 5.5 and 6. Its brass lining still looks painted, and its wall a little like plastic from above.
+Prism Breaker: 5 and 5, 5.5 and 4.5, 5 and 5.5, then 5.5 and 6. That was a table game in the sun; the owner preferred
+it futuristic, so it is now an arena of light and no longer part of this list.
 Frostpeak Games was scored by event instead (before, fourth critic): speed skating 3, 5; ski jump 3, 5; biathlon 2.5, 5; bobsled 3, 6.
 Its weakest part is people seen close up, then bare snow.
 
@@ -118,8 +119,8 @@ On the capture scene, `--from=N` saves only the end of a demo, `--jpg=1` writes 
 - Keep the reflection of the surroundings very blurred on painted metal. Bright windows broken up by a bump map look like peeling paint.
 - What glows needs something inside it to look at: a wound filament on two posts, worked out in the shader, did more for the hero
   than all changes to its glass.
-- Glass that is a simple shape can be traced for real in its shader. Prism Breaker writes its bricks on a small map that glass, brass, stone and
-  ball all read (`prism/shaders/bench.gdshaderinc`), so each shows the others where they are.
+- Glass that is a simple shape can be traced for real in its shader. Prism Breaker writes its bricks on a small map that crystal, metal and
+  floor all read (`prism/shaders/arena.gdshaderinc`), so each shows the others where they are.
 - Broken glass: describe each piece by a few planes and balls (the hollows), build the mesh from them and give the same numbers to the shader.
   Normals and refraction are then exact. Guessed inner facets looked like amethyst or foil to three critics.
 - The shadow of a piece of glass is the piece itself, drawn again flattened along the sun's rays, tinted by the glass the light crossed.
@@ -140,3 +141,6 @@ On the capture scene, `--from=N` saves only the end of a demo, `--jpg=1` writes 
 - Cut a garment from new, even cloth thrown over the simulated one (`tailored()` in `tools/blender/ingot_people.py`), then bind the edge.
   Cutting the simulated mesh itself leaves a saw for a hem.
 - A rim (fresnel) on cloth reads as a glowing outline. Outdoors at dusk, blue ambient and one warm lamp to the side did far more.
+- Realism must not cost legibility. In play Slipfloe calms its floor, edges its blocks and reddens its crabs (`calm` in `lake.gdshaderinc`), and lets go
+  of all that in close-ups; Ingot Run gives its gold a gleam and its bars bright steel.
+- Slow motion that slows fixed ticks stutters: draw what moves between two ticks (`seen()` in `floe_game.gd`).
