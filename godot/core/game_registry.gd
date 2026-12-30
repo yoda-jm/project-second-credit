@@ -187,10 +187,10 @@ const GAMES: Array[Dictionary] = [
 		"scene": "res://games/prism/scenes/prism_game.tscn",
 		"card": "res://core/ui/cards/prism.png",
 		"accent": Color(0.35, 0.8, 1.0),
-		"dress": "res://games/prism/view3d/prism_photo.gd",
+		"dress": "res://games/prism/view3d/prism_look.gd",
 		"props": [["res://games/prism/art/models/brick.glb", "model", 0.42],
 			["res://games/prism/art/models/ball.glb", "model", 0.25],
-			["res://games/prism/art/models/top_0.glb", "model", 0.36]],
+			["res://games/prism/art/models/drone_0.glb", "model", 0.36]],
 	},
 	{
 		"id": "inkstorm",

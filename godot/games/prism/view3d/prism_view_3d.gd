@@ -1,25 +1,24 @@
 class_name PrismView3D
 extends Node3D
-## Prism Breaker as a table game: a walnut tray lined with brass on a workbench, a slab of polished stone in it, and on the stone
-## bricks of cast glass with a low sun behind them, so that the wall lies a second time on the floor as coloured light. A steel ball
-## knocks them to splinters; the drones are spinning tops, the capsules enamelled barrels that roll down to the paddle.
-## All that is glass, stone or steel is worked out from one map of the bricks (shaders/bench.gdshaderinc), kept up to date here.
+## Prism Breaker as an arena of black glass hung high over a city by night. The bricks are crystal with a bar of light in them; the
+## ball is a bead of plasma, and its light is followed through the bricks, so that their colours swing over the floor as it goes.
+## All that is glass, metal or floor is worked out from one map of the bricks (shaders/arena.gdshaderinc), kept up to date here.
 ## Field (x, y down) is world (x - 6.5, 0, y - 8.5); y up. A cleared wall ends close to its last brick, in slow motion.
 
 const E = preload("res://games/prism/engine/prism_engine.gd")
 const M := "res://games/prism/art/models/"
 const BALL := 0.18             ## a little larger than the rules' ball, to be seen
-const MAP := 64
-const MAP_AT := Vector2i(24, 24)     ## the field's first column, and its first row (y = 0.0 of the field is row 20)
+const GLOW := Vector2i(68, 84)       ## the map of the light the bricks shed: 17 x 21, a quarter a texel
+const BEAT := 60.0 / 128.0          ## the theme's
 const CAPSULES := {"wide": ["W", Color(0.25, 0.55, 1.0)], "laser": ["L", Color(1.0, 0.25, 0.25)],
 	"catch": ["C", Color(0.25, 1.0, 0.45)], "slow": ["S", Color(1.0, 0.6, 0.15)], "multi": ["M", Color(0.3, 0.95, 1.0)],
 	"life": ["+", Color(0.6, 0.6, 0.7)], "break": ["B", Color(1.0, 0.35, 0.9)]}
-## the wall in turn: the stone, where the sun stands (degrees round from the far side, and up), its colour, the sky's
-const HOURS := [
-	["carrara", -34.0, 33.0, Vector3(4.6, 3.95, 3.05), Vector3(0.24, 0.28, 0.35), Vector2(3.4, 1.2)],
-	["travertine", 30.0, 30.0, Vector3(4.6, 3.6, 2.5), Vector3(0.24, 0.26, 0.31), Vector2(-3.2, 2.4)],
-	["rose", -44.0, 27.0, Vector3(5.0, 3.6, 2.3), Vector3(0.22, 0.25, 0.32), Vector2(2.0, -0.8)],
-	["carrara", 22.0, 25.0, Vector3(5.2, 3.3, 1.7), Vector3(0.20, 0.23, 0.32), Vector2(-2.6, 3.0)],
+## the wall in turn: its two colours, the ball's, how bright the city
+const NIGHTS := [
+	[Vector3(0.03, 0.50, 1.0), Vector3(1.0, 0.06, 0.50), Vector3(0.62, 0.88, 1.0), 1.0],
+	[Vector3(1.0, 0.24, 0.03), Vector3(0.05, 0.55, 1.0), Vector3(1.0, 0.82, 0.60), 0.9],
+	[Vector3(0.04, 0.95, 0.50), Vector3(0.45, 0.10, 1.0), Vector3(0.70, 1.0, 0.90), 1.0],
+	[Vector3(0.62, 0.08, 1.0), Vector3(1.0, 0.42, 0.04), Vector3(0.95, 0.78, 1.0), 0.95],
 ]
 const CLEAR_TIME := 5.5       ## PrismGame waits as long
 
@@ -29,19 +28,26 @@ var camera: Camera3D
 var _lens: CameraAttributesPractical
 var _env: Environment
 var _was := []
-var _sun: DirectionalLight3D
-var _sun_flat: DirectionalLight3D
-var _bars: Node3D
-var _spares: Node3D
+var _city: PrismCity
+var _sky: ShaderMaterial
 var _board: Node3D
 var _chips: PrismChips
-var _shared: Array[ShaderMaterial] = []      ## all that know the map and the sun
-var _stone: ShaderMaterial
-var _steel: ShaderMaterial
-var _glass := {}           ## kind -> material
+var _shared: Array[ShaderMaterial] = []      ## all that know the map and the balls
+var _floor: ShaderMaterial
 var _glass_mesh: Mesh
 var _map: Image
 var _map_tex: ImageTexture
+var _glow: Image
+var _glow_tex: ImageTexture
+var _shed := {}            ## cell -> the colour it adds to that map
+var _flash := {}           ## cell -> how bright it still is from a blow
+var _wave: Array[Array] = []       ## rings on the floor: [middle, age, strength]
+var _frame: Array[MeshInstance3D] = []
+var _rail_hit := 0.0
+var _danger := 0.0
+var _halos: Array[MeshInstance3D] = []
+var _trail: ImmediateMesh
+var _path: Array = []      ## where each ball has been
 var _bricks := {}          ## cell -> node
 var _down := {}            ## cells whose brick stands on the stone
 var _bumps := {}           ## cell -> seconds of a knock left
@@ -51,18 +57,15 @@ var _ends: Array[Node3D] = []
 var _pw := 2.0
 var _recoil := 0.0
 var _balls: Array[Node3D] = []
-var _roll: Array[Vector3] = []
 var _bolts: Array[Node3D] = []
 var _capsules: Array[Node3D] = []
 var _drones := {}          ## id -> node
 var _doors: Array[Node3D] = []
 var _gate_open := [0.0, 0.0]
 var _exit: Node3D
-var _exit_lamp: OmniLight3D
-var _hour := []
-var _to_sun := Vector3.UP
 var _last := Vector3.ZERO   ## where the last brick stood
 var _loose := Vector3.ZERO  ## the ball's way once the wall is down
+var _tone := Vector3.ONE     ## the ball's light
 var _time := 0.0
 var _stage_t := 0.0
 var _shake := 0.0
@@ -76,29 +79,34 @@ static func W(p: Vector2, y := 0.0) -> Vector3:
 
 
 func _ready() -> void:
-	_env = Photo.environment(PrismPhoto.T + "room.hdr", 1.0, 1.0)
-	_env.background_mode = Environment.BG_COLOR
-	_env.background_color = Color(0.03, 0.025, 0.02)
-	_env.tonemap_exposure = 0.88
+	_env = Environment.new()
+	_env.background_mode = Environment.BG_SKY
+	_env.sky = Sky.new()
+	_env.sky.radiance_size = Sky.RADIANCE_SIZE_32
+	_sky = ShaderMaterial.new()
+	_sky.shader = load(PrismLook.SH + "sky.gdshader")
+	_env.sky.sky_material = _sky
+	_env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	_env.ambient_light_color = Color(0.2, 0.25, 0.35)
+	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	_env.tonemap_exposure = 0.95
+	_env.tonemap_white = 7.0
 	_env.adjustment_enabled = true
-	_env.adjustment_saturation = 1.16
-	_env.adjustment_contrast = 1.08
+	_env.adjustment_saturation = 1.08
+	_env.adjustment_contrast = 1.05
 	_env.glow_enabled = true
-	_env.glow_intensity = 0.25
+	_env.glow_intensity = 0.55
 	_env.glow_bloom = 0.0
-	_env.glow_hdr_threshold = 1.6
+	_env.glow_hdr_threshold = 1.0
 	_env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
 	var we := WorldEnvironment.new()
 	we.environment = _env
 	add_child(we)
-	_sun = _daylight(1)
-	_sun_flat = _daylight(2)                          # the stone and the bench work out the window's bars themselves
-	_sun_flat.shadow_blur = 2.0
-	_sun_flat.shadow_caster_mask = 0xFFFFFFFF & ~4
 	camera = Camera3D.new()
 	camera.fov = 30
 	camera.near = 0.2
-	camera.far = 120.0
+	camera.far = 1900.0
 	camera.current = true
 	add_child(camera)
 	_lens = CameraAttributesPractical.new()
@@ -111,56 +119,48 @@ func _ready() -> void:
 	film.set_anchors_preset(Control.PRESET_FULL_RECT)
 	film.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	film.material = ShaderMaterial.new()
-	(film.material as ShaderMaterial).shader = load(PrismPhoto.SH + "film.gdshader")
+	(film.material as ShaderMaterial).shader = load(PrismLook.SH + "film.gdshader")
+	(film.material as ShaderMaterial).set_shader_parameter("strength", 0.7)
 	under.add_child(film)
 	_was = Photo.smooth_view(get_viewport())
-	_map = Image.create(MAP, MAP, false, Image.FORMAT_RGBA8)
+	_map = Image.create(13, 32, false, Image.FORMAT_RGBA8)
 	_map_tex = ImageTexture.create_from_image(_map)
+	_glow = Image.create(GLOW.x, GLOW.y, false, Image.FORMAT_RGBAH)
+	_glow_tex = ImageTexture.create_from_image(_glow)
 	_chips = PrismChips.new()
-	_shared.append_array(_chips.glass)
-	_shared.append_array(_chips.light)
 	add_child(_chips)
-	for k in PrismPhoto.GLASS:
-		if k in "SG":
-			continue
-		_glass[k] = _surface("glass")
-		_glass[k].set_shader_parameter("tint", PrismPhoto.GLASS[k])
-		_glass[k].set_shader_parameter("wired", 1.0 if k == "H" else 0.0)
-	_steel = _surface("steel")
 	_glass_mesh = _mesh_of("brick")
-	_build_table()
+	_build_arena()
+	for k in PrismLook.TINTS:
+		if k in "SG":
+			PrismLook.metal("hull", _metal_tint(k))
+			PrismLook.metal("hull_plate", _metal_tint(k))
+		else:
+			PrismLook.crystal(k)
+	for k in PrismLook.METALS:
+		PrismLook.metal(k)
+	_shared.append_array(PrismLook.shared())
+	_shared.append(_floor)
+	_shared.append_array(_chips.glass)
+	for m in _shared:
+		m.set_shader_parameter("t_map", _map_tex)
+		m.set_shader_parameter("t_glow", _glow_tex)
 	game.stage_started.connect(_on_stage)
 	if game.engine:
 		_on_stage(game.engine)
 
 
-func _daylight(layer: int) -> DirectionalLight3D:
-	var s := DirectionalLight3D.new()
-	s.shadow_enabled = true
-	s.light_angular_distance = 0.6
-	s.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	s.directional_shadow_fade_start = 1.0
-	s.shadow_bias = 0.05
-	s.shadow_normal_bias = 1.5
-	s.light_cull_mask = layer
-	add_child(s)
-	return s
-
+static func _metal_tint(kind: String) -> Vector3:
+	return Vector3(1.25, 0.72, 0.20) if kind == "G" else Vector3(0.80, 0.90, 1.05)
 
 
 func _exit_tree() -> void:
 	Photo.restore_view(get_viewport(), _was)
 
 
-func _surface(name: String) -> ShaderMaterial:
-	var m := PrismPhoto.shader(name)
-	_shared.append(m)
-	return m
-
-
-func _scene(name: String, mask := "") -> Node3D:
+func _scene(name: String) -> Node3D:
 	var n: Node3D = (load(M + name + ".glb") as PackedScene).instantiate()
-	PrismPhoto.dress(n, mask)
+	PrismLook.dress(n, name, Color(0, 0, 0, 0), false)
 	return n
 
 
@@ -180,41 +180,51 @@ func _put(mesh: Mesh, mat: Material, at := Vector3.ZERO, to: Node = self) -> Mes
 	return mi
 
 
-func _build_table() -> void:
+func _build_arena() -> void:
+	_city = PrismCity.new()
+	add_child(_city)
 	var slab := PlaneMesh.new()
-	slab.size = Vector2(E.W + 0.02, E.H + 0.14)
-	_stone = _surface("stone")
-	_put(slab, _stone, Vector3(0, 0, 0.06)).layers = 2
-	var top := PlaneMesh.new()
-	top.size = Vector2(90, 60)
-	var bench := _surface("bench")
-	bench.set_shader_parameter("t_wood_nrm", PrismPhoto.tex("bench_nrm.jpg"))
-	bench.set_shader_parameter("t_wood_rgh", PrismPhoto.tex("bench_rgh.jpg"))
-	_put(top, bench, Vector3(0, -0.6, 0)).layers = 2
-	var tray := _scene("frame", "frame")
-	add_child(tray)
-	var brass := _surface("brass")
-	for n in tray.find_children("*", "MeshInstance3D", true, false):
-		for i in (n as MeshInstance3D).mesh.get_surface_count():
-			if (n as MeshInstance3D).mesh.surface_get_material(i).resource_name == "brass_strip":
-				(n as MeshInstance3D).set_surface_override_material(i, brass)
+	slab.size = Vector2(E.W + 0.06, E.H + 0.30)
+	_floor = PrismLook.shader("floor")
+	_put(slab, _floor, Vector3(0, 0, 0.12))
+	var arena := _scene("frame")
+	add_child(arena)
+	for n in arena.find_children("*", "MeshInstance3D", true, false):
+		_frame.append(n as MeshInstance3D)
 	for i in 2:
-		_doors.append(tray.find_child("gate_%d" % i, true, false))
-	_exit = tray.find_child("exit", true, false)
-	_exit_lamp = OmniLight3D.new()
-	_exit_lamp.position = Vector3(6.75, 0.25, 7.5)
-	_exit_lamp.light_color = Color(1.0, 0.75, 0.4)
-	_exit_lamp.omni_range = 3.5
-	_exit_lamp.visible = false
-	add_child(_exit_lamp)
-	PrismBench.build(self)
-	_spares = Node3D.new()
-	add_child(_spares)
+		_doors.append(arena.find_child("gate_%d" % i, true, false))
+	_exit = arena.find_child("exit", true, false)
+	_trail = ImmediateMesh.new()
+	var t := _put(_trail, PrismLook.shader("halo"))
+	(t.material_override as ShaderMaterial).set_shader_parameter("by_way", 1.0)
+	t.custom_aabb = AABB(Vector3(-10, -2, -12), Vector3(20, 4, 24))
 
 
+## Writes a brick on the map, and the light it sheds round it.
 func _put_brick(c: Vector2i, kind: String, there := true) -> void:
-	var g: Vector3 = PrismPhoto.GLASS[kind]
+	var g: Vector3 = PrismLook.TINTS[kind]
 	_map.set_pixelv(c, Color(g.x, g.y, g.z, 0.5 if kind in "SG" else 1.0) if there else Color(0, 0, 0, 0))
+	if _shed.has(c) == there:
+		return
+	var add := (Color(g.x, g.y, g.z) if not kind in "SG" else Color(0, 0, 0)) if there else Color(0, 0, 0) - (_shed[c] as Color)
+	if there:
+		_shed[c] = add
+	else:
+		_shed.erase(c)
+	var p := _cell_pos(c)
+	var m := Vector2(p.x + 8.5, p.z + 10.5) * 4.0
+	for y in range(maxi(0, int(m.y) - 9), mini(GLOW.y, int(m.y) + 10)):
+		for x in range(maxi(0, int(m.x) - 10), mini(GLOW.x, int(m.x) + 11)):
+			var q := Vector2(maxf(absf(x + 0.5 - m.x) - 1.6, 0.0), absf(y + 0.5 - m.y)) / 4.0
+			var k := 0.55 * exp(-q.length_squared() * 2.6) - 0.004
+			if k > 0.0:
+				var was := _glow.get_pixel(x, y)
+				_glow.set_pixel(x, y, Color(maxf(was.r + add.r * k, 0.0), maxf(was.g + add.g * k, 0.0), maxf(was.b + add.b * k, 0.0), 1.0))
+
+
+func _maps_changed() -> void:
+	_map_tex.update(_map)
+	_glow_tex.update(_glow)
 
 
 func _on_stage(e: PrismEngine) -> void:
@@ -222,14 +232,14 @@ func _on_stage(e: PrismEngine) -> void:
 		_board.queue_free()
 	_board = Node3D.new()
 	add_child(_board)
-	_bricks.clear()
-	_down.clear()
-	_drones.clear()
+	for d: Dictionary in [_bricks, _down, _drones, _bumps, _shed, _flash]:
+		d.clear()
 	_balls.clear()
-	_roll.clear()
+	_halos.clear()
+	_path.clear()
 	_bolts.clear()
 	_capsules.clear()
-	_bumps.clear()
+	_wave.clear()
 	_chips.clear()
 	_chips.rate = 1.0
 	_clear_t = -1.0
@@ -238,32 +248,31 @@ func _on_stage(e: PrismEngine) -> void:
 	e.event.connect(_on_event)
 	_light(e.stage)
 	_map.fill(Color(0, 0, 0, 0))
-	for n in _spares.get_children():
-		n.queue_free()
-	for s in PrismBench.SPARES:                       # what is left of the glass, on the bench
-		var c := MAP_AT + Vector2i(s[0], s[1])
-		_put_brick(c, s[2])
-		var mi := _put(_glass_mesh, _glass[s[2]], _cell_pos(Vector2i(s[0], s[1])) + Vector3(0, -0.6, 0), _spares)
-		mi.rotation.y = sin(s[0] * 7.0 + s[1] * 3.0) * 0.05
-		mi.set_instance_shader_parameter("seed", fmod(s[0] * 0.37 + s[1] * 0.71, 1.0) + 1.0)
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_glow.fill(Color(0, 0, 0, 1))
 	for c in e.bricks:
 		var kind: String = e.bricks[c]["kind"]
 		var n: Node3D
 		if kind in "SG":
-			var id := "brick_steel" if kind == "S" else "brick_gold"
-			n = _scene(id, id)
+			n = _scene("metal")
+			var mi: MeshInstance3D = n.find_children("*", "MeshInstance3D", true, false)[0]
+			for i in mi.mesh.get_surface_count():
+				var id: String = mi.mesh.surface_get_material(i).resource_name
+				if id != "glow_seam":
+					mi.set_surface_override_material(i, PrismLook.metal(id, _metal_tint(kind)))
+				elif kind == "G":
+					mi.set_surface_override_material(i, PrismLook.light("glow_o"))
+			n.set_meta("mesh", mi)
 		else:
 			var mi := MeshInstance3D.new()
 			mi.mesh = _glass_mesh
-			mi.material_override = _glass[kind]
+			mi.material_override = PrismLook.crystal(kind)
 			mi.set_instance_shader_parameter("seed", fmod(c.x * 0.618 + c.y * 0.271, 1.0) + 0.05)
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			n = mi
-		n.rotation.y = sin(c.x * 12.9 + c.y * 78.2) * 0.014           # set down by hand
+			n.set_meta("mesh", mi)
 		_board.add_child(n)
 		_bricks[c] = n
-	_paddle = _scene("paddle", "paddle")
+	_paddle = _scene("paddle")
 	_board.add_child(_paddle)
 	_mid = _paddle.find_child("mid", true, false)
 	_ends = [_paddle.find_child("end_l", true, false), _paddle.find_child("end_r", true, false)]
@@ -273,47 +282,20 @@ func _on_stage(e: PrismEngine) -> void:
 	_place_camera()
 
 
-## Another wall, another hour of the day: the stone, the sun, and the window's shadow.
+## Another wall, another part of the night: the colours of all that is a light.
 func _light(stage: int) -> void:
-	_hour = HOURS[stage % HOURS.size()]
-	var az := deg_to_rad(_hour[1])
-	var el := deg_to_rad(_hour[2])
-	_to_sun = Vector3(sin(az) * cos(el), sin(el), -cos(az) * cos(el))
-	var c: Vector3 = _hour[3]
-	var top := maxf(c.x, maxf(c.y, c.z))
-	for s: DirectionalLight3D in [_sun, _sun_flat]:
-		s.look_at_from_position(_to_sun * 20.0, Vector3.ZERO, Vector3.UP)
-		s.light_energy = top
-		s.light_color = Color(c.x / top, c.y / top, c.z / top).linear_to_srgb()
-	var sky: Vector3 = _hour[4]
-	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_env.ambient_light_color = Color(sky.x, sky.y, sky.z).linear_to_srgb()
-	_env.ambient_light_energy = 1.0
-	_chips.sun = _to_sun
-	var bars := Vector4(_hour[5].x, _hour[5].y, 10.5, 0.30)
-	for s in _shared:
-		s.set_shader_parameter("sun_dir", _to_sun)
-		s.set_shader_parameter("sun_col", c)
-		s.set_shader_parameter("sky_col", sky)
-		s.set_shader_parameter("bars", bars)
-		s.set_shader_parameter("t_map", _map_tex)
-		s.set_shader_parameter("env_energy", 1.0)
-		s.set_shader_parameter("t_stone", PrismPhoto.tex(_hour[0] + "_col.jpg"))
-		s.set_shader_parameter("stone_scale", 0.06)
-	if _bars:
-		_bars.queue_free()
-	_bars = Node3D.new()                              # the window: only its shadow is ever seen
-	add_child(_bars)
-	var up := 16.0
-	var away := Vector3(_to_sun.x, 0, _to_sun.z) / _to_sun.y * up
-	for i in range(-3, 4):
-		for flat in [false, true]:
-			var b := BoxMesh.new()
-			b.size = Vector3(bars.w * 2.0, 0.05, 90.0) if not flat else Vector3(90.0, 0.05, bars.w * 2.0)
-			var at := Vector3(bars.x + i * bars.z, 0, 0) if not flat else Vector3(0, 0, bars.y + i * bars.z)
-			var mi := _put(b, null, at + away + Vector3(0, up, 0), _bars)
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-			mi.layers = 4
+	var h: Array = NIGHTS[stage % NIGHTS.size()]
+	for m in _shared:
+		m.set_shader_parameter("neon_a", h[0])
+		m.set_shader_parameter("neon_b", h[1])
+		m.set_shader_parameter("orb_col", h[2])
+	PrismLook.light("glow_a").set_shader_parameter("col", h[0])
+	PrismLook.light("glow_b").set_shader_parameter("col", h[1])
+	PrismLook.plasma().set_shader_parameter("tone", (h[2] as Vector3) * (h[2] as Vector3) * 0.9)
+	_tone = h[2]
+	_sky.set_shader_parameter("neon_a", h[0])
+	_sky.set_shader_parameter("neon_b", h[1])
+	_city.set_colours(h[0], h[1], h[3])
 
 
 func _cell_pos(c: Vector2i) -> Vector3:
@@ -321,7 +303,7 @@ func _cell_pos(c: Vector2i) -> Vector3:
 
 
 func _tint(kind: String) -> Vector3:
-	return PrismPhoto.GLASS[kind]
+	return PrismLook.TINTS[kind]
 
 
 func _on_event(kind: String, d: Dictionary) -> void:
@@ -334,8 +316,15 @@ func _on_event(kind: String, d: Dictionary) -> void:
 			if d["broken"]:
 				_break(c, d["kind"])
 				_shake = maxf(_shake, 0.10)
+				for q in _bricks:                             # the blow runs on through its neighbours
+					var far := Vector2((q.x - c.x) * 1.0, (q.y - c.y) * 0.5).length()
+					if far < 2.3:
+						_flash[q] = maxf(_flash.get(q, 0.0), 0.75 * (1.0 - far / 2.3))
+				_ring(_cell_pos(c), 1.0)
 			else:
 				_bumps[c] = 0.16
+				_flash[c] = 1.0
+				_ring(_cell_pos(c), 0.5)
 				if d["kind"] == "H" and e.bricks.has(c):
 					var whole := 2 + mini(e.stage / 2, 3)
 					var taken := whole - int(e.bricks[c]["hits"])
@@ -343,16 +332,29 @@ func _on_event(kind: String, d: Dictionary) -> void:
 					_chips.shatter(_cell_pos(c), _tint("H"), _push(), 4, 0.6)
 		"paddle":
 			_recoil = 1.0
+			_ring(_paddle.position, 0.7)
+		"wall":
+			_rail_hit = 1.0
+			if not e.balls.is_empty():
+				_ring(W(e.balls[0]["pos"]), 0.55)
 		"drone":
 			_gate_open[E.GATES.find(d["x"])] = 1.4
 		"drone_pop":
-			_chips.shatter(W(d["pos"]), Vector3(0.9, 0.6, 0.3), _push(), 8, 0.8)
+			_chips.shatter(W(d["pos"]), PrismLook.LIGHTS["glow_r"], _push(), 26, 0.8)
 		"lose_ball":
 			_shake = 0.35
+			_danger = 1.0
 		"cleared", "warp":
 			_clear_t = 0.0
+			_ring(_last, 1.6)
 			if kind == "warp":
 				_last = Vector3(6.0, 0, 7.5)
+
+
+func _ring(at: Vector3, strength: float) -> void:
+	_wave.append([Vector2(at.x, at.z), 0.0, strength])
+	if _wave.size() > 6:
+		_wave.pop_front()
 
 
 func _push() -> Vector3:
@@ -371,8 +373,9 @@ func _break(c: Vector2i, kind: String) -> void:
 	_bricks.erase(c)
 	_down.erase(c)
 	_bumps.erase(c)
-	_put_brick(MAP_AT + c, "a", false)
-	_map_tex.update(_map)
+	_flash.erase(c)
+	_put_brick(c, "a", false)
+	_maps_changed()
 
 
 func _pool(arr: Array[Node3D], count: int, make: Callable) -> void:
@@ -407,17 +410,8 @@ func _process(delta: float) -> void:
 	for i in 2:
 		_gate_open[i] = maxf(0.0, _gate_open[i] - delta)
 		_doors[i].position.y = move_toward(_doors[i].position.y, -0.47 if _gate_open[i] > 0.0 else 0.0, delta * 2.2)
-	var discs := PackedVector4Array()
-	for n: Node3D in _drones.values() + _capsules:
-		if discs.size() < 8:
-			discs.append(Vector4(n.position.x, n.position.z, 0.27, 0.42 if n.has_node("turning") else 0.46))
-	while discs.size() < 8:
-		discs.append(Vector4.ZERO)
-	_stone.set_shader_parameter("discs", discs)
-	_stone.set_shader_parameter("rail", Vector4(_paddle.position.x, _paddle.position.z, _pw * 0.5, 1.0 if _paddle.visible else 0.0))
+	_update_lights(delta, rate)
 	_exit.position.y = move_toward(_exit.position.y, -0.47 if e.warp_open else 0.0, delta * 1.4)
-	_exit_lamp.visible = e.warp_open
-	_exit_lamp.light_energy = 5.0 + 1.5 * sin(_time * 5.0)
 	_shake = maxf(0.0, _shake - delta * 1.5)
 	_place_camera()
 
@@ -429,11 +423,11 @@ func _update_bricks(delta: float, e: PrismEngine) -> void:
 		var n: Node3D = _bricks[c]
 		if not _down.has(c):
 			var t := clampf((_stage_t - 0.1 - c.y * 0.07 - absf(c.x - 6) * 0.03) / 0.5, 0.0, 1.0)
-			n.position = _cell_pos(c) + Vector3(0, 9.0 * (1.0 - t) * (1.0 - t * t), 0)
+			n.position = _cell_pos(c) + Vector3(0, 7.0 * (1.0 - t) * (1.0 - t * t), 0)
 			n.visible = t > 0.0
 			if t >= 1.0:
 				_down[c] = true
-				_put_brick(MAP_AT + c, e.bricks[c]["kind"])
+				_put_brick(c, e.bricks[c]["kind"])
 				changed = true
 		elif _bumps.has(c):
 			_bumps[c] -= delta
@@ -441,14 +435,20 @@ func _update_bricks(delta: float, e: PrismEngine) -> void:
 			n.position = _cell_pos(c) + Vector3(0, 0, -0.035 * sin(k * PI))
 			if k <= 0.0:
 				_bumps.erase(c)
+	for c in _flash.keys():
+		_flash[c] = maxf(0.0, _flash[c] - delta * 3.2)
+		if _bricks.has(c):
+			(_bricks[c].get_meta("mesh") as MeshInstance3D).set_instance_shader_parameter("hit" if e.bricks.get(c, {}).get("kind", "a") in "SG" else "flash", _flash[c] * _flash[c])
+		if _flash[c] <= 0.0:
+			_flash.erase(c)
 	if changed:
-		_map_tex.update(_map)
+		_maps_changed()
 
 
 func _update_paddle(delta: float, e: PrismEngine) -> void:
 	_pw = move_toward(_pw, e.paddle_w, delta * 6.0)
 	_recoil = maxf(0.0, _recoil - delta * 6.0)
-	_paddle.position = W(Vector2(e.paddle_x, E.PADDLE_Y + 0.02 + 0.07 * sin(_recoil * PI)))
+	_paddle.position = W(Vector2(game.seen("paddle", Vector2(e.paddle_x, 0)).x, E.PADDLE_Y + 0.02 + 0.07 * sin(_recoil * PI)), 0.03 + 0.015 * sin(_time * 2.3))
 	_mid.scale.x = _pw - 0.94
 	_ends[0].position.x = -(_pw - 0.94) * 0.5
 	_ends[1].position.x = (_pw - 0.94) * 0.5
@@ -459,46 +459,103 @@ func _update_paddle(delta: float, e: PrismEngine) -> void:
 func _update_balls(delta: float, e: PrismEngine) -> void:
 	_pool(_balls, e.balls.size(), func():
 		var n := _scene("ball")
-		for mi in n.find_children("*", "MeshInstance3D", true, false):
-			(mi as MeshInstance3D).set_surface_override_material(0, _steel)
-			(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # the stone draws it
 		n.scale = Vector3.ONE * (BALL / 0.15)
-		_roll.append(Vector3.INF)
+		var q := QuadMesh.new()
+		q.size = Vector2(2.6, 2.6)
+		var h := _put(q, PrismLook.shader("halo"), Vector3.ZERO, n)
+		h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		(h.material_override as ShaderMaterial).set_shader_parameter("power", 0.55)
+		_halos.append(h)
+		_path.append([])
 		return n)
-	var beads := PackedVector4Array()
 	var there: Array[Vector3] = []
+	var orbs := PackedVector4Array()
 	for i in e.balls.size():
 		var b: Dictionary = e.balls[i]
-		var p := W(b["pos"], BALL)
-		if _clear_t >= 0.0:                                 # the rules have stopped; the ball rolls on
+		var p := W(game.seen("b%d" % i, b["pos"]), BALL)
+		if _clear_t >= 0.0:                                 # the rules have stopped; the ball flies on
 			_loose += Vector3(b["vel"].x, 0, b["vel"].y) * delta if b["held"] < -90.0 else Vector3.ZERO
 			p += _loose if i == 0 else Vector3.ZERO
 			p.x = clampf(p.x, -6.35, 6.35)
 			p.z = maxf(p.z, -8.35)
-		if p.z > 8.6:                                      # over the edge, into the gutter
-			p.y = maxf(-0.1, BALL - (p.z - 8.6) * 1.4)
-		var n := _balls[i]
-		if _roll[i] != Vector3.INF:
-			var step := p - _roll[i]
-			step.y = 0.0
-			if step.length() > 0.0001 and step.length() < 1.5:
-				n.quaternion = (Quaternion(Vector3.UP.cross(step).normalized(), step.length() / E.BALL_R) * n.quaternion).normalized()
-				n.scale = Vector3.ONE * (BALL / 0.15)
-		_roll[i] = p
-		n.position = p
+		if p.z > 8.7:                                      # over the edge, and down towards the city
+			p.y = BALL - (p.z - 8.7) * 1.8
+		_balls[i].position = p
+		(_halos[i].material_override as ShaderMaterial).set_shader_parameter("col", _tone * _tone)
 		there.append(p)
-		beads.append(Vector4(p.x, p.y, p.z, 1.0 if p.z < 8.6 else 0.0))
-	while beads.size() < 6:
-		beads.append(Vector4.ZERO)
+		if orbs.size() < 3:
+			orbs.append(Vector4(p.x, p.y, p.z, (1.0 + 0.06 * sin(_time * 31.0)) * smoothstep(10.5, 8.8, p.z) * (1.0 if i == 0 else 0.7)))
+		var path: Array = _path[i]
+		if path.is_empty() or (path[0] as Vector3).distance_to(p) > 1.5:
+			path.clear()
+		path.push_front(p)
+		var long := 0.0
+		for k in range(1, path.size()):
+			long += (path[k] as Vector3).distance_to(path[k - 1])
+			if long > 2.6 or k > 150:
+				path.resize(k)
+				break
+	while orbs.size() < 3:
+		orbs.append(Vector4.ZERO)
 	_chips.beads = there
-	_stone.set_shader_parameter("beads", beads.slice(0, 6))
+	for m in _shared:
+		m.set_shader_parameter("orbs", orbs)
+	_draw_trails(e.balls.size())
+
+
+## A ribbon behind each ball, wide where it is and thin where it was.
+func _draw_trails(count: int) -> void:
+	_trail.clear_surfaces()
+	for i in count:
+		var path: Array = _path[i]
+		if path.size() < 3:
+			continue
+		var whole := 0.0
+		for k in range(1, path.size()):
+			whole += (path[k] as Vector3).distance_to(path[k - 1])
+		if whole < 0.05:
+			continue
+		_trail.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+		var gone := 0.0
+		for k in path.size():
+			var p: Vector3 = path[k]
+			if k > 0:
+				gone += p.distance_to(path[k - 1])
+			var way: Vector3 = (path[maxi(k - 1, 0)] as Vector3) - (path[mini(k + 1, path.size() - 1)] as Vector3)
+			var side := way.cross(Vector3.UP).normalized() if way.length() > 0.0001 else Vector3.RIGHT
+			var t := gone / whole
+			for q in 2:
+				_trail.surface_set_color(Color(1, 1, 1, pow(1.0 - t, 1.6) * minf(whole / 1.2, 1.0)))
+				_trail.surface_set_uv(Vector2(q, t))
+				_trail.surface_add_vertex(p + side * (0.17 * (1.0 - t * 0.8)) * (1.0 if q == 0 else -1.0))
+		_trail.surface_end()
+
+
+## The beat, the waves on the floor, the light that runs round the rails.
+func _update_lights(delta: float, rate: float) -> void:
+	var beat := pow(1.0 - fmod(_time, BEAT) / BEAT, 2.5)
+	var rings := PackedVector4Array()
+	for w in _wave:
+		w[1] += delta * maxf(rate, 0.35)
+		rings.append(Vector4(w[0].x, w[0].y, w[1] * 9.0, w[2] * maxf(0.0, 1.0 - w[1] / 0.9)))
+	_wave = _wave.filter(func(w): return w[1] < 0.9)
+	while rings.size() < 6:
+		rings.append(Vector4.ZERO)
+	for m in _shared:
+		m.set_shader_parameter("rings", rings)
+		m.set_shader_parameter("pulse", beat)
+	_rail_hit = maxf(0.0, _rail_hit - delta * 3.0)
+	_danger = maxf(0.0, _danger - delta * 0.8)
+	_floor.set_shader_parameter("danger", _danger)
+	_floor.set_shader_parameter("rail", Vector4(_paddle.position.x, _paddle.position.z, _pw * 0.5, 1.0 if _paddle.visible else 0.0))
+	PrismLook.light("glow_a").set_shader_parameter("power", 2.0 + 0.5 * beat + 2.5 * _rail_hit + (3.0 * exp(-_clear_t) if _clear_t >= 0.0 else 0.0))
 
 
 func _update_bolts(e: PrismEngine) -> void:
 	_pool(_bolts, e.bolts.size(), func():
 		var n := Node3D.new()
 		var b := BoxMesh.new()
-		b.size = Vector3(0.028, 0.028, 0.8)
+		b.size = Vector3(0.05, 0.05, 0.8)
 		var m := StandardMaterial3D.new()
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		m.albedo_color = Color(9.0, 0.5, 0.25)
@@ -506,13 +563,13 @@ func _update_bolts(e: PrismEngine) -> void:
 		return n)
 	var beams := PackedVector4Array()
 	for i in e.bolts.size():
-		var p := W(e.bolts[i]["pos"], 0.27)
+		var p := W(game.seen("l%d" % i, e.bolts[i]["pos"]), 0.27)
 		_bolts[i].position = p
 		if beams.size() < 8:
 			beams.append(Vector4(p.x, p.z, 1.0, 0.0))
 	while beams.size() < 8:
 		beams.append(Vector4.ZERO)
-	_stone.set_shader_parameter("beams", beams)
+	_floor.set_shader_parameter("beams", beams)
 
 
 func _update_capsules(delta: float, e: PrismEngine) -> void:
@@ -524,19 +581,41 @@ func _update_capsules(delta: float, e: PrismEngine) -> void:
 			_capsules[i].queue_free()
 			_capsules.remove_at(i)
 		if i >= _capsules.size() or _capsules[i].get_meta("kind") != kinds[i]:
-			var id := "capsule_" + {"life": "p"}.get(kinds[i], (CAPSULES[kinds[i]][0] as String).to_lower()) as String
-			var n := _scene(id, id)
-			for mi in n.find_children("*", "MeshInstance3D", true, false):
+			var n := Node3D.new()
+			var cell := _scene("capsule")
+			cell.name = "turning"
+			n.add_child(cell)
+			var col: Color = CAPSULES[kinds[i]][1]
+			var tint := Vector3(col.srgb_to_linear().r, col.srgb_to_linear().g, col.srgb_to_linear().b)
+			for mi in cell.find_children("*", "MeshInstance3D", true, false):
 				for s in (mi as MeshInstance3D).mesh.get_surface_count():
-					if (mi as MeshInstance3D).mesh.surface_get_material(s).resource_name == "enamel_band":
-						var m := PrismPhoto.photo().material("enamel_band", id).duplicate() as ShaderMaterial
-						m.set_shader_parameter("tint", PrismPhoto.BANDS[kinds[i]])
+					var part: String = (mi as MeshInstance3D).mesh.surface_get_material(s).resource_name
+					if part in ["cell", "glow_a"]:
+						var m := PrismLook.shader("light")
+						m.set_shader_parameter("col", tint)
+						m.set_shader_parameter("power", 0.9 if part == "cell" else 2.6)
 						(mi as MeshInstance3D).set_surface_override_material(s, m)
+			var letter := Label3D.new()                       # what it brings, in light over it
+			letter.text = CAPSULES[kinds[i]][0]
+			letter.font = load("res://core/fonts/kenney_future.ttf")
+			letter.font_size = 96
+			letter.outline_size = 26
+			letter.outline_modulate = Color(0.0, 0.01, 0.03, 0.9)
+			letter.pixel_size = 0.0062
+			letter.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			letter.no_depth_test = true
+			letter.position = Vector3(0, 0.45, -0.42)
+			n.add_child(letter)
+			var q := QuadMesh.new()
+			q.size = Vector2(1.7, 1.7)
+			var h := _put(q, PrismLook.shader("halo"), Vector3.ZERO, n)
+			(h.material_override as ShaderMaterial).set_shader_parameter("col", tint)
+			(h.material_override as ShaderMaterial).set_shader_parameter("power", 0.4)
 			n.set_meta("kind", kinds[i])
 			_board.add_child(n)
 			_capsules.insert(i, n)
-		_capsules[i].position = W(e.capsules[i]["pos"], 0.276)
-		_capsules[i].rotation.x += 3.0 * delta / 0.276 if _clear_t < 0.0 else 0.0
+		_capsules[i].position = W(game.seen("c%d" % i, e.capsules[i]["pos"]), 0.30)
+		(_capsules[i].get_node("turning") as Node3D).rotation.x += 4.0 * delta
 
 
 func _update_drones(delta: float, e: PrismEngine) -> void:
@@ -545,18 +624,14 @@ func _update_drones(delta: float, e: PrismEngine) -> void:
 		var id: int = dr["id"]
 		alive[id] = true
 		if not _drones.has(id):
-			var name := "top_%d" % dr["kind"]
-			var n := Node3D.new()
-			var s := _scene(name, name)
-			s.name = "turning"
-			n.add_child(s)
+			var n := _scene("drone_%d" % dr["kind"])
 			_board.add_child(n)
 			_drones[id] = n
 		var n: Node3D = _drones[id]
-		n.position = W(dr["pos"])
+		n.position = W(game.seen("d%d" % id, dr["pos"]), 0.05 + 0.04 * sin(_time * 3.0 + id))
 		var a := _time * 3.1 + id * 2.0
-		n.rotation = Vector3(sin(a) * 0.12, 0, cos(a) * 0.12)
-		(n.get_node("turning") as Node3D).rotation.y += delta * 31.0
+		n.rotation = Vector3(sin(a) * 0.10, 0, cos(a) * 0.10)
+		(n.find_child("spin", true, false) as Node3D).rotation.y += delta * 9.0
 	for id in _drones.keys():
 		if not alive.has(id):
 			_drones[id].queue_free()
@@ -596,7 +671,7 @@ func _fit(aspect: float) -> void:
 
 func _aim(dist: float, yaw: float, pitch: float, jitter: Vector3) -> void:
 	var target := Vector3(0, 0, 0.35)
-	var dir := Vector3(0, 1.0, 0.46 + pitch).normalized().rotated(Vector3.UP, yaw)
+	var dir := Vector3(0, 1.0, 0.50 + pitch).normalized().rotated(Vector3.UP, yaw)
 	camera.position = target + dir * dist + jitter
 	camera.look_at(target + jitter * 0.5, Vector3.UP)
 
@@ -631,8 +706,10 @@ func _place_camera() -> void:
 		var to := Transform3D(Basis(), eye).looking_at(look, Vector3.UP)
 		camera.global_transform = from.interpolate_with(to, near)
 	var sharp := near > 0.5 and not Look.compat()
-	_sun.directional_shadow_max_distance = lerpf(_dist + 14.0, 16.0, smoothstep(0.7, 1.0, near))
-	_sun_flat.directional_shadow_max_distance = _sun.directional_shadow_max_distance
+	for m in _shared + _chips.light:
+		m.set_shader_parameter("close", near)
+	_env.glow_intensity = lerpf(0.55, 0.28, near)
+	_env.tonemap_exposure = lerpf(0.95, 0.80, near)
 	_lens.dof_blur_far_enabled = sharp
 	_lens.dof_blur_near_enabled = sharp
 	if sharp:

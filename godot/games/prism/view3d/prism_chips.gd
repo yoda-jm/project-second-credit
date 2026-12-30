@@ -1,7 +1,7 @@
 class_name PrismChips
 extends Node3D
-## What a broken brick leaves: splinters of its own glass that fly, fall, bounce and slide on the stone, each with the patch of
-## coloured sunlight it throws, and are gone after a while. `rate` slows them with the picture.
+## What a broken brick leaves: splinters of its own crystal, still alight, that fly, fall, bounce and slide on the floor, each with
+## the light it sheds there, and go out after a while. `rate` slows them with the picture.
 
 const MOST := 120            ## of each shape
 const SHAPES := 4
@@ -9,7 +9,6 @@ const M := "res://games/prism/art/models/chip_%d.glb"
 const HIDDEN := Transform3D(Basis(Vector3(0.0001, 0, 0), Vector3(0, 0.0001, 0), Vector3(0, 0, 0.0001)), Vector3(0, -50, 0))
 
 var rate := 1.0
-var sun := Vector3(-0.4, 0.55, -0.7)
 var beads: Array[Vector3] = []       ## balls that push them about
 var glass: Array[ShaderMaterial] = []      ## one a shape: each knows its own
 var light: Array[ShaderMaterial] = []
@@ -23,7 +22,7 @@ var _rng := RandomNumberGenerator.new()
 
 func _init() -> void:
 	for k in SHAPES:
-		var m := PrismPhoto.shader("chip")
+		var m := PrismLook.shader("chip")
 		var planes := PackedVector4Array(PrismShapes.PLANES[k])
 		var balls := PackedVector4Array(PrismShapes.BALLS[k])
 		m.set_shader_parameter("plane_n", planes.size())
@@ -33,9 +32,7 @@ func _init() -> void:
 		m.set_shader_parameter("planes", planes)
 		m.set_shader_parameter("balls", balls)
 		glass.append(m)
-		var l := PrismPhoto.shader("spot")
-		for k2 in ["plane_n", "ball_n", "planes", "balls"]:
-			l.set_shader_parameter(k2, m.get_shader_parameter(k2))
+		var l := PrismLook.shader("spot")
 		light.append(l)
 
 
@@ -46,11 +43,17 @@ func _ready() -> void:
 		var mesh: Mesh = (n.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
 		_far.append(_outmost(mesh))
 		_mm.append(_many(mesh, glass[k]))
-		_spots.append(_many(mesh, light[k]))
+		_spots.append(_many(_card(), light[k]))
 		n.free()
 		var a: Array[Dictionary] = []
 		a.resize(MOST)
 		_bits.append(a)
+
+
+func _card() -> Mesh:
+	var p := PlaneMesh.new()
+	p.size = Vector2(1, 1)
+	return p
 
 
 func _outmost(mesh: Mesh) -> PackedVector3Array:
@@ -128,10 +131,10 @@ func shatter(pos: Vector3, tint: Vector3, push := Vector3.ZERO, amount := 20, fo
 		_bits[k][_next[k]] = {"p": pos + at, "v": (out * _rng.randf_range(1.2, 3.4) + push * _rng.randf_range(0.1, 0.5)) * force,
 			"q": Quaternion(Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1), _rng.randf_range(-1, 1)).normalized(), _rng.randf() * TAU),
 			"w": Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1), _rng.randf_range(-1, 1)) * 14.0,
-			"s": _rng.randf_range(0.22, 0.36) if big else _rng.randf_range(0.018, 0.05) if dust else _rng.randf_range(0.05, 0.16), "life": _rng.randf_range(2.6, 5.0), "rest": false}
-		var c := Color(tint.x, tint.y, tint.z, _rng.randf())
-		_mm[k].set_instance_custom_data(_next[k], c)
-		_spots[k].set_instance_custom_data(_next[k], c)
+			"s": _rng.randf_range(0.22, 0.36) if big else _rng.randf_range(0.018, 0.05) if dust else _rng.randf_range(0.05, 0.16), "life": _rng.randf_range(1.6, 3.4), "rest": false}
+		_bits[k][_next[k]]["whole"] = _bits[k][_next[k]]["life"]
+		_bits[k][_next[k]]["c"] = tint
+		_bits[k][_next[k]]["seed"] = _rng.randf() * 0.98
 		_next[k] = (_next[k] + 1) % MOST
 
 
@@ -158,7 +161,7 @@ func _process(delta: float) -> void:
 					v += o.normalized() * 3.0 + Vector3(0, 0.8, 0)
 					b["rest"] = false
 			if not b["rest"]:
-				v.y -= 22.0 * delta
+				v.y -= 13.0 * delta
 				p += v * delta
 				b["q"] = (Quaternion.from_euler(b["w"] * delta) * (b["q"] as Quaternion)).normalized()
 				if p.y < low:
@@ -186,7 +189,12 @@ func _process(delta: float) -> void:
 			var size := s * minf(1.0, float(b["life"]) * 2.5)
 			var basis := Basis(b["q"] as Quaternion)
 			_mm[k].set_instance_transform(i, Transform3D(basis.scaled(Vector3.ONE * size), p))
-			var on := p.z < 8.6 and p.y < 2.5
-			var foot := p - sun * (p.y / sun.y)
-			var press := Basis(Vector3(1, 0, 0), Vector3(-sun.x / sun.y, 0, -sun.z / sun.y), Vector3(0, 0, 1))      # flat on the stone, along the sun
-			_spots[k].set_instance_transform(i, Transform3D(press * basis.scaled(Vector3.ONE * size), Vector3(foot.x, 0.004 + 0.0004 * (i % 9), foot.z)) if on and absf(foot.x) < 6.4 else HIDDEN)
+			var heat := exp(-(float(b["whole"]) - float(b["life"])) * 1.1)
+			var own := Color(b["c"].x, b["c"].y, b["c"].z, floorf(heat * 99.0) + float(b["seed"]))
+			_mm[k].set_instance_custom_data(i, own)
+			var wide := (s * 3.0 + p.y * 1.2 + 0.12) * minf(1.0, float(b["life"]) * 2.5)
+			if p.z < 8.6 and p.y < 1.6 and s > 0.05:
+				_spots[k].set_instance_custom_data(i, own)
+				_spots[k].set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(wide, 1, wide) * 2.0), Vector3(p.x, 0.006, p.z)))
+			else:
+				_spots[k].set_instance_transform(i, HIDDEN)

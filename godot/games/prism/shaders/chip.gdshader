@@ -1,8 +1,8 @@
 shader_type spatial;
-// Prism Breaker: a piece of broken glass. A ray goes in by the face we see and runs from wall to wall inside it
-// (its very shape, view3d/chip_shapes.gd) until it finds its way out to the stone, the tray or the room. CC BY-SA 4.0.
+// Prism Breaker: a piece of broken crystal, some of the brick's light still in it (INSTANCE_CUSTOM.a: how much, and its own seed). A ray goes in by the face we see and runs from wall to wall inside it
+// (its very shape, view3d/chip_shapes.gd) until it finds its way out to the floor or the night. CC BY-SA 4.0.
 render_mode unshaded, cull_back;
-#include "res://games/prism/shaders/bench.gdshaderinc"
+#include "res://games/prism/shaders/arena.gdshaderinc"
 varying vec3 wpos;
 varying vec3 lpos;
 varying flat vec4 tint;
@@ -27,9 +27,11 @@ uniform int ball_n = 4;
 vec3 world(vec3 d) { return ax * d.x + ay * d.y + az * d.z; }
 vec3 out_there(vec3 p, vec3 r) {
 	if (r.y < -0.03) { return floor_at(p + r * (max(p.y, 0.0) / -r.y)); }
-	return env(r, 0.5) + sun_col * smoothstep(0.9955, 0.998, dot(r, sun_dir)) * 5.0 * window(p);
+	return env(r, 0.5) + orb_seen(p, r, 30.0);
 }
 void fragment() {
+	float heat = floor(tint.a) / 100.0;
+	float seed = fract(tint.a);
 	vec3 v = normalize(wpos - CAMERA_POSITION_WORLD);
 	// the face we are on: exact, so that every edge is as sharp as glass
 	vec3 ln = vec3(0.0, 1.0, 0.0);
@@ -44,14 +46,13 @@ void fragment() {
 		if (k < near) { next = near; near = k; ln = q; cut = i >= plane_n; } else { next = min(next, k); }
 	}
 	float arris = smoothstep(0.022, 0.004, next - near);                        // the very edge is a little worn: it catches light
-	float ring = cut ? sin(length(lpos - vec3(0.35, 0.2, 0.3)) * 46.0 + tint.a * 9.0) : 0.0;     // the ripples of a break
+	float ring = cut ? sin(length(lpos - vec3(0.35, 0.2, 0.3)) * 46.0 + seed * 9.0) : 0.0;     // the ripples of a break
 	ln = normalize(ln + normalize(lpos) * ring * 0.035 + normalize(lpos) * arris * 0.5);
 	vec3 n = world(ln);
 	if (dot(n, v) > -0.02) { n = normalize(n - v * (dot(n, v) + 0.03)); }
 	float ndv = clamp(-dot(v, n), 0.0, 1.0);
 	float f = 0.042 + 0.958 * pow(1.0 - ndv, 5.0);
 	vec3 r = reflect(v, n);
-	vec3 lit = window(wpos) * mix(vec3(1.0), through(wpos), 0.8);
 	vec3 col = out_there(wpos, r) * f;
 	vec3 lv = vec3(dot(v, ax), dot(v, ay), dot(v, az));
 	vec3 lm = vec3(dot(n, ax), dot(n, ay), dot(n, az));
@@ -93,8 +94,10 @@ void fragment() {
 		d = reflect(d, w);
 		if (max(left.r, max(left.g, left.b)) < 0.03) { break; }
 	}
-	col += left * (sky_col * 0.6 + sun_col * lit * 0.12);
-	col += sun_col * lit * (pow(max(dot(r, sun_dir), 0.0), 1500.0) * 6.0 + pow(max(dot(r, sun_dir), 0.0), 40.0) * 0.03);
-	col += (sky_col * 0.5 + sun_col * lit * 0.35) * arris * 0.45 * smoothstep(0.45, 0.8, texture(t_detail, lpos.xz * 1.7 + lpos.y + tint.a).b);
+	col += tint.rgb * heat * (0.35 + 0.9 * exp(-near * 9.0)) * mix(1.6, 0.34, close);                       // it glows on for a while
+	vec3 b = vec3(0.0);
+	for (int i = 0; i < 3; i++) { vec3 to = orbs[i].xyz - wpos; b += orb_col * orbs[i].w / (0.2 + dot(to, to) * 0.8); }
+	col += tint.rgb * b * mix(0.30, 0.08, close);
+	col += (tint.rgb * (0.4 + heat * 2.0) + 0.10) * arris * 0.8;
 	ALBEDO = OUT(col);
 }

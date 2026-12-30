@@ -22,6 +22,7 @@ var over := false
 var high := 0
 var wait := 0.0             ## seconds before a lost ball comes back or the next wall starts
 var pick_x: Callable        ## screen position -> field x (set by the view)
+var _before := {}           ## where all that moves was a tick ago
 var slow_for := 0.0         ## seconds of slow motion since the ball is sure to hit the last brick (0: not yet)
 var _acc := 0.0
 var _bot: PrismBot
@@ -126,11 +127,31 @@ func _process(delta: float) -> void:
 	_acc = minf(_acc + delta, 0.25)
 	while _acc >= E.TICK:
 		_acc -= E.TICK
+		_remember()
 		if demo:
 			_bot.drive(engine)
 		else:
 			_steer()
 		engine.tick()
+
+
+func _remember() -> void:
+	_before = {"paddle": Vector2(engine.paddle_x, 0)}
+	for i in engine.balls.size():
+		_before["b%d" % i] = engine.balls[i]["pos"]
+	for i in engine.capsules.size():
+		_before["c%d" % i] = engine.capsules[i]["pos"]
+	for i in engine.bolts.size():
+		_before["l%d" % i] = engine.bolts[i]["pos"]
+	for d in engine.drones:
+		_before["d%d" % d["id"]] = d["pos"]
+
+
+## Where a thing is to be seen at pos. In slow motion the rules move on only a few times a second: between two ticks it is drawn on its way.
+func seen(what: String, pos: Vector2) -> Vector2:
+	if slow_for <= 0.0 or not _before.has(what) or pos.distance_to(_before[what]) > 0.5:
+		return pos
+	return pos.lerp((_before[what] as Vector2).lerp(pos, clampf(_acc / E.TICK, 0.0, 1.0)), smoothstep(0.0, 0.12, slow_for))
 
 
 func _steer() -> void:
