@@ -56,11 +56,12 @@ void fragment() {
 	float down = smoothstep(0.6, 0.95, -wn.y);        // the vaults over the lamps: smoked grey
 	c = mix(c, vec3(dot(c, vec3(0.35, 0.45, 0.2))) * vec3(1.0, 0.95, 0.90), down * 0.85) * mix(1.0, 0.34, down);
 	float side = smoothstep(0.6, 0.95, an.x);
-	c = mix(c, vec3(dot(c, vec3(0.35, 0.45, 0.2))) * vec3(1.05, 0.95, 0.86), side * 0.35) * mix(1.0, 0.72, side);
+	c = mix(c, vec3(dot(c, vec3(0.35, 0.45, 0.2))) * vec3(1.05, 0.95, 0.86), side * 0.70) * mix(1.0, 0.80, side);        // the lamps are orange enough
 	// what is walked on: grey with dust, polished in the middle
 	float up = smoothstep(0.75, 0.95, wn.y);
 	float grit = smoothstep(0.24, 0.0, min(rim.x, rim.y) + (fine.r - 0.5) * 0.16);
-	c = mix(c, c * 0.72 + vec3(0.045, 0.040, 0.034) * (0.7 + 0.6 * mid.g), up * 0.8);
+	c = mix(c, vec3(dot(c, vec3(0.35, 0.45, 0.2))) * vec3(1.06, 0.97, 0.88), up * 0.55);
+	c = mix(c, c * 0.45 + vec3(0.062, 0.055, 0.047) * (0.7 + 0.6 * mid.g), up * 0.9);
 	c = mix(c, vec3(0.085, 0.072, 0.058) * (0.6 + 0.8 * fine.g), up * grit * 0.8);           // sand swept into the joints
 	c *= mix(1.0, 0.72 + 0.4 * smoothstep(0.35, 0.65, mid.r), up);
 	vec3 n = normalize(NORMAL);
@@ -68,7 +69,7 @@ void fragment() {
 	vec2 ux = dFdx(UV), uy = dFdy(UV);
 	vec3 T = normalize(cross(py, n) * ux.x + cross(n, px) * uy.x + 1e-6);
 	vec3 B = normalize(cross(py, n) * ux.y + cross(n, px) * uy.y + 1e-6);
-	NORMAL = normalize(n + (T * t.x + B * t.y) * 1.1);
+	NORMAL = normalize(n + (T * t.x + B * t.y) * (1.1 - 0.6 * up));
 	ALBEDO = ART(c);
 	ROUGHNESS = clamp(0.55 + r * 0.5 - up * 0.12 * mid.r, 0.5, 1.0);
 	SPECULAR = 0.3;

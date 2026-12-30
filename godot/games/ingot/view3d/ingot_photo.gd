@@ -8,8 +8,8 @@ const S := "res://games/ingot/shaders/"
 const M := "res://games/ingot/art/models/"
 
 const KINDS := {
-	"gold": {"scan": "brass", "mean": Color(0.80, 0.62, 0.32), "metallic": 1.0, "scale": 0.9, "tint": Color(1.02, 0.95, 0.70), "saturation": 1.1, "contrast": 0.2, "rough_lo": 0.30, "rough_hi": 0.52,
-		"bump": 0.3, "edge": 0.0, "dirt": 0.12, "dirt_col": Color(0.2, 0.09, 0.02), "scratches": 0.3, "fingers": 0.15},
+	"gold": {"scan": "brass", "mean": Color(0.80, 0.62, 0.32), "metallic": 1.0, "scale": 0.9, "tint": Color(1.02, 0.95, 0.70), "saturation": 1.1, "contrast": 0.2, "rough_lo": 0.20, "rough_hi": 0.38,
+		"bump": 0.3, "edge": 0.0, "dirt": 0.06, "dirt_col": Color(0.2, 0.09, 0.02), "scratches": 0.3, "fingers": 0.15},
 	"brass": {"scan": "brass", "mean": Color(0.80, 0.62, 0.32), "metallic": 1.0, "scale": 0.8, "tint": Color(1.0, 1.05, 1.05), "saturation": 0.85, "contrast": 0.4, "rough_lo": 0.34, "rough_hi": 0.85,
 		"bump": 0.5, "edge": 0.0, "dirt": 0.9, "tarnish": 0.75, "tarnish_col": Color(0.5, 0.4, 0.28), "scratches": 0.2, "fingers": 0.25},
 	"timber": {"scan": "timber", "by_uv2": true, "mean": Color(0.313, 0.265, 0.230), "tint": Color(0.62, 0.48, 0.34), "contrast": 1.2, "saturation": 0.8, "rough_lo": 0.45, "rough_hi": 1.0,
@@ -85,7 +85,7 @@ static func brick() -> ShaderMaterial:
 
 
 static func masonry() -> ShaderMaterial:
-	return own("masonry", {"t_col": "masonry_col.jpg", "t_nrm": "masonry_nrm.jpg", "t_clouds": "clouds.png"})
+	return own("masonry", {"t_col": "brick_col.jpg", "t_nrm": "brick_nrm.jpg", "t_clouds": "clouds.png"})
 
 
 static func plaster() -> ShaderMaterial:

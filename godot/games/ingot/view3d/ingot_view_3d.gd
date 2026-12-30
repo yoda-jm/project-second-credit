@@ -151,6 +151,17 @@ func _pile(c: Vector2i) -> void:
 	var g := IngotPhoto.model("stack")
 	g.transform = Transform3D(Basis(Vector3.UP, sin(c.x * 3.7 + c.y * 1.9) * 0.35).scaled(Vector3.ONE * 1.35), Vector3(c.x, -c.y - 0.5, 0.08))
 	g.add_child(IngotPhoto.contact(0.66, 0.62))
+	for m in g.find_children("*", "MeshInstance3D", true, false):
+		if (m as MeshInstance3D).get_parent() != g or m != g.get_child(-1):
+			(m as MeshInstance3D).material_overlay = IngotPhoto.own("shine", {})
+	var star := MeshInstance3D.new()
+	var card := QuadMesh.new()
+	card.size = Vector2(1.7, 1.7)
+	star.mesh = card
+	star.material_override = IngotPhoto.own("glint", {})
+	star.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	star.position = Vector3(0, 0.16, 0.35)
+	g.add_child(star)
 	_board.add_child(g)
 	if not _rooms.solid(c.x, c.y + 1) and not _rooms.at(c.x, c.y + 1) in [IngotLevel.T.LADDER, IngotLevel.T.HIDDEN_LADDER]:
 		for part in [[Vector3(0.86, 0.035, 1.75), Vector3(0, -0.018, -0.62)], [Vector3(0.05, 0.09, 1.6), Vector3(-0.3, -0.08, -0.7)], [Vector3(0.05, 0.09, 1.6), Vector3(0.3, -0.08, -0.7)]]:
