@@ -20,5 +20,5 @@ void fragment() {
 	float k = fract((along - own * 7.0) * 0.25) * 4.0 - at;
 	float gleam = exp(-k * k * 60.0);
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
-	ALBEDO = ART(vec3(1.0, 0.42, 0.035) * (0.05 + 0.15 * up * up + 0.12 * rim) + vec3(1.0, 0.72, 0.28) * gleam * 0.9);
+	ALBEDO = ART(vec3(1.0, 0.50, 0.045) * (0.10 + 0.34 * up * up + 0.16 * rim) + vec3(1.0, 0.78, 0.30) * gleam * 1.3);
 }

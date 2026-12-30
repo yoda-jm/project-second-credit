@@ -114,6 +114,7 @@ func _climbing() -> void:
 	var wood: Array = []
 	var way_out: Array = []
 	var pipes: Array = []
+	var rings: Array[Vector3] = []
 	var clamps: Array = []
 	for y in level.h:
 		for x in level.w:
@@ -127,15 +128,41 @@ func _climbing() -> void:
 					for up in [1, 2]:
 						way_out.append(Transform3D(Basis(), p + Vector3(0, up, -0.06)))
 			elif t == T.BAR:
-				pipes.append(Transform3D(Basis(), p + Vector3(0, 0.40, 0.1)))
+				pipes.append(Transform3D(Basis.from_scale(Vector3(1, 1.35, 1.35)), p + Vector3(0, 0.40, 0.1)))
+				rings.append(p + Vector3(0, 0.40, 0.1))
 				if at(x - 1, y) != T.BAR or at(x + 1, y) != T.BAR or x % 4 == 0:
 					clamps.append(Transform3D(Basis.from_scale(Vector3(1, 1, (0.1 - BACK) / 1.19)), p + Vector3(-0.44 if at(x - 1, y) != T.BAR else 0.44 if at(x + 1, y) != T.BAR else 0.0, 0.40, 0.1)))
 	_many("ladder", wood)
-	_many("pipe", pipes)
+	var rail := _many("pipe", pipes)
+	if rail:
+		rail.material_override = IngotPhoto.bar()
+		_rings(rings)
 	_many("clamp", clamps)
 	var e := _many("ladder_exit", way_out, true)
 	if e:
 		exits.append(e)
+
+
+## Straps with a ring at the end, as in an old tram, one a cell: here one can hold on.
+func _rings(places: Array[Vector3]) -> void:
+	var loop := TorusMesh.new()
+	loop.inner_radius = 0.062
+	loop.outer_radius = 0.095
+	loop.rings = 28
+	loop.ring_segments = 10
+	var strap := BoxMesh.new()
+	strap.size = Vector3(0.045, 0.13, 0.075)
+	for part in [[loop, Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, -0.175, 0)], [strap, Basis(), Vector3(0, -0.035, 0)]]:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = part[0]
+		mm.instance_count = places.size()
+		for i in places.size():
+			mm.set_instance_transform(i, Transform3D(Basis(Vector3.BACK, sin(places[i].x * 5.1) * 0.07) * (part[1] as Basis), places[i] + part[2]))
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		mi.material_override = IngotPhoto.ring()
+		add_child(mi)
 
 
 func _granite() -> void:

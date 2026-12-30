@@ -14,7 +14,7 @@ void vertex() {
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	float edge = smoothstep(1.0, 0.6, length(p));
-	vec3 c = vec3(1.0, 0.50, 0.10) * exp(-dot(p, p) * 5.0) * 0.07;
+	vec3 c = vec3(1.0, 0.50, 0.10) * exp(-dot(p, p) * 5.0) * 0.13;
 	float t = fract(TIME * 0.38 + own);
 	float on = smoothstep(0.52, 0.62, t) * smoothstep(0.80, 0.66, t);
 	vec2 q = p - vec2(0.16, -0.10);                       // which corner
