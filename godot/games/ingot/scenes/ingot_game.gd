@@ -20,6 +20,8 @@ var demo := false
 var demo_locked := false
 var end_t := -1.0
 var over := false
+var keep := 0         ## for captures: only this many piles of gold, the nearest (0: all)
+var at_exit := false  ## for captures: the runner under the way out, one pile to take
 var _acc := 0.0
 var _bot: IngotBot
 var _seed := 1
@@ -37,6 +39,16 @@ func start(seed := -1, first := 0) -> void:
 
 func _start_level() -> void:
 	var lv: IngotLevel = IngotLevel.parse_file(FileAccess.get_file_as_string(SET))[level]
+	if keep > 0:
+		lv.gold.sort_custom(func(a, b): return (a - lv.runner).length_squared() < (b - lv.runner).length_squared())
+		lv.gold.resize(mini(keep, lv.gold.size()))
+	if at_exit:
+		var x := range(lv.w).filter(func(q): return lv.tiles[q] == IngotLevel.T.HIDDEN_LADDER)
+		var y := 0
+		while lv.tiles[(y + 1) * lv.w + x[0]] == IngotLevel.T.HIDDEN_LADDER:
+			y += 1
+		lv.runner = Vector2i(x[0], y)
+		lv.gold.assign([Vector2i(x[0], y + 1)])
 	engine = IngotEngine.new(lv, _seed + level * 31 + lives)
 	engine.score = score
 	_bot = IngotBot.new(_seed + level)
@@ -51,7 +63,7 @@ func _process(delta: float) -> void:
 		if end_t < 0.0:
 			end_t = 0.0
 		end_t += delta
-		if end_t > 3.0:
+		if end_t > (IngotFinale.LONG if engine.phase == E.Phase.CLEARED else 3.0):
 			score = engine.score
 			if engine.phase == E.Phase.CLEARED:
 				level += 1

@@ -3,6 +3,8 @@ extends Control
 ## Ingot Run HUD: level and name, gold left, lives, score; banners for the exit opening, a clear, a catch, the end.
 
 const ACCENT := Color(1.0, 0.78, 0.3)
+## what the first level teaches, and when (seconds)
+const TIPS := [[16.0, "BRIGHT BARS: STEP ONTO THEM FROM A LADDER AND HANG. DOWN LETS GO"], [27.0, "GOLD OUT OF REACH?  DIG A HOLE IN THE FLOOR ABOVE IT AND DROP THROUGH"], [60.0, "GOLD OUT OF REACH?  DIG A HOLE IN THE FLOOR ABOVE IT AND DROP THROUGH"]]
 
 @export var game: IngotGame
 
@@ -19,7 +21,7 @@ func _ready() -> void:
 	game.level_started.connect(func(e):
 		e.event.connect(_on_event)
 		_show("LEVEL %d" % (game.level + 1), e.level.name.to_upper(), ACCENT, 2.5))
-	game.game_over.connect(func(won): _show("THE MINE IS YOURS" if won else "GAME OVER", "SCORE %d" % game.score, HudKit.GOLD if won else HudKit.BAD, 99.0))
+	game.game_over.connect(func(won): _show("THE GOLD IS YOURS" if won else "GAME OVER", "SCORE %d" % game.score, HudKit.GOLD if won else HudKit.BAD, 99.0))
 
 
 func _on_event(kind: String, _d: Dictionary) -> void:
@@ -55,7 +57,7 @@ func _draw() -> void:
 	HudKit.panel(self, Rect2(vp.x - 344, 16, 320, 84), ACCENT)
 	HudKit.stat(self, vp.x - 48, 20, "SCORE", "%07d" % e.score, HudKit.GOLD, HudKit.RIGHT)
 	for i in IngotGame.LIVES:
-		HudKit.gem(self, Vector2(vp.x - 320 + i * 22, 58), 7.0, HudKit.BAD if i < game.lives else Color(1, 1, 1, 0.15))
+		HudKit.gem(self, Vector2(vp.x - 322 + i * 20, 40), 7.0, HudKit.BAD if i < game.lives else Color(1, 1, 1, 0.15))
 	if _banner != "" and _t < _len:
 		var a := clampf(minf(_t * 5.0, (_len - _t) * 4.0), 0.0, 1.0)
 		HudKit.banner(self, vp, vp.y * 0.42, _banner, _sub, _col, a, 1.0 + 0.25 * exp(-_t * 8.0))
@@ -66,5 +68,12 @@ func _draw() -> void:
 		HudKit.text(self, Vector2(vp.x * 0.5, vp.y - 32), msg, 22, HudKit.INK, HudKit.label_font(), HudKit.CENTER)
 	elif e.time < 15.0 and game.level == 0:
 		HudKit.hints(self, Vector2(vp.x * 0.5, vp.y - 30), [["ARROWS", "run, climb"], ["Z / X", "dig left / right"]], clampf((15.0 - e.time) / 2.0, 0.0, 1.0))
+	elif game.level == 0 and not e.revealed:
+		for tip in TIPS:
+			if e.time > tip[0] and e.time < tip[0] + 9.0:
+				var a := clampf(minf(e.time - tip[0], tip[0] + 9.0 - e.time) * 2.0, 0.0, 1.0)
+				var wide := HudKit.width(tip[1], 22, HudKit.label_font()) + 60.0
+				HudKit.panel(self, Rect2(vp.x * 0.5 - wide * 0.5, vp.y - 62, wide, 44), Color(0, 0, 0, 0), 22, 0.9 * a)
+				HudKit.text(self, Vector2(vp.x * 0.5, vp.y - 32), tip[1], 22, Color(HudKit.INK, a), HudKit.label_font(), HudKit.CENTER)
 	if game.over:
 		HudKit.hints(self, Vector2(vp.x * 0.5, vp.y * 0.42 + 130), [["ENTER", "play again"], ["ESC", "menu"]])

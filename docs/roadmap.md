@@ -64,7 +64,7 @@ game, and to polish each one to the same standard (3D, lighting, camera, juice).
 | 34 | Xenon 2 (1989) | *Biosurge* | Scrolling world from generated wall profiles, batched bullets, a shop, a dodging autopilot that predicts shots |
 | 35 | Gauntlet (1985) | *Four Torches* | Five authored crypts then generated dungeons, hordes on a shared distance map with ranks 1-3, 1-4 heroes with CPU companions that follow the players, many lights handed round |
 
-Photographic look (scanned materials, see [photoreal.md](photoreal.md)): games 1, 2, 4, 5, 11, 12, 19, 26, 27, 29 and 31 are done. Next: a
+Photographic look (scanned materials, see [photoreal.md](photoreal.md)): games 1, 2, 4, 5, 11, 12, 13, 17, 19, 26, 27, 29 and 31 are done. Next: a
 realistic character for games 11 and 19, better trees for 26 and 31, then the other games one at a time.
 
 Level compatibility: Crate Keeper reads `.xsb` collections, Ingot Run the free remakes' tile format, Prism Breaker

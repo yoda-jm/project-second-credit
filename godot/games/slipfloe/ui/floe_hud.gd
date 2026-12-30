@@ -54,7 +54,7 @@ func _draw() -> void:
 		HudKit.gem(self, Vector2(48 + i * 26, 124), 9.0, ACCENT)
 	# mites and eggs left, as a row of dots
 	var left := e.mites.size() + e.eggs.size()
-	HudKit.text(self, Vector2(vp.x - 48, 136), "MITES %d" % left, 20, HudKit.INK, HudKit.label_font(), HudKit.RIGHT)
+	HudKit.text(self, Vector2(vp.x - 48, 136), "CRABS %d" % left, 20, HudKit.INK, HudKit.label_font(), HudKit.RIGHT)
 	var cam: Camera3D = get_viewport().get_camera_3d()
 	for p in _pops:
 		if cam:

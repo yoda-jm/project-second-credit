@@ -10,6 +10,11 @@ func _ready() -> void:
 	game.demo = args.has("--demo") and not args.has("--play")
 	game.demo_locked = game.demo and args.has("--locked")
 	game.pick_x = $View.field_x_at
+	for a in args:
+		if a.begins_with("--level="):
+			game.first = maxi(0, a.get_slice("=", 1).to_int() - 1)
+		elif a.begins_with("--last="):
+			game.last = a.get_slice("=", 1).to_int()
 	game.start(4 if game.demo else -1)
 	var pause := PauseMenu.new()
 	add_child(pause)

@@ -1,5 +1,6 @@
 """Prism Breaker (game 13) models: crystal bricks, the paddle-ship, the energy ball, power-up capsules, the laser bolt,
 the sci-fi frame around the field (with the enemy gate and the warp gate), three drones and the backdrop.
+NOTE: the game itself is now built by prism_arena.py; this file stays for its helpers, which twenty other scripts import.
 Original designs. Deterministic; output CC BY-SA 4.0; provenance: this script, no third-party assets.
 Run: blender -b --factory-startup -P tools/blender/prism_models.py -- godot/games/prism/art/models [name ...]
 Helpers (mat, box, cyl, sphere, tube, join, export, ...) come from blastyard_models.py.

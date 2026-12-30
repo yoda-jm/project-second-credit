@@ -182,9 +182,10 @@ def _device():
         print("bake on the CPU:", e)
 
 
-def bake(objs, path, size=1024, wide=0.22, edge=0.018, tight=0.035, samples=40, margin=0.003, dry=False, limbs=False):
+def bake(objs, path, size=1024, wide=0.22, edge=0.018, tight=0.035, samples=40, margin=0.003, dry=False, limbs=False, bleed=48):
     """Unwraps the objects together into one square and bakes their mask to `path` (.jpg). limbs: a figure at rest; where
-    an arm lies on the chest it is not really dark, so the shade is kept light."""
+    an arm lies on the chest it is not really dark, so the shade is kept light. bleed: pixels painted round
+    each island; several objects are baked one after the other, so keep it under half the gap between islands."""
     objs = [o for o in objs if o.type == "MESH"]
     for o in objs:
         _prepare(o)
@@ -255,7 +256,7 @@ def bake(objs, path, size=1024, wide=0.22, edge=0.018, tight=0.035, samples=40, 
         o.select_set(True)
     bpy.context.view_layer.objects.active = objs[0]
     sc.view_settings.view_transform = "Raw"
-    bpy.ops.object.bake(type="EMIT", margin=48, margin_type="EXTEND", use_clear=True)
+    bpy.ops.object.bake(type="EMIT", margin=bleed, margin_type="EXTEND", use_clear=True)
     if limbs:
         import numpy as np
         a = np.empty(size * size * 4, dtype=np.float32)

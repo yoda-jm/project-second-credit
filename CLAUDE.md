@@ -110,7 +110,10 @@ decisions below are settled unless the owner reopens them.
    solo stages, sudden death; arenas in `maps/*.blast`. Glimmerdeep has a two-player race (F2); Bastion Coast versus is
    done (F2).
 13. Game 10, **Ingot Run** (Lode Runner-like, `godot/games/ingot/`): five levels in the free remakes' text format
-   (`levels/*.lvl`, `--level=N`); guards hunt by shortest path; the bot proves every level clearable. Game 11,
+   (`levels/*.lvl`, `--level=N`); guards hunt by shortest path; the bot proves every level clearable. Photographic look: an old
+   strongroom at night, laid brick by brick (`view3d/ingot_walls.gd`), `ingot_photo.gd`, `ingot_rooms.gd`, `ingot_finale.gd` (out over the roof),
+   `tools/blender/ingot_{vault,people,scans}.py` (the people need `MH_SRC`), `tools/art_ingot_textures.py`; `--last=N` leaves N gold, `--exit`
+   starts at the finale, `--near` keeps the camera close. Game 11,
    **Crate Keeper** (Sokoban-like, `godot/games/crates/`): reads standard `.xsb` collections; our puzzles carry par and a
    solution (made by a solver script in the scratchpad history), undo/redo, stars. Characters on the new
    `humanoid.py` rig (26 bones, smooth skin) and `creature_kit.py` (animals).
@@ -119,7 +122,10 @@ decisions below are settled unless the owner reopens them.
    a brick wall; `view3d/neon.gd` bends the tubes round the maze and works out their light, `night_photo.gd`, `night_wall.gd`,
    `tools/blender/nightbite_{models,scans}.py`. `--level=N`; `--last=N` leaves only N pellets, to reach the close-up.
 15. Game 13, **Prism Breaker** (Arkanoid-like, `godot/games/prism/`): eight walls in `levels/*.wall` (our format) or an
-   LBreakout2 set (`--walls=<file>`), capsules (wide, laser, catch, slow, multi, life, break), drones, autopilot.
+   LBreakout2 set (`--walls=<file>`), capsules (wide, laser, catch, slow, multi, life, break), drones, autopilot. Futuristic look (the owner did not
+   want realism here): an arena of black glass over a city by night; crystal, splinters, metal and floor share one map of the bricks and the
+   ball's light goes through them (`shaders/arena.gdshaderinc`), `prism_look.gd`, `prism_city.gd`, `prism_chips.gd`,
+   `tools/blender/prism_arena.py` (`prism_models.py` only stays for its helpers). `--level=N`, `--last=N` leaves N bricks.
 16. Game 14, **Inkstorm** (Qix-like, `godot/games/inkstorm/`): claim 75% of the map; land rises as a painted relief
    (`shaders/ink_board.gdshader`), one storm then two, sparks and the fuse, slow lines score double; `--stage=N`.
 17. Game 15, **Mossfolk** (Lemmings-like, `godot/games/mossfolk/`): pixel terrain, eight skills, five levels in
@@ -129,6 +135,9 @@ decisions below are settled unless the owner reopens them.
    autopilot plans through time (a beam search); diving turtles, a crocodile in the bays, fly and lady-frog bonuses.
 19. Game 17, **Slipfloe** (Pengo-like, `godot/games/slipfloe/`): a maze of ice generated per stage, sliding and
    shattering blocks, eggs, wall shakes, three gem blocks; the autopilot looks for blocks with mites in their lane.
+   Photographic look: a frozen lake; ice, snow, water and splinters share one map of the blocks (`shaders/lake.gdshaderinc`), `view3d/floe_photo.gd`,
+   `floe_shore.gd`, `tools/blender/slipfloe_{bodies,animals,lake,scans}.py` (the otter and crab need `ANIMALS_SRC`; `slipfloe_models.py` is the
+   old look). `--stage=N`, `--last=N` leaves N crabs.
 20. Game 18, **Fizzlings** (Bubble Bobble-like, `godot/games/fizzlings/`): one or two heroes (W/F joins), six
    toybox levels in `levels/*.fizz` (32 x 26 text grids), bubble chains, treats, hurry and the ghost, two autopilots.
 21. Game 19, **Relic Run** (Rick Dangerous-like, `godot/games/relic/`): flip-screen temple levels in
@@ -221,5 +230,5 @@ decisions below are settled unless the owner reopens them.
    The web build (`tools/build-web.sh`, `play/` on the site) downloads the games of `tools/web-games.txt` the same way;
    check new ones with `tools/test-web.sh <id>` before adding them. `--library-preview` fakes a channel for captures.
 42. **Photographic look** ([docs/photoreal.md](docs/photoreal.md)): Glimmerdeep, Bastion Coast, Brassflow, Crate Keeper, Relic Run, Lantern Links,
-   Tinplate Turbo, Whisker Alley, Frostpeak Games, Marble Drift and Nightbite are rebuilt with CC0 scans, baked wear masks and a shared material (`core/art/photo.gd`), with a close-up
+   Tinplate Turbo, Whisker Alley, Frostpeak Games, Marble Drift, Nightbite, Slipfloe and Ingot Run are rebuilt with CC0 scans, baked wear masks and a shared material (`core/art/photo.gd`), with a close-up
    camera at the end of a level. Read that page before giving another game the look. Weakest so far: people and plants.

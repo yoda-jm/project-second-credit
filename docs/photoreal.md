@@ -1,7 +1,7 @@
 # The photographic look
 
-Eleven games are rebuilt this way: Glimmerdeep, Bastion Coast, Brassflow, Crate Keeper, Relic Run, Lantern Links, Tinplate Turbo,
-Whisker Alley, Frostpeak Games, Marble Drift and Nightbite. The rules, levels
+Fourteen games are rebuilt this way: Glimmerdeep, Bastion Coast, Brassflow, Crate Keeper, Relic Run, Lantern Links, Tinplate Turbo,
+Whisker Alley, Frostpeak Games, Marble Drift, Nightbite, Slipfloe and Ingot Run. The rules, levels
 and controls did not change; only what you see did.
 
 ## How it is made
@@ -39,6 +39,8 @@ Scores of the fourth critic, out of 10 (10 passes for a photograph):
 Glimmerdeep got a single score for all its pictures: 5.5, 5.5, 5.5, then 6 from the fourth critic. Its weakest part is the miner's head.
 Marble Drift, seen from above and close up, by its four critics: 5 and 6, 5.5 and 6, 5 and 5.5, then 5.5 and 6.5. Its weakest part is the board's edge.
 Nightbite, the same way: 5.5 and 3.5, 5.5 and 4, 6 and 5, then 6 and 5. Its weakest part is the scanned things on the wall, soft beside the sign.
+Prism Breaker: 5 and 5, 5.5 and 4.5, 5 and 5.5, then 5.5 and 6. That was a table game in the sun; the owner preferred
+it futuristic, so it is now an arena of light and no longer part of this list.
 Frostpeak Games was scored by event instead (before, fourth critic): speed skating 3, 5; ski jump 3, 5; biathlon 2.5, 5; bobsled 3, 6.
 Its weakest part is people seen close up, then bare snow.
 
@@ -117,3 +119,28 @@ On the capture scene, `--from=N` saves only the end of a demo, `--jpg=1` writes 
 - Keep the reflection of the surroundings very blurred on painted metal. Bright windows broken up by a bump map look like peeling paint.
 - What glows needs something inside it to look at: a wound filament on two posts, worked out in the shader, did more for the hero
   than all changes to its glass.
+- Glass that is a simple shape can be traced for real in its shader. Prism Breaker writes its bricks on a small map that crystal, metal and
+  floor all read (`prism/shaders/arena.gdshaderinc`), so each shows the others where they are.
+- Broken glass: describe each piece by a few planes and balls (the hollows), build the mesh from them and give the same numbers to the shader.
+  Normals and refraction are then exact. Guessed inner facets looked like amethyst or foil to three critics.
+- The shadow of a piece of glass is the piece itself, drawn again flattened along the sun's rays, tinted by the glass the light crossed.
+- When few things stand on a plain floor, work out their shadows in the floor's shader: they beat any shadow map on a wide view.
+- Clear ice is mostly what is behind it. Keep the ray that goes in smooth (almost the bare face, plus one large, slow bend): fine bumps
+  tear the picture of the far walls into patches that look painted. Clouds, bubbles and cracks belong inside, at a depth, not on the face.
+- A cloud texture for shaders should use its whole range evenly (sort the values: `tools/art_slipfloe_textures.py`). A dark, narrow one makes
+  every threshold miss, and the shader looks flat for no visible reason.
+- A downloaded animal is rarely straight: bring each slice of its body back to the middle, then mirror the good half (`even()` in
+  `tools/blender/slipfloe_animals.py`). A bent head gave a third ear and eyes that looked two ways.
+- Keep the belly off the leg bones when an animal sits up, and relax the weights a dozen times: folds and flaps go away.
+- For a close-up of a hero, let the code pick the seat of the camera: nothing in the way, and the sun behind it.
+- Lay a brick wall brick by brick (one MultiMesh, about forty triangles for those behind) and let plain boxes behind them throw the shadows:
+  real joints, real holes when it is dug, and twice as many bricks cost nothing more. Small bricks matter: big ones turn a house into a toy.
+- Read stains in the plane of the face they lie on. Sampled across it they smear into streaks, and every critic calls it "stretched texture".
+- A light that helps a character stand out must light only them (`light_cull_mask`), or it washes their own shadow off the floor.
+- A shade under someone's feet (`Decal`) must skip people (`cull_mask`): it painted a dark band on their shins.
+- Cut a garment from new, even cloth thrown over the simulated one (`tailored()` in `tools/blender/ingot_people.py`), then bind the edge.
+  Cutting the simulated mesh itself leaves a saw for a hem.
+- A rim (fresnel) on cloth reads as a glowing outline. Outdoors at dusk, blue ambient and one warm lamp to the side did far more.
+- Realism must not cost legibility. In play Slipfloe calms its floor, edges its blocks and reddens its crabs (`calm` in `lake.gdshaderinc`), and lets go
+  of all that in close-ups; Ingot Run gives its gold a gleam and its bars bright steel.
+- Slow motion that slows fixed ticks stutters: draw what moves between two ticks (`seen()` in `floe_game.gd`).
