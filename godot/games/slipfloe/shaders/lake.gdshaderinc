@@ -20,6 +20,8 @@ uniform vec3 sun_col = vec3(4.0, 3.2, 2.2);          // its light on a surface t
 uniform vec3 sky_col = vec3(0.30, 0.40, 0.55);       // what comes from all round
 uniform vec4 movers[4];                              // blocks on their way: x, z, seed, 1 there (2 a lantern, 3 a creature)
 uniform vec4 lamps[8];                               // flames: where, and how strong
+uniform float calm = 0.0;                             // 1 in play: a plain dark floor and pale blocks, so that all is read at a glance; 0 in close-ups
+uniform vec4 hero = vec4(0.0);                       // the otter: x, z, how strong the light round it
 const float HIGH = 0.9;
 const float HALF = 0.475;
 const vec3 FLAME = vec3(1.0, 0.42, 0.10);
@@ -120,6 +122,9 @@ float nook(vec3 p) {
 	return a;
 }
 
+// Inside the banks, where the game is played.
+float arena(vec2 p) { return calm * smoothstep(0.1, -0.5, max(abs(p.x) - 6.5, abs(p.y) - 7.5)); }
+
 // Loose snow on the bare lake: 0 none, 1 thick. more: how much there is round here.
 float dusting(vec2 p, float more) {
 	float big = texture(t_detail, p * vec2(0.052, 0.031) + 0.17).b;
@@ -128,6 +133,7 @@ float dusting(vec2 p, float more) {
 	float s = big * 0.55 + mid * 0.35 + fine * 0.22 - 0.84 + more;
 	vec2 uv = (p + vec2(6.5, 7.5)) / vec2(13.0, 15.0);
 	if (uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0) { s -= texture(t_trail, uv).r * (0.45 + 0.3 * fine); }
+	s -= 0.30 * arena(p);
 	return smoothstep(-0.02, 0.30, s + 0.06 * (texture(t_detail, p * 2.3).g - 0.5));
 }
 
@@ -152,7 +158,8 @@ vec3 lake_ice(vec2 p, vec3 v) {
 		float sheet = clamp((fract(k) - 0.5) * 7.3 / (abs(dp) < 0.01 ? 0.01 : dp), -1.0, 1.0);
 		s += vec3(0.10, 0.19, 0.22) * step(0.0, sheet) * (1.0 - sheet) * smoothstep(0.4, 0.75, texture(t_detail, vec2(along * 0.5, sheet * 0.3)).b);
 	}
-	return s * 0.62 + vec3(0.003, 0.008, 0.012);
+	s = s * 0.62 + vec3(0.003, 0.008, 0.012);
+	return mix(s, s * 0.30 + vec3(0.006, 0.026, 0.036), 0.85 * arena(p));
 }
 
 vec3 lake_light(vec3 p) { return sun_col * sun_dir.y * through(p) + sky_col * nook(p) + warm(p, vec3(0.0, 1.0, 0.0)); }

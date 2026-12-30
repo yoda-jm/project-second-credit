@@ -12,7 +12,7 @@ const SWEEP := 16             ## texels of the swept map a cell
 const HOURS := [
 	[-42.0, 31.0, Vector3(4.1, 3.35, 2.45), Vector3(0.26, 0.36, 0.50), 0.9],
 	[38.0, 24.0, Vector3(4.4, 3.0, 1.75), Vector3(0.22, 0.31, 0.47), 0.8],
-	[-58.0, 17.0, Vector3(3.6, 1.75, 0.80), Vector3(0.20, 0.27, 0.45), 0.6],
+	[-58.0, 17.0, Vector3(3.8, 2.05, 1.05), Vector3(0.27, 0.35, 0.53), 0.6],
 	[30.0, 38.0, Vector3(0.42, 0.58, 0.90), Vector3(0.085, 0.13, 0.24), 0.2],
 ]
 
@@ -56,6 +56,7 @@ var _dist := 30.0
 var _fit_aspect := 0.0
 var _lamp_light := 1.0
 var _paw := 0.0
+var _fill := Vector3.ONE       ## the light in the otter's coat
 var _seat := Vector3.ZERO      ## from the otter to where it is best seen from, once the stage is won
 
 
@@ -205,9 +206,9 @@ func _on_stage(e: FloeEngine) -> void:
 	_light(e.stage)
 	_otter = FloePhoto.scene("otter")
 	_stage.add_child(_otter)
-	_otter.scale = Vector3.ONE * 1.24
+	_otter.scale = Vector3.ONE * 1.32
 	_otter_anim = _otter.find_child("AnimationPlayer", true, false)
-	FloePhoto.fur_fill((HOURS[e.stage % HOURS.size()][3] as Vector3) * 1.5 + (HOURS[e.stage % HOURS.size()][2] as Vector3) * 0.09)
+	_fill = (HOURS[e.stage % HOURS.size()][3] as Vector3) * 1.5 + (HOURS[e.stage % HOURS.size()][2] as Vector3) * 0.09
 	_play(_otter_anim, "idle", true)
 	_sync_blocks(e)
 	_fit_aspect = 0.0
@@ -257,8 +258,8 @@ func _block_node(kind: int, egg: bool, seed: float) -> Node3D:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.set_meta("ice", mi)
 	n.set_meta("seed", seed)
-	if kind != E.GEM and k % 5 != 0:
-		var cap := _put(_cap_mesh[(k / 5) % 4 if not egg else 3], _snow, Vector3.ZERO, n)
+	if kind != E.GEM and not egg and k % 5 != 0:         # nothing hides a crab in the ice
+		var cap := _put(_cap_mesh[(k / 5) % 4], _snow, Vector3.ZERO, n)
 		cap.rotation.y = (k / 20 % 4) * PI * 0.5
 	return n
 
@@ -572,7 +573,7 @@ func _fit(aspect: float) -> void:
 
 func _aim(dist: float, yaw: float, pitch: float, jitter: Vector3) -> void:
 	var target := Vector3(0, 0, 0.35)
-	var dir := Vector3(0, 0.87, 0.50 + pitch).normalized().rotated(Vector3.UP, yaw)
+	var dir := Vector3(0, 0.92, 0.39 + pitch).normalized().rotated(Vector3.UP, yaw)
 	camera.position = target + dir * dist + jitter
 	camera.look_at(target + jitter * 0.5, Vector3.UP)
 
@@ -632,6 +633,12 @@ func _place_camera() -> void:
 		var from := camera.global_transform
 		var to := Transform3D(Basis(), eye).looking_at(look, Vector3.UP)
 		camera.global_transform = from.interpolate_with(to, near)
+	var calm := 1.0 - near                            # what helps to read the game is not wanted close by
+	for m in _shared:
+		m.set_shader_parameter("calm", calm)
+	_lake.set_shader_parameter("hero", Vector4(_otter.position.x, _otter.position.z, 1.0 - 0.45 * clampf(_lamp_light, 0.0, 1.0), 0.0))
+	FloePhoto.fur_fill(_fill * (1.0 + 1.3 * calm))
+	FloePhoto.crab_glow(calm)
 	var sharp := near > 0.5 and not Look.compat()
 	_sun.directional_shadow_max_distance = lerpf(_dist + 16.0, 22.0, smoothstep(0.7, 1.0, near))
 	_lens.dof_blur_far_enabled = sharp

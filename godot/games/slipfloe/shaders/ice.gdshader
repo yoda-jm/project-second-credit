@@ -47,6 +47,8 @@ void fragment() {
 	float arris = smoothstep(-0.020 - 0.09 * wear * wear * wear, -0.006, mid + (d2.b - 0.5) * 0.02) * mix(0.35, 1.0, smoothstep(0.35, 0.7, wear));              // near an edge it is bruised white
 	// frost: what of the face is not clear
 	float frost = clamp((top ? 0.13 : 0.07) + (top ? 0.24 : 0.20) * smoothstep(0.50, 1.10, d1.b * 0.80 + d2.b * 0.26) + arris * 0.55, 0.0, 0.92) * (top && kind > 0.5 ? 0.5 : 1.0);
+	float line = smoothstep(-0.075, -0.035, mid);                                        // in play every block has its pale edge
+	frost = max(frost, calm * (top ? (kind > 0.5 ? 0.0 : 0.34) + 0.5 * line : 0.35 * line));
 	vec3 white = (top ? vec3(0.66, 0.90, 1.0) : vec3(0.72, 0.90, 0.98)) * (sky_col * (0.62 + 0.38 * n.y) + sun_col * lit * (max(dot(n, sun_dir), 0.0) * 0.85 + 0.10) + warm(wpos, gn) * 0.6);
 	white += vec3(0.30, 0.72, 0.85) * sun_col * lit * 0.05;                              // light that comes out from within
 	float ndv = clamp(-dot(v, n), 0.0, 1.0);
@@ -77,7 +79,7 @@ void fragment() {
 					p += (textureLod(t_detail, (o + d * tc).xz * 0.8 + seed, 4.0).br - 0.5) * 0.10;       // bent a little by the ice over it
 					vec4 c = texture(t_crab, p / 0.80 + 0.5, 0.7);
 					vec3 light = sky_col * 1.0 + sun_col * 0.42;
-					col += left * exp(-absorb * tc * 1.8) * c.a * LIN(c.rgb) * light * 1.25;
+					col += left * exp(-absorb * tc * 1.8) * c.a * LIN(c.rgb) * mix(vec3(1.0), vec3(1.7, 0.42, 0.26), calm) * light * 1.25;
 					left *= 1.0 - c.a;
 				}
 			}

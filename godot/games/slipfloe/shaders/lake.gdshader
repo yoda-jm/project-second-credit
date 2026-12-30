@@ -42,6 +42,9 @@ void fragment() {
 	vec3 shine = env(r, 2.5) * (f + 0.03) * mix(1.6, 0.5, det.b) + sun_col * v_sun * (pow(gl, 300.0) * 1.5 + pow(gl, 14.0) * 0.045 * det.b);
 	float spark = step(0.990, texture(t_detail, wpos.xz * 7.3).r) * step(0.6, texture(t_detail, wpos.zx * 1.3 + v.xz).b);
 	EMISSION = ART(mix(shine, sun_col * v_sun * spark * 0.35, s) + mix(ice, snow, s) * warm(wpos, n));
+	vec2 to = wpos.xz - hero.xy;                       // a pool of light goes with the otter
+	float pool = exp(-dot(to, to) * 1.5) * hero.z * calm;
+	EMISSION += ART(vec3(0.42, 0.62, 0.70) * pool * (0.75 + 0.5 * det.b));
 	float under = 1.0;
 	for (int i = 0; i < 8; i++) {
 		vec2 q = wpos.xz - feet[i].xy;

@@ -134,6 +134,13 @@ static func fur_fill(fill: Vector3) -> void:
 		m = m.next_pass
 
 
+## In play the crabs are redder than life, with a light of their own: 1 in play, 0 in close-ups.
+static func crab_glow(k: float) -> void:
+	var m := crab()
+	m.albedo_color = Color.WHITE.lerp(Color(1.0, 0.50, 0.40), k)
+	m.emission_energy_multiplier = 0.55 * k
+
+
 static func crab() -> StandardMaterial3D:
 	if not _cache.has("crab"):
 		var m := StandardMaterial3D.new()
@@ -147,6 +154,11 @@ static func crab() -> StandardMaterial3D:
 		m.roughness = 0.42
 		m.metallic_specular = 0.5
 		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		m.emission_enabled = true
+		m.emission_texture = m.albedo_texture
+		m.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+		m.emission = Color(1.0, 0.24, 0.10)
+		m.emission_energy_multiplier = 0.0
 		_cache["crab"] = m
 	return _cache["crab"]
 
