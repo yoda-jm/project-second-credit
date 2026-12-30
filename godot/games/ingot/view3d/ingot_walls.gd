@@ -25,7 +25,7 @@ var hatch := {}             ## columns where the way out goes through the roof
 func build(lv: IngotLevel) -> void:
 	level = lv
 	_rng.seed = lv.w * 97 + lv.gold.size() * 13 + 5
-	for n in ["brick_0", "brick_1", "brick_2", "half_0", "half_1"]:
+	for n in ["brick_0", "brick_1", "brick_2", "half_0", "half_1", "plain", "plain_half"]:
 		_multi[n] = {"list": []}
 	for x in lv.w:
 		if lv.tiles[x] in [IngotLevel.T.HIDDEN_LADDER, IngotLevel.T.LADDER]:
@@ -96,8 +96,9 @@ func _lay(c: Vector2i) -> void:
 		var y := -c.y - 0.5 + STEP * (k + 0.5)
 		var rows := 1
 		if (k == COURSES - 1 and _open(c.x, c.y - 1)) or (k == 0 and _open(c.x, c.y + 1)):
-			rows = 4           # where a floor or a ceiling shows, brick behind brick
-		for row in rows:
+			rows = 8           # where a floor or a ceiling shows, brick behind brick to the far wall
+		var ends := [_open(c.x - 1, c.y), _open(c.x + 1, c.y)]
+		for row in (8 if ends[0] or ends[1] else rows):
 			var z := 0.5 - DEEP * (row + 0.5) + 0.002
 			var odd := (k + row) % 2 == 1
 			var at: Array = []     # [middle, whole?]
@@ -109,14 +110,19 @@ func _lay(c: Vector2i) -> void:
 				if not left:
 					at.append([-5.0 / 12, false])
 			for a in at:
+				if row >= rows and not ((ends[0] and a[0] < -0.3) or (ends[1] and a[0] > 0.3)):
+					continue           # only the ends of these show
 				var turn := Basis.from_euler(Vector3(_rng.randf_range(-0.008, 0.008), _rng.randf_range(-0.012, 0.012), _rng.randf_range(-0.010, 0.010)))
 				var out := _rng.randf_range(-0.012, 0.010) + (0.018 if _rng.randf() < 0.06 else 0.0)
 				var t := Transform3D(turn, Vector3(c.x + a[0] + _rng.randf_range(-0.003, 0.003), y + _rng.randf_range(-0.002, 0.002), z + (out if row == 0 else 0.0)))
 				if trap:
 					t.origin.y -= 0.008 + 0.012 * _rng.randf()
 				var name: String = "brick_%d" % _rng.randi_range(0, 2) if a[1] else "half_%d" % _rng.randi_range(0, 1)
+				if row > 0:
+					name = "plain" if a[1] else "plain_half"
 				var tone := _rng.randf_range(0.72, 1.14) * (0.62 if _rng.randf() < 0.07 else 1.0)
-				own.append([name, _multi[name]["list"].size(), t])
+				if row < 4:
+					own.append([name, _multi[name]["list"].size(), t])
 				_multi[name]["list"].append([t, Color(_rng.randi_range(0, 31), tone, _rng.randi_range(0, 3), 1.0 if trap else 0.0)])
 	if c.x >= 0 and c.x < level.w and c.y >= 0:
 		_of[c] = own
@@ -124,8 +130,8 @@ func _lay(c: Vector2i) -> void:
 	# the mortar and the wall's body: a front half that goes when the cell is dug, and what is behind it
 	var up := 0.045 if _open(c.x, c.y - 1) else 0.0
 	var low := 0.045 if _open(c.x, c.y + 1) else 0.0
-	_core_at.append(Transform3D(Basis.from_scale(Vector3(1.0, 1.0 - up - low, 0.972)), Vector3(c.x, -c.y + (low - up) * 0.5, -0.014)))
-	_core_at.append(Transform3D(Basis.from_scale(Vector3(1.0, 0.99, 1.0)), Vector3(c.x, -c.y - 0.004, BACK + 0.5)))
+	_core_at.append(Transform3D(Basis.from_scale(Vector3(1.0 - (0.03 if _open(c.x - 1, c.y) or _open(c.x + 1, c.y) else 0.0), 1.0 - up - low, 0.972)), Vector3(c.x, -c.y + (low - up) * 0.5, -0.014)))
+	_core_at.append(Transform3D(Basis.from_scale(Vector3(1.0 - (0.03 if _open(c.x - 1, c.y) or _open(c.x + 1, c.y) else 0.0), 1.0 - up - low, 1.0)), Vector3(c.x, -c.y + (low - up) * 0.5, BACK + 0.5)))
 
 
 ## The cell comes apart: its bricks fly out toward the viewer and down.
@@ -138,7 +144,10 @@ func dig(c: Vector2i, from: float) -> void:
 		var at: Vector3 = b[2].origin
 		var away := at - Vector3(c.x + from * 0.3, -c.y + 0.6, -0.4)
 		var speed := Vector3(away.x * 1.6 + _rng.randf_range(-0.5, 0.5), _rng.randf_range(0.2, 1.9), 1.5 + _rng.randf_range(0.0, 1.8))
-		_falling.append([b[0], b[1], b[2], speed, Vector3(_rng.randf_range(-7, 7), _rng.randf_range(-4, 4), _rng.randf_range(-7, 7)), -0.2 * (0.5 - (at.y + c.y))])
+		var bit: Transform3D = b[2]
+		if b[0] != "plain" or _rng.randf() < 0.5:       # most of them break: halves and bats
+			bit.basis = bit.basis * Basis.from_scale(Vector3(_rng.randf_range(0.35, 1.0), _rng.randf_range(0.6, 1.0), _rng.randf_range(0.5, 1.0)))
+		_falling.append([b[0], b[1], bit, speed, Vector3(_rng.randf_range(-7, 7), _rng.randf_range(-4, 4), _rng.randf_range(-7, 7)), -0.2 * (0.5 - (at.y + c.y))])
 
 
 ## How far a hole has closed: the bricks slide out of the wall behind, the lowest course first.

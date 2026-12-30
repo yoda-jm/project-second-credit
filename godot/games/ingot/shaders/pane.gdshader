@@ -22,7 +22,7 @@ void fragment() {
 	vec3 a = texture(t_clouds, wp.xy * 0.35 + h).rgb, b = texture(t_clouds, wp.xy * 1.9 + h * 3.0).rgb;
 	float rim = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y));
 	vec2 look = vec2(fract(wp.x * 0.037 + 0.13) * 0.55 + 0.2, 0.0) + (UV - 0.5) * vec2(0.22, 0.30) + (vec2(h, fract(h * 7.0)) - 0.5) * 0.035 + (b.rg - 0.5) * 0.02;
-	vec3 sky = LIN(textureLod(t_sky, vec2(look.x, 0.76 + look.y), 2.0).rgb);
+	vec3 sky = LIN(textureLod(t_sky, vec2(look.x, 0.72 + look.y), 2.0).rgb);
 	sky = mix(vec3(dot(sky, vec3(0.33))), sky, 0.7) * (0.7 + 0.5 * h);
 	float grime = clamp(smoothstep(0.22, 0.0, rim) * 0.7 + smoothstep(0.45, 0.9, a.g * 0.6 + b.g * 0.4) * 0.6, 0.0, 1.0);
 	ALBEDO = ART(mix(sky, sky * vec3(0.35, 0.33, 0.28), grime) * power);

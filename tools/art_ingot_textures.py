@@ -36,13 +36,14 @@ k = a.shape[0] // 512
 a = a[:512 * k, :1024 * k].reshape(512, k, 1024, k, 3).mean((1, 3))
 print("vault: mean light", a.mean((0, 1)), "brightest", a.max())
 write_hdr(np.minimum(a, 40.0), os.path.join(OUT, "vault.hdr"))
-a = read_hdr(os.path.join(SRC, "rooftop_night", "rooftop_night.hdr"))      # the evening over the roofs, its lower half let go dark
+a = read_hdr(os.path.join(SRC, "golden_bay", "golden_bay.hdr"))      # (4k) a harbour town after sunset: the old side with its church, the blue calmed
 h, w = a.shape[:2]
-a = a[int(h * 0.04):int(h * 0.508), int(w * 0.24):int(w * 0.565)]
-a = a / np.percentile(a, 90)
-a = a * np.array([0.55, 0.72, 1.12]) * 0.42
-a = a / (1 + a * 0.35)
-Image.fromarray((np.clip(a, 0, 1) ** (1 / 2.2) * 255).astype("uint8")).resize((1174, 846), Image.LANCZOS).save(os.path.join(OUT, "night.jpg"), quality=92, subsampling=0)
+a = a[int(h * 0.12):int(h * 0.535), int(w * 0.632):int(w * 0.846)]
+a = a / np.percentile(a, 85)
+g = (a * np.array([0.3, 0.5, 0.2])).sum(2, keepdims=True)
+a = (g + (a - g) * 0.62) * np.array([1.05, 0.92, 0.90]) * 0.36
+a = a / (1 + a * 0.42)
+Image.fromarray((np.clip(a, 0, 1) ** (1 / 2.2) * 255).astype("uint8")).resize((876, 850), Image.LANCZOS).save(os.path.join(OUT, "night.jpg"), quality=92, subsampling=0)
 for game, names in (("glimmerdeep", ["brick_col.jpg", "brick_nrm.jpg", "brick_rgh.jpg", "skin.jpg"] + ["cloth_%s_%s.jpg" % (c, e) for c in ("denim", "linen", "leather") for e in ("col", "nrm")]),
                     ("brassflow", ["%s_%s.jpg" % (c, e) for c in ("brass", "steel", "paint") for e in ("col", "nrm", "rgh")] + ["paint_chip.jpg", "detail.jpg"]),
                     ("tinplate", ["iron_%s.jpg" % e for e in ("col", "nrm", "rgh")]), ("slipfloe", ["clouds.png"])):

@@ -25,6 +25,7 @@ var _shake := 0.0
 var _cam := Vector3.ZERO
 var _was: Array = []
 var _finale: IngotFinale
+var key: DirectionalLight3D
 var _near := false     ## --near: the camera keeps close to the runner (for pictures)
 
 
@@ -40,10 +41,10 @@ func _ready() -> void:
 	var we := WorldEnvironment.new()
 	we.environment = _env
 	add_child(we)
-	var key := DirectionalLight3D.new()       # the light of the open side: it only lifts the brickwork out of the dark
+	key = DirectionalLight3D.new()       # the light of the open side: it only lifts the brickwork out of the dark
 	key.rotation_degrees = Vector3(-38, 28, 0)
 	key.light_color = Color(1.0, 0.86, 0.72)
-	key.light_energy = 0.85
+	key.light_energy = 0.55
 	key.light_angular_distance = 1.5
 	key.shadow_enabled = true
 	key.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
@@ -79,6 +80,7 @@ func _on_level(e: IngotEngine) -> void:
 	_finale = null
 	camera.fov = 34
 	camera.attributes = null
+	key.light_energy = 0.55
 	e.event.connect(_on_event)
 	var lv := e.level
 	_walls = IngotWalls.new()
@@ -127,6 +129,8 @@ func _person(model: String, tint: Color) -> Dictionary:
 		l.omni_range = 2.4
 		l.position = Vector3(0, 1.25, 1.0)
 		n.add_child(l)
+		v["glow"] = l
+	n.add_child(IngotPhoto.contact(0.62, 0.42, 0.8))
 	return v
 
 
@@ -134,6 +138,7 @@ func _person(model: String, tint: Color) -> Dictionary:
 func _pile(c: Vector2i) -> void:
 	var g := IngotPhoto.model("stack")
 	g.transform = Transform3D(Basis(Vector3.UP, sin(c.x * 3.7 + c.y * 1.9) * 0.35).scaled(Vector3.ONE * 1.35), Vector3(c.x, -c.y - 0.5, 0.08))
+	g.add_child(IngotPhoto.contact(0.66, 0.62))
 	_board.add_child(g)
 	_gold[c] = g
 
@@ -212,7 +217,7 @@ func _update_actor(v: Dictionary, a: Dictionary, e: IngotEngine, delta: float, i
 		if _finale == null:
 			_finale = IngotFinale.new()
 			_board.add_child(_finale)
-			_finale.begin(v, camera, e.level)
+			_finale.begin(v, camera, e.level, key)
 		var act := _finale.step(delta, v, camera)
 		if act != v["last"]:
 			v["last"] = act

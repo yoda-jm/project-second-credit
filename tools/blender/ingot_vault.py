@@ -1,5 +1,6 @@
 """Ingot Run's building, piece by piece (1 unit = one cell of the grid, 1.55 m to the eye; Blender z is up, -y faces the player):
   brick_0..2, half_0..1   worn hand-made bricks, 1/3 (1/6) of a cell long and 1/6 high, laid one by one by view3d/ingot_walls.gd
+  plain, plain_half       the same for the rows behind
   ladder, ladder_exit     one cell of ladder: two rails and four rungs (timber; polished brass for the way out)
   pipe, clamp             one cell of the iron pipe to hang from; what holds its ends to the wall
   ingot, stack            a cast bar of bullion, stamped; six of them piled
@@ -160,6 +161,19 @@ def brick(name, length, seed):
             if k in (0, K): q.co.y -= math.copysign(s, p.y) * 0.7
         q.co += Vector([noise.noise(p * 9 + off + Vector((a * 5.0, 0, 0))) for a in range(3)]) * 0.0045
     save([obj(bm, name, "brick", 50)], name)
+
+
+def plain(name, length):
+    """The same brick for the rows further back: six faces, its edges only drawn."""
+    w, h, d = length - 0.013, 1 / 6 - 0.014, 0.24
+    bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1.0); uv = bm.loops.layers.uv.new("UVMap")
+    bm.normal_update()
+    for f in bm.faces:
+        for l in f.loops:
+            p, n = l.vert.co, f.normal
+            l[uv].uv = (p.x + 0.5, p.z + 0.5) if abs(n.y) > 0.5 else (p.x + 0.5, (p.y + 0.5) * 0.9 + 0.05) if abs(n.z) > 0.5 else ((p.y + 0.5) * 0.9 + 0.05, p.z + 0.5)
+    bm.transform(Matrix.Diagonal((w, d, h, 1)))
+    save([obj(bm, name, "brick", 20, 0.007, 1)], name)
 
 
 # ---------------------------------------------------------------- what is climbed
@@ -350,7 +364,7 @@ def pot():
     save([turn((0, 0, 0), (0, 0, 1), [(0, 0.17), (0.04, 0.17), (0.055, 0.155), (0.40, 0.125), (0.42, 0.15), (0.47, 0.155), (0.49, 0.14), (0.55, 0.14), (0.55, 0.115), (0.3, 0.105), (0.3, 0.0)], "clay", 32, 50)], "pot")
 
 
-JOBS = {"pot": pot, "brick_0": lambda: brick("brick_0", 1 / 3, 1), "brick_1": lambda: brick("brick_1", 1 / 3, 2), "brick_2": lambda: brick("brick_2", 1 / 3, 3), "half_0": lambda: brick("half_0", 1 / 6, 4),
+JOBS = {"pot": pot, "plain": lambda: plain("plain", 1 / 3), "plain_half": lambda: plain("plain_half", 1 / 6), "brick_0": lambda: brick("brick_0", 1 / 3, 1), "brick_1": lambda: brick("brick_1", 1 / 3, 2), "brick_2": lambda: brick("brick_2", 1 / 3, 3), "half_0": lambda: brick("half_0", 1 / 6, 4),
         "half_1": lambda: brick("half_1", 1 / 6, 5), "ladder": ladder, "ladder_exit": ladder_exit, "pipe": pipe, "clamp": clamp, "stack": stack, "ingot": lambda: save(bar(), "ingot"),
         "block_0": lambda: block("block_0", 1), "block_1": lambda: block("block_1", 2), "safe": safe, "vault": vault, "window": window}
 bpy.ops.wm.read_factory_settings(use_empty=True)

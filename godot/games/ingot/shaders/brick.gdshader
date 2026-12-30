@@ -42,7 +42,7 @@ void fragment() {
 	// lime left at the edges by the mortar, soot in broad patches, damp salts
 	c = mix(c, vec3(0.30, 0.265, 0.22) * (0.6 + fine.r * 0.7), edge * smoothstep(0.35, 0.75, mid.g) * 0.7);
 	c *= mix(1.0, 0.55, edge * smoothstep(0.55, 0.25, mid.g));
-	c = mix(c, c * vec3(0.30, 0.28, 0.27), smoothstep(0.55, 0.95, big.b * 0.6 + mid.b * 0.5) * 0.75);
+	c = mix(c, c * vec3(0.30, 0.28, 0.27), smoothstep(0.42, 0.85, big.b * 0.75 + mid.b * 0.35) * 0.85);
 	c = mix(c, vec3(0.36, 0.33, 0.30), smoothstep(0.66, 0.95, fine.g * 0.45 + mid.r * 0.2 + (1.0 - big.g) * 0.45) * 0.4);
 	// what is walked on: grey with dust, polished in the middle
 	float up = smoothstep(0.75, 0.95, wn.y);

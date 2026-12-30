@@ -43,9 +43,9 @@ void fragment() {
 	float e = gone(p), k = smoothstep(0.655, 0.662, e), lip = smoothstep(0.625, 0.655, e) * (1.0 - k);
 	vec2 q = p * 0.42;
 	vec3 bc = LIN(texture(b_col, q).rgb) * vec3(0.85, 0.74, 0.66), bn = texture(b_nrm, q).rgb * 2.0 - 1.0;
-	float under = smoothstep(0.75, 0.66, e);         // in the shade of the plaster's edge
+	float under = smoothstep(0.80, 0.66, e);         // in the shade of the plaster's edge
 	c = mix(c, bc * (1.0 - 0.55 * under), k);
-	c = mix(c, vec3(0.40, 0.36, 0.30), lip * 0.6);
+	c = mix(c, vec3(0.40, 0.36, 0.30), lip * 0.22);
 	n = mix(n, bn, k);
 	vec2 g = vec2(gone(p + vec2(0.03, 0.0)) - e, gone(p + vec2(0.0, 0.03)) - e) * 14.0;
 	n.xy += g * (lip + k * under * 0.5);

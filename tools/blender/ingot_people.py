@@ -28,7 +28,7 @@ def cut_threads(o):
     arm = {g.index for g in o.vertex_groups if g.name.startswith(("arm.", "forearm.", "hand."))}
     w = [sum(g.weight for g in v.groups if g.group in arm) for v in o.data.vertices]
     bm = bmesh.new(); bm.from_mesh(o.data)
-    web = [f for f in bm.faces if max(v.co.z for v in f.verts) < 1.26 and max(w[v.index] for v in f.verts) - min(w[v.index] for v in f.verts) > 0.45]
+    web = [f for f in bm.faces if max(v.co.z for v in f.verts) < 1.22 and max(w[v.index] for v in f.verts) - min(w[v.index] for v in f.verts) > 0.45]
     print("threads", len(web)); bmesh.ops.delete(bm, geom=web, context="FACES"); bm.to_mesh(o.data); bm.free()
 
 
@@ -108,7 +108,7 @@ class Tailor:
             if on and not v.groups: arm_g["arm." + ("L" if v.co.x > 0 else "R")].add([v.index], 1.0, "REPLACE")
             elif not v.groups: s.vertex_groups["chest" if v.co.z > 1.15 else "spine"].add([v.index], 1.0, "REPLACE")
         bm = bmesh.new(); bm.from_mesh(s.data); bm.verts.ensure_lookup_table()
-        web = [f for f in bm.faces if len({bool(of_arm[v.index]) for v in f.verts}) > 1 and max(v.co.z for v in f.verts) < 1.25]
+        web = [f for f in bm.faces if len({bool(of_arm[v.index]) for v in f.verts}) > 1 and max(v.co.z for v in f.verts) < 1.21]
         print("webs", len(web)); bmesh.ops.delete(bm, geom=web, context="FACES"); bm.to_mesh(s.data); bm.free()
 
     def coat(self, name, cuff, hem, loose, more, neck=1.505):
@@ -191,18 +191,31 @@ class Tailor:
         ev = V[[i for g, q, _ in b.faces if g == "helper-l-eye" for i in q]]
         self.ez, self.ey = ev[:, 2].mean(), ev[:, 1].mean()
         self.lo, self.hi, self.cy, self.hw, self.hd = lo, hi, (lo[1] + hi[1]) / 2 + 0.006, (hi[0] - lo[0]) / 2, (hi[1] - lo[1]) / 2
-        D._shell((0, self.cy + 0.006, self.ez), (self.hw + 0.003, self.hd + 0.005, hi[2] - self.ez + 0.004), hair, lambda d: d.z + 0.62 * K(-0.05, 0.4, d.y) - 0.20, thick=0.006)
+        sk_ = bpy.data.objects["skin"]; uv2 = sk_.data.uv_layers.new(name="UV2")
+        mouth, chin = self.ez - 0.076, lo[2]
+        def blush(p):
+            side = abs(p.x)
+            beard = K(mouth + 0.022 + 0.05 * K(0.02, 0.085, p.y - lo[1]), mouth + 0.010 + 0.05 * K(0.02, 0.085, p.y - lo[1]), p.z) * K(chin - 0.045, chin - 0.005, p.z) * K(self.cy + 0.02, self.cy - 0.01, p.y)
+            red = max(K(0.03, 0.012, (p - Vector((0, lo[1] + 0.006, self.ez - 0.036))).length), 0.8 * K(self.hw - 0.012, self.hw, side), 0.45 * K(0.034, 0.010, (Vector((side, p.y, p.z)) - Vector((0.046, lo[1] + 0.034, self.ez - 0.034))).length))
+            if p.z < 1.3: beard, red = 0.0, 0.35 * K(0.90, 0.80, p.z)
+            return beard, red
+        for l in sk_.data.loops:
+            uv2.data[l.index].uv = blush(sk_.data.vertices[l.vertex_index].co)
+        D._shell((0, self.cy + 0.006, self.ez), (self.hw + 0.003, self.hd + 0.005, hi[2] - self.ez + 0.004), hair, lambda d: d.z + 0.50 * K(-0.02, 0.45, d.y) + 0.30 * K(0.20, 0.10, abs(d.y + 0.10)) * K(0.6, 0.8, abs(d.x)) - 0.14, thick=0.003)
         for s in (-1, 1):            # eyebrows
             tube([(s * 0.014, lo[1] + 0.022, self.ez + 0.020, 0.0030), (s * 0.030, lo[1] + 0.025, self.ez + 0.026, 0.0038), (s * 0.047, lo[1] + 0.037, self.ez + 0.021, 0.0022)], "head", hair, 6, 0.006, ell=(1.3, 0.8))
 
     def finish(self):
         bpy.data.objects.remove(self.flesh)
-        for n, k in (("shirt", 0.4), ("tunic", 0.45), ("trousers", 0.35), ("slacks", 0.35), ("waistcoat", 0.4)):      # the folds stay, the points between them go
+        for n, k in (("shirt", 0.45), ("tunic", 0.45), ("trousers", 0.35), ("slacks", 0.35)):      # the folds stay, the points between them go; not at the edges
             o = bpy.data.objects.get(n)
             if o:
+                bm = bmesh.new(); bm.from_mesh(o.data); rim = {v.index for v in bm.verts if v.is_boundary}; bm.free()
+                g = o.vertex_groups.new(name="less"); g.add([v.index for v in o.data.vertices if v.index not in rim], 1.0, "REPLACE")
                 bpy.context.view_layer.objects.active = o
-                o.modifiers.new("less", "DECIMATE").ratio = k
+                m = o.modifiers.new("less", "DECIMATE"); m.ratio = k; m.vertex_group = "less"; m.vertex_group_factor = 10.0
                 bpy.ops.object.modifier_apply(modifier="less")
+                o.vertex_groups.remove(o.vertex_groups["less"])
         for o in bpy.context.scene.objects:       # what was made of tubes and shells gets its resting place as well
             if o.type == "MESH" and o.name.split(".")[0] not in ("skin", "eyes", "shirt", "tunic", "trousers", "slacks", "waistcoat"):
                 m = o.data.materials[0].name.split(".")[0] if o.data.materials else ""
@@ -219,8 +232,57 @@ def show():
         a = i / 120; w = math.sin(math.tau * a); br = math.sin(math.tau * a * 3)
         k[i + 1] = {"ik_foot.L": (0.13, 0.03, 0.09, 0, 16), "ik_foot.R": (-0.12, -0.05, 0.09, 0, 26), "ikw.L": 1.0, "ikw.R": 1.0, "root": (0.018 + 0.012 * w, 0, -0.025), "hips": (0, -4, 3), "spine": (1, -3 + w, 0),
                     "chest": (1 + 1.1 * br, -5 + 1.5 * w, 0), "neck": (4, -9, 0), "head": (7 + 2 * w, -17 + 3 * w, -4), "clavicle.R": (0, 0, 6 + br), "clavicle.L": (0, 0, br),
-                    "arm.R": (62 + 3 * w, 0, 18), "forearm.R": (88 - 4 * w, 0, 0), "hand.R": (-14, 18 * w, 0), "arm.L": (-14, 36, 34), "forearm.L": (84, 0, 0), "hand.L": (0, 0, -10)}
+                    "arm.R": (58 + 3 * w, 0, 24), "forearm.R": (76 - 4 * w, 0, 0), "hand.R": (-14, 18 * w, 0), "arm.L": (-14, 36, 34), "forearm.L": (84, 0, 0), "hand.L": (0, 0, -10)}
     return Anim(k, loop=True)
+
+
+def tailored(like, below, material, cut, fold):
+    """A garment cut from new cloth over an older, rougher one: an even net thrown from inside, drawn smooth, cut and bound."""
+    trees = [BVHTree.FromObject(o, bpy.context.evaluated_depsgraph_get()) for o in (like, below)]
+    n, m = 120, 76; O, U, R = [], [], np.full((m, n), np.nan)
+    for j in range(m):
+        q = j / (m - 1); z = 0.90 + 0.34 * min(q / 0.55, 1.0); up = math.radians(80) * max(q - 0.55, 0) / 0.45
+        for i in range(n):
+            a = math.tau * i / n; d = Vector((math.sin(a) * math.cos(up), -math.cos(a) * math.cos(up), math.sin(up))); o = Vector((0, 0.012, z))
+            O.append(o); U.append(d); far = []
+            for k, tr in enumerate(trees):
+                if k and z > 1.06: continue
+                h = tr.ray_cast(o, d, 0.45)
+                at = o
+                while h[0]:
+                    far.append((h[0] - o).length + (0.012 if k else 0.0)); at = h[0] + d * 0.002; h = tr.ray_cast(at, d, 0.3)
+            if far: R[j, i] = max(far)
+    hole = np.isnan(R); R[hole] = np.nanmean(R)
+    near = lambda A: (np.roll(A, 1, 1) + np.roll(A, -1, 1) + np.vstack([A[:1], A[:-1]]) + np.vstack([A[1:], A[-1:]])) / 4
+    for _ in range(600): R[hole] = near(R)[hole]          # the armholes, closed over
+    for _ in range(5): R = np.maximum(near(R), R - 0.002)     # drawn tight over the creases
+    for _ in range(4): R = near(R)
+    bm = bmesh.new(); vs = [bm.verts.new(O[k] + U[k] * (R[k // n, k % n] + 0.003)) for k in range(n * m)]
+    for j in range(m - 1):
+        for i in range(n):
+            bm.faces.new((vs[j * n + i], vs[j * n + (i + 1) % n], vs[(j + 1) * n + (i + 1) % n], vs[(j + 1) * n + i])).smooth = True
+    me = bpy.data.meshes.new("waistcoat"); bm.to_mesh(me); bm.free()
+    kd = KDTree(len(like.data.vertices)); names = {g.index: g.name for g in like.vertex_groups}
+    for v in like.data.vertices: kd.insert(v.co, v.index)
+    kd.balance(); ws = [{names[g.group]: g.weight for g in v.groups} for v in like.data.vertices]
+    tag = like.get("bone", "~body"); bpy.data.objects.remove(like)
+    o = bpy.data.objects.new("waistcoat", me); o["bone"] = tag; bpy.context.scene.collection.objects.link(o); me.materials.append(material)
+    groups = {}
+    for v in me.vertices:
+        got = {}
+        for _, i, d in kd.find_n(v.co, 8):
+            for g, x in ws[i].items():
+                if v.co.z < 1.32 and g.startswith(("arm.", "forearm.", "hand.")): continue
+                got[g] = got.get(g, 0.0) + x / (d + 0.01)
+        t = sum(got.values())
+        for g, x in (got.items() if t else [("chest", 1.0)]):
+            if g not in groups: groups[g] = o.vertex_groups.new(name=g)
+            groups[g].add([v.index], x / (t or 1.0), "REPLACE")
+    D._cut(o, cut)
+    D._rest_uv(o, fold)
+    D._hem(o, 0.0036, material, "~body")
+    D._solid(o, 0.0028)
+    return o
 
 
 def runner():
@@ -232,21 +294,27 @@ def runner():
     wc = mat("waistcoat", (0.3, 0.12, 0.1), 0.9)
     w = s.copy(); w.data = s.data.copy(); w.name = w.data.name = "waistcoat"; bpy.context.scene.collection.objects.link(w)
     w.data.materials.clear(); w.data.materials.append(wc)
-    D._soften(w, 5, lambda p: True)
-    D._swell(w, lambda p: 0.013)
+    D._soften(w, 14, lambda p: True)
+    D._swell(w, lambda p: 0.016 + 0.012 * K(1.09, 1.04, p.z))
     arm = t.arms_apart(w)
     def cut(p):
-        if arm(p): return -1.0
         front = p.y < 0.0
-        vee = abs(p.x) - 0.92 * max(p.z - 1.20, 0.0) * 0.55 if front and p.z > 1.20 else 1.0
-        hem = p.z - (0.985 - 0.05 * K(0.09, 0.0, abs(p.x)) * front)
-        side = 0.158 - 0.035 * K(1.25, 1.4, p.z) - abs(p.x) if p.z > 1.2 else 1.0
-        return min(hem, vee, side, 1.485 - p.z)
-    D._cut(w, cut)
-    t.part(w, [False] * len(w.data.vertices), True)
-    D._rest_uv(w, t.f)
-    D._hem(w, 0.0035, wc, "~body")
+        vee = abs(p.x) - 0.30 * max(p.z - 1.20, 0.0) if front and p.z > 1.20 else 1.0
+        hem = p.z - (0.985 - 0.045 * K(0.075, 0.03, abs(abs(p.x) - 0.045)) * front)
+        side = 0.150 + 0.05 * K(1.27, 1.19, p.z) ** 2 - abs(p.x) if p.z > 1.17 else 1.0
+        return min(hem, vee, side, math.hypot(p.x, p.y - 0.005) - 0.088)
+    D._cut(w, lambda p: -1.0 if arm(p) or (p.z > 1.2 and abs(p.x) > 0.185) else 1.0)
+    w = tailored(w, bpy.data.objects["trousers"], wc, cut, t.f)
     tree = BVHTree.FromObject(w, bpy.context.evaluated_depsgraph_get())
+    for v in s.data.vertices:         # what the waistcoat covers stays well inside it
+        if abs(v.co.x) < 0.2 and 0.97 < v.co.z < 1.46:
+            hit, n, _, d = tree.find_nearest(v.co)
+            if hit is not None and d < 0.05:
+                out = Vector((v.co.x, v.co.y - 0.01, 0)).length - Vector((hit.x, hit.y - 0.01, 0)).length
+                if out > -0.012 and not arm(v.co):
+                    c = Vector((hit.x, hit.y - 0.01, 0)); c = c * max(1 - 0.014 / max(c.length, 0.02), 0.5)
+                    v.co = v.co.lerp(Vector((c.x, c.y + 0.01, v.co.z)), smoothstep(0.03, 0.0, d) if cut(v.co) < 0.004 else 1.0)
+    s.data.update()
     horn, brass = mat("black", (0.05, 0.04, 0.03), 0.4), mat("brass", (0.6, 0.45, 0.2), 0.3, 1.0)
     for i in range(5):
         z = 1.165 - 0.04 * i
@@ -271,6 +339,9 @@ def runner():
             o = Vector((x, -0.7 if front else 0.7, z)); d = Vector((0, 1 if front else -1, 0))
             hs = [h[0].y for h in (q.ray_cast(o, d) for q in both) if h[0]]
             if hs: pts.append((x, (min(hs) - 0.006) if front else (max(hs) + 0.006), z, 0.016))
+        for _ in range(6):         # drawn tight: no wobble
+            ys = [q[1] for q in pts]
+            pts = [pts[0]] + [(pts[i][0], min(pts[i][1], (ys[i - 1] + ys[i + 1]) / 2) if front else max(pts[i][1], (ys[i - 1] + ys[i + 1]) / 2), pts[i][2], pts[i][3]) for i in range(1, len(pts) - 1)] + [pts[-1]]
         pts = [(-0.105, 0.0, 1.527, 0.016)] + pts + [(0.24, -0.06 if front else 0.12, 0.985, 0.014)]
         tube(pts, "~body", leather, 8, 0.02, ell=(1.2, 0.2))
     hair = mat("hair", (0.12, 0.07, 0.04), 0.9)
@@ -278,18 +349,23 @@ def runner():
     # the flat cap, pulled forward
     cap = mat("cap", (0.3, 0.27, 0.23), 0.9)
     ez, cy, hw, hd, hi = t.ez, t.cy, t.hw, t.hd, t.hi
-    D._shell((0, cy + 0.002, ez + 0.044), (hw + 0.026, hd + 0.030, hi[2] - ez - 0.026), cap, lambda d: d.z + 0.10 - 0.16 * max(-d.y, 0), thick=0.008, sq=2.3)
-    top = [((hw + 0.012) * math.sin(q) , cy - (hd + 0.016) * math.cos(q), ez + 0.041 + 0.006 * math.cos(q), 0.009) for q in np.linspace(0, math.tau, 33)]
+    D._shell((0, cy + 0.002, ez + 0.036), (hw + 0.020, hd + 0.026, hi[2] - ez - 0.024), cap, lambda d: d.z + 0.10 - 0.16 * max(-d.y, 0), thick=0.008, sq=2.3)
+    top = [((hw + 0.012) * math.sin(q) , cy - (hd + 0.016) * math.cos(q), ez + 0.033 + 0.006 * math.cos(q), 0.009) for q in np.linspace(0, math.tau, 33)]
     tube(top, "head", cap, 8, 0.014, ell=(1.4, 0.6), lateral=(0, 0, 1))
-    peak(cap, (0, cy, ez + 0.040), hw + 0.010, hd + 0.014, 0.060, 0.020, 62)
-    # the neckerchief
+    peak(cap, (0, cy, ez + 0.032), hw + 0.006, hd + 0.014, 0.060, 0.020, 74)
+    # the neckerchief: two turns round the collar, a knot, two short ends of folded cloth
     scarf = mat("scarf", (0.45, 0.08, 0.06), 0.9)
-    for q, (r, up) in enumerate(((0.016, 0.0), (0.013, 0.014))):
-        a = [(0.074 * math.sin(u), 0.004 - 0.084 * math.cos(u), 1.497 + up + 0.034 * (0.5 - 0.5 * math.cos(u)) + 0.004 * math.sin(u * 5 + q), r) for u in np.linspace(0, math.tau, 29)]
-        tube(a, "~body", scarf, 10, 0.014, ell=(0.75, 1.1), lateral=(0, 0, 1))
-    sphere(0.018, (0.0, -0.1, 1.483), "chest", scarf, (1.1, 0.8, 0.9), 16, 10)
-    for sg in (1, -1):
-        tube([(0.004 * sg, -0.102, 1.48, 0.012), (0.022 * sg, -0.115, 1.45, 0.018), (0.032 * sg, -0.128, 1.42, 0.012), (0.036 * sg, -0.132, 1.40, 0.003)], "chest", scarf, 10, 0.01, ell=(1.2, 0.3))
+    for q, (r, up) in enumerate(((0.019, 0.004), (0.016, 0.022))):
+        a = [((0.094 - 0.004 * q) * math.sin(u), 0.004 - (0.106 - 0.004 * q) * math.cos(u), 1.492 + up + 0.036 * (0.5 - 0.5 * math.cos(u)) + 0.004 * math.sin(u * 5 + q), r * (1 + 0.12 * math.sin(u * 7 + q))) for u in np.linspace(0, math.tau, 41)]
+        tube(a, "~body", scarf, 12, 0.01, ell=(0.7, 1.15), lateral=(0, 0, 1))
+    tube([(-0.020, -0.120, 1.497, 0.012), (-0.010, -0.130, 1.496, 0.019), (0.004, -0.132, 1.494, 0.020), (0.018, -0.122, 1.490, 0.012)], "chest", scarf, 14, 0.006, ell=(1.05, 0.8), lateral=(0, 0, 1))
+    for sg, L in ((1, 0.115), (-1, 0.095)):
+        pts = []
+        for i in range(9):
+            q = i / 8; x = sg * (0.006 + 0.034 * q); z = 1.485 - L * q
+            hit = min((h[0].y for h in (g.ray_cast(Vector((x, -0.7, z)), Vector((0, 1, 0))) for g in (tree, BVHTree.FromObject(s, bpy.context.evaluated_depsgraph_get()))) if h[0]), default=-0.12)
+            pts.append((x, min(hit - 0.006, -0.122 - 0.006 * (1 - q) * 2), z, 0.010 + 0.017 * q ** 0.7 if i < 8 else 0.022))
+        tube(pts, "chest", scarf, 10, 0.008, ell=(1.1, 0.24))
     D.BOOT["runner"] = 0.17
     D.boots(t.b, sk, "runner", leather, mat("sole", (0.03, 0.03, 0.03), 0.9), mat("lace", (0.2, 0.17, 0.12), 0.9))
     t.finish()
@@ -304,7 +380,7 @@ def peak(material, c, rx, ry, out, drop, half):
     for i in range(n + 1):
         a = math.radians(-half + 2 * half * i / n); row = []
         for j in range(m + 1):
-            k = j / m; g = out * math.cos(a * 90 / half * 0.96) ** 0.7 * k
+            k = j / m; g = (0.004 + out * max(math.cos(a * 90 / half), 0.0) ** 0.8) * k
             row.append(bm.verts.new((c[0] + (rx + g * 0.45) * math.sin(a), c[1] - (ry + g) * math.cos(a), c[2] + 0.004 - drop * k ** 1.5 - 0.012 * (abs(a) / math.radians(half)) ** 2 * k)))
         top.append(row)
     for i in range(n):

@@ -14,17 +14,21 @@ var side := 1.0             ## which way it goes from there
 var _bar: Node3D
 var _sk: Skeleton3D
 var _hand := 0
+var _key: DirectionalLight3D
+var _glow: OmniLight3D
 var _eye := Vector3.ZERO
 var _aim := Vector3.ZERO
 var _fov := 34.0
 var _lights: Array[Light3D] = []
 
 
-func begin(runner: Dictionary, camera: Camera3D, lv: IngotLevel) -> void:
+func begin(runner: Dictionary, camera: Camera3D, lv: IngotLevel, key: DirectionalLight3D) -> void:
 	t = 0.0
 	var n: Node3D = runner["node"]
 	at = Vector3(roundf(n.position.x), 0.0, n.position.z)
 	side = 1.0 if at.x < lv.w * 0.5 else -1.0
+	_key = key
+	_glow = runner["glow"]
 	_eye = camera.position
 	_fov = camera.fov
 	_aim = camera.position - camera.basis.z * 30.0
@@ -39,9 +43,9 @@ func begin(runner: Dictionary, camera: Camera3D, lv: IngotLevel) -> void:
 	lens.dof_blur_far_transition = 3.0
 	lens.dof_blur_amount = 0.07
 	camera.attributes = lens
-	_light(Vector3(at.x - side * 2.2, 3.6, 2.6), Color(1.0, 0.74, 0.48), 2.6, 7.0)
-	_light(Vector3(at.x + side * 3.4, 4.2, -2.6), Color(0.62, 0.72, 1.0), 5.0, 8.0)
-	_light(Vector3(at.x, 0.2, 0.9), Color(1.0, 0.66, 0.36), 0.35, 3.4)
+	_light(Vector3(at.x - side * 0.6, 2.5, 1.5), Color(1.0, 0.80, 0.60), 2.3, 5.0)      # a lamp by the hatch, low and to one side
+	_light(Vector3(at.x + side * 3.0, 3.6, -1.9), Color(1.0, 0.78, 0.56), 4.0, 6.0)      # the street behind
+	_light(Vector3(at.x + side * 3.2, 4.6, 3.4), Color(0.42, 0.58, 1.0), 1.5, 9.0)       # the sky
 
 
 func _light(p: Vector3, c: Color, e: float, r: float) -> void:
@@ -51,6 +55,7 @@ func _light(p: Vector3, c: Color, e: float, r: float) -> void:
 	l.light_energy = 0.0
 	l.omni_range = r
 	l.light_size = 0.2
+	l.light_specular = 0.5
 	l.shadow_enabled = _lights.size() < 2
 	l.set_meta("full", e)
 	add_child(l)
@@ -73,13 +78,15 @@ func step(delta: float, runner: Dictionary, camera: Camera3D) -> String:
 	n.rotation.y = lerp_angle(n.rotation.y, yaw, minf(1.0, delta * 9.0))
 	_bar.visible = t > CLIMB + WALK * 0.6
 	if _bar.visible:         # in the fist, its stamped face to the viewer, tipping to and fro in the light
-		var fist := _sk.global_transform * (_sk.get_bone_global_pose(_hand) * Vector3(0, 0.055, 0))
+		var fist := _sk.global_transform * (_sk.get_bone_global_pose(_hand) * Vector3(0, 0.085, 0.01))
 		var long := Vector3(-side * 0.86, 0.50 + 0.08 * sin(t * 1.3), 0.10).normalized()
 		var face := Vector3(0.0, 0.55 + 0.22 * sin(t * 0.9), 1.0)
 		face = (face - long * face.dot(long)).normalized()
-		_bar.global_transform = Transform3D(Basis(long if long.x > 0.0 else -long, face, (long if long.x > 0.0 else -long).cross(face)).scaled(Vector3.ONE * 0.52), fist - face * 0.012 + long * 0.03)
+		_bar.global_transform = Transform3D(Basis(long if long.x > 0.0 else -long, face, (long if long.x > 0.0 else -long).cross(face)).scaled(Vector3.ONE * 0.46), fist - face * 0.012 + long * 0.03)
 	for l in _lights:
 		l.light_energy = l.get_meta("full") * smoothstep(0.5, 2.2, t)
+	_key.light_energy = lerpf(0.55, 0.06, smoothstep(0.4, 2.0, t))
+	_glow.light_energy = lerpf(2.4, 0.0, smoothstep(0.4, 1.8, t))
 	# one long move: down from the whole house to the hatch, round to the face, then a slow drift in
 	var a := smoothstep(0.0, 2.5, t)
 	var b := smoothstep(2.0, LONG, t)

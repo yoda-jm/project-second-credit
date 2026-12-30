@@ -67,13 +67,26 @@ func _wall() -> void:
 	mi.position = Vector3(level.w * 0.5 - 0.5, -level.h * 0.5 + 0.7, BACK)
 	mi.material_override = IngotPhoto.plaster()
 	add_child(mi)
+	# the roof's low wall at the back, its coping
+	for part in [[0.62, 0.0, 0.20], [0.09, 0.355, 0.32]]:
+		var w := MeshInstance3D.new()
+		var bx := BoxMesh.new()
+		bx.size = Vector3(level.w + 2.0, part[0], part[2])
+		w.mesh = bx
+		w.position = Vector3(level.w * 0.5 - 0.5, 1.5 + 0.31 + part[1], BACK - 0.12)
+		w.material_override = IngotPhoto.masonry() if part[1] == 0.0 else IngotPhoto.worn("granite")
+		add_child(w)
 	# the evening over the town, seen past the walls and from the roof
 	var sky := MeshInstance3D.new()
 	var s := QuadMesh.new()
-	s.size = Vector2(76, 80)
+	s.size = Vector2(74, 55.8)
 	sky.mesh = s
 	sky.position = Vector3(level.w * 0.5, -0.7, -16.0)
 	sky.material_override = IngotPhoto.own("night", {"t_sky": "night.jpg"})
+	var x := 0
+	while x < level.w - 1 and at(x, 0) != T.HIDDEN_LADDER:
+		x += 1
+	IngotPhoto.own("night", {}).set_shader_parameter("ahead", 0.80 - (x - level.w * 0.5 + 37.0) / 28.76 + 4.0)
 	sky.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(sky)
 
@@ -207,24 +220,45 @@ func _lamp(c: Vector2i) -> void:
 	for m in lamp.find_children("*", "MeshInstance3D", true, false):
 		(m as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	lamps.append(Vector2(c.x, -c.y + 0.1))
+	var rose := MeshInstance3D.new()           # the flex and what holds it to the ceiling
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.055
+	cyl.bottom_radius = 0.07
+	cyl.height = 0.035
+	rose.mesh = cyl
+	rose.position = top - Vector3(0, 0.02, 0)
+	rose.material_override = IngotPhoto.worn("iron_paint")
+	add_child(rose)
+	var flex := MeshInstance3D.new()
+	var thin := CylinderMesh.new()
+	thin.top_radius = 0.011
+	thin.bottom_radius = 0.011
+	thin.height = 0.34
+	flex.mesh = thin
+	flex.position = top - Vector3(0, 0.17, 0)
+	flex.material_override = rose.material_override
+	add_child(flex)
 	var bulb := top - Vector3(0, 0.66, 0)
 	var s := SpotLight3D.new()
 	s.position = bulb
 	s.rotation_degrees = Vector3(-82, 0, 0)
-	s.spot_angle = 68
-	s.spot_angle_attenuation = 0.8
+	s.spot_angle = 70
+	s.spot_angle_attenuation = 0.6
+	s.spot_attenuation = 1.5
+	s.light_specular = 0.5
 	s.spot_range = 9.0
-	s.light_energy = 9.0
+	s.light_energy = 13.0
 	s.light_size = 0.06
 	s.light_color = Color(1.0, 0.74, 0.45)
 	s.shadow_enabled = lamps.size() <= 9
 	s.shadow_bias = 0.03
 	add_child(s)
 	var o := OmniLight3D.new()
-	o.position = bulb + Vector3(0, -0.1, 0.35)
+	o.position = bulb + Vector3(0, -0.12, 0.25)
+	o.light_specular = 0.3
 	o.light_color = Color(1.0, 0.70, 0.42)
-	o.light_energy = 1.3
-	o.omni_range = 4.6
+	o.light_energy = 1.7
+	o.omni_range = 5.0
 	o.omni_attenuation = 1.4
 	add_child(o)
 
@@ -260,6 +294,9 @@ func _furnish() -> void:
 
 func _stand(it: String, p: Vector3) -> void:
 	var yaw := _rng.randf_range(-0.12, 0.12)
+	var c := IngotPhoto.contact(THINGS[it][0] * K * 1.35 + 0.1, 0.72)
+	c.position += p
+	add_child(c)
 	match it:
 		"safe":
 			_put("safe", p, 1.0, yaw * 0.4)

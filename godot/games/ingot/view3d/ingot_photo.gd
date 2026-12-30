@@ -8,10 +8,10 @@ const S := "res://games/ingot/shaders/"
 const M := "res://games/ingot/art/models/"
 
 const KINDS := {
-	"gold": {"scan": "brass", "mean": Color(0.80, 0.62, 0.32), "metallic": 1.0, "scale": 0.9, "tint": Color(1.18, 1.12, 0.78), "saturation": 1.15, "contrast": 0.12, "rough_lo": 0.22, "rough_hi": 0.6,
+	"gold": {"scan": "brass", "mean": Color(0.80, 0.62, 0.32), "metallic": 1.0, "scale": 0.9, "tint": Color(1.22, 1.12, 0.80), "saturation": 1.1, "contrast": 0.2, "rough_lo": 0.13, "rough_hi": 0.42,
 		"bump": 0.3, "edge": 0.0, "dirt": 0.12, "dirt_col": Color(0.2, 0.09, 0.02), "scratches": 0.3, "fingers": 0.15},
-	"brass": {"scan": "brass", "mean": Color(0.80, 0.62, 0.32), "metallic": 1.0, "scale": 0.8, "tint": Color(1.0, 1.05, 1.05), "saturation": 0.85, "contrast": 0.4, "rough_lo": 0.08, "rough_hi": 0.7,
-		"bump": 0.4, "edge": 0.0, "dirt": 0.7, "tarnish": 0.45, "tarnish_col": Color(0.5, 0.4, 0.28), "scratches": 0.2, "fingers": 0.25},
+	"brass": {"scan": "brass", "mean": Color(0.80, 0.62, 0.32), "metallic": 1.0, "scale": 0.8, "tint": Color(1.0, 1.05, 1.05), "saturation": 0.85, "contrast": 0.4, "rough_lo": 0.22, "rough_hi": 0.75,
+		"bump": 0.4, "edge": 0.0, "dirt": 0.8, "tarnish": 0.55, "tarnish_col": Color(0.5, 0.4, 0.28), "scratches": 0.2, "fingers": 0.25},
 	"timber": {"scan": "timber", "by_uv2": true, "mean": Color(0.313, 0.265, 0.230), "tint": Color(0.62, 0.48, 0.34), "contrast": 1.2, "saturation": 0.8, "rough_lo": 0.45, "rough_hi": 1.0,
 		"bump": 1.3, "edge": 0.0, "dirt": 0.7, "specular": 0.35, "fingers": 0.3},
 	"iron_paint": {"scan": "iron", "mean": Color(0.37, 0.37, 0.38), "metallic": 0.3, "scale": 1.2, "tint": Color(0.10, 0.12, 0.11), "contrast": 1.2, "rough_lo": 0.4, "rough_hi": 0.9, "bump": 0.8, "edge": 0.0, "dirt": 0.7},
@@ -35,7 +35,7 @@ const SCANS := {
 }
 ## Cloth and leather (cloth.gdshader): colours, normals, the scan's mean colour, the colour wanted, tiles a metre, bump, wear, dust.
 const CLOTH := {
-	"shirt": ["linen", "linen", Color(0.291, 0.417, 0.62), Color(0.66, 0.62, 0.54), 4.0, 1.0, 0.2, 0.3], "trousers": ["linen", "wool", Color(0.291, 0.417, 0.62), Color(0.27, 0.24, 0.21), 6.0, 1.0, 0.3, 0.5],
+	"shirt": ["linen", "linen", Color(0.291, 0.417, 0.62), Color(0.60, 0.56, 0.48), 4.0, 1.9, 0.2, 0.3], "trousers": ["linen", "wool", Color(0.291, 0.417, 0.62), Color(0.27, 0.24, 0.21), 6.0, 1.0, 0.3, 0.5],
 	"waistcoat": ["linen", "wool", Color(0.291, 0.417, 0.62), Color(0.46, 0.16, 0.11), 7.0, 1.0, 0.25, 0.25], "cap": ["linen", "wool", Color(0.291, 0.417, 0.62), Color(0.34, 0.31, 0.27), 7.0, 1.2, 0.25, 0.3],
 	"tunic": ["linen", "wool", Color(0.291, 0.417, 0.62), Color(0.115, 0.15, 0.25), 6.0, 1.0, 0.25, 0.2], "slacks": ["linen", "wool", Color(0.291, 0.417, 0.62), Color(0.10, 0.12, 0.18), 6.0, 1.0, 0.25, 0.4],
 	"leather": ["leather", "leather", Color(0.08, 0.03, 0.012), Color(0.26, 0.17, 0.11), 4.0, 0.8, 0.4, 0.5], "black": ["leather", "leather", Color(0.08, 0.03, 0.012), Color(0.07, 0.065, 0.065), 4.0, 0.7, 0.3, 0.3],
@@ -100,7 +100,7 @@ static func cloth(n: String, tint := Color(0, 0, 0, 0)) -> ShaderMaterial:
 		var c: Array = CLOTH[n]
 		var leather: bool = c[0] == "leather"
 		own("cloth", {"t_col": "cloth_%s_col.jpg" % c[0], "t_nrm": "cloth_%s_nrm.jpg" % c[1], "t_clouds": "clouds.png", "mean": Vector3(c[2].r, c[2].g, c[2].b), "tint": tint if tint.a > 0.0 else c[3],
-			"tiles": c[4], "bump": c[5], "fade": c[6], "mud": c[7], "rough": 0.55 if leather else 0.95, "sheen": 0.0 if leather else 0.25}, key)
+			"tiles": c[4], "bump": c[5], "fade": c[6], "mud": c[7], "tweed": 0.75 if n in ["cap", "waistcoat", "trousers"] else 0.0, "rough": 0.55 if leather else 0.95, "sheen": 0.0 if leather else 0.25}, key)
 	return _made[key]
 
 
@@ -146,12 +146,40 @@ static func material_for(src: Material, tint := Color(0, 0, 0, 0)) -> Material:
 	if n == "hair":
 		return plain("hair", Color(0.10, 0.065, 0.04), 0.75)
 	if n == "eye":
-		return plain("eye", Color(0.42, 0.38, 0.34), 0.12)
+		return plain("eye", Color(0.42, 0.38, 0.34), 0.05)
 	if CLOTH.has(n):
 		return cloth(n, tint if n == "tunic" else Color(0, 0, 0, 0))
 	if KINDS.has(n):
 		return worn(n)
 	return null
+
+
+## A soft dark spot.
+static func smudge() -> Texture2D:
+	if not _made.has("smudge"):
+		var g := Gradient.new()
+		g.offsets = PackedFloat32Array([0.0, 0.35, 0.7, 1.0])
+		g.colors = PackedColorArray([Color(0, 0, 0, 0.88), Color(0, 0, 0, 0.55), Color(0, 0, 0, 0.14), Color(0, 0, 0, 0)])
+		var t := GradientTexture2D.new()
+		t.gradient = g
+		t.fill = GradientTexture2D.FILL_RADIAL
+		t.fill_from = Vector2(0.5, 0.5)
+		t.fill_to = Vector2(1.0, 0.5)
+		t.width = 128
+		t.height = 128
+		_made["smudge"] = t
+	return _made["smudge"]
+
+
+## The shade gathered where something meets the floor, w wide and d deep, just under its origin.
+static func contact(w: float, d: float, dark := 0.9) -> Decal:
+	var c := Decal.new()
+	c.texture_albedo = smudge()
+	c.size = Vector3(w, 0.30, d)
+	c.position = Vector3(0, -0.02, 0)
+	c.modulate = Color(1, 1, 1, dark)
+	c.normal_fade = 0.4
+	return c
 
 
 ## A model of this game, dressed.
