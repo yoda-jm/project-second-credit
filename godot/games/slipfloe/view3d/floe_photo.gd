@@ -11,7 +11,7 @@ const KINDS := {
 	"iron_blade": {"scan": "iron", "mean": Color(0.362, 0.362, 0.37), "metallic": 1.0, "scale": 1.2, "tint": Color(1.2, 1.2, 1.22), "contrast": 1.0, "rough_lo": 0.25, "rough_hi": 0.5, "bump": 0.4, "edge": 0.0, "dirt": 0.5},
 	"iron_tool": {"scan": "iron", "mean": Color(0.362, 0.362, 0.37), "metallic": 0.8, "scale": 1.5, "tint": Color(0.30, 0.25, 0.22), "contrast": 1.2, "rough_lo": 0.45, "rough_hi": 0.75, "bump": 0.8, "edge": 0.0, "dirt": 0.6},
 }
-const SHELLS := 14
+const SHELLS := 12
 ## how dull or bright each scan is taken
 const TINTS := {"scan_barrel": Color(0.85, 0.80, 0.76), "scan_stump": Color(0.62, 0.60, 0.60)}
 

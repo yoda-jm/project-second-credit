@@ -132,6 +132,9 @@ decisions below are settled unless the owner reopens them.
    autopilot plans through time (a beam search); diving turtles, a crocodile in the bays, fly and lady-frog bonuses.
 19. Game 17, **Slipfloe** (Pengo-like, `godot/games/slipfloe/`): a maze of ice generated per stage, sliding and
    shattering blocks, eggs, wall shakes, three gem blocks; the autopilot looks for blocks with mites in their lane.
+   Photographic look: a frozen lake; ice, snow, water and splinters share one map of the blocks (`shaders/lake.gdshaderinc`), `view3d/floe_photo.gd`,
+   `floe_shore.gd`, `tools/blender/slipfloe_{bodies,animals,lake,scans}.py` (the otter and crab need `ANIMALS_SRC`; `slipfloe_models.py` is the
+   old look). `--stage=N`, `--last=N` leaves N crabs.
 20. Game 18, **Fizzlings** (Bubble Bobble-like, `godot/games/fizzlings/`): one or two heroes (W/F joins), six
    toybox levels in `levels/*.fizz` (32 x 26 text grids), bubble chains, treats, hurry and the ghost, two autopilots.
 21. Game 19, **Relic Run** (Rick Dangerous-like, `godot/games/relic/`): flip-screen temple levels in
@@ -224,5 +227,5 @@ decisions below are settled unless the owner reopens them.
    The web build (`tools/build-web.sh`, `play/` on the site) downloads the games of `tools/web-games.txt` the same way;
    check new ones with `tools/test-web.sh <id>` before adding them. `--library-preview` fakes a channel for captures.
 42. **Photographic look** ([docs/photoreal.md](docs/photoreal.md)): Glimmerdeep, Bastion Coast, Brassflow, Crate Keeper, Relic Run, Lantern Links,
-   Tinplate Turbo, Whisker Alley, Frostpeak Games, Marble Drift, Nightbite and Prism Breaker are rebuilt with CC0 scans, baked wear masks and a shared material (`core/art/photo.gd`), with a close-up
+   Tinplate Turbo, Whisker Alley, Frostpeak Games, Marble Drift, Nightbite, Prism Breaker and Slipfloe are rebuilt with CC0 scans, baked wear masks and a shared material (`core/art/photo.gd`), with a close-up
    camera at the end of a level. Read that page before giving another game the look. Weakest so far: people and plants.

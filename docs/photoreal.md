@@ -1,7 +1,7 @@
 # The photographic look
 
-Eleven games are rebuilt this way: Glimmerdeep, Bastion Coast, Brassflow, Crate Keeper, Relic Run, Lantern Links, Tinplate Turbo,
-Whisker Alley, Frostpeak Games, Marble Drift, Nightbite and Prism Breaker. The rules, levels
+Thirteen games are rebuilt this way: Glimmerdeep, Bastion Coast, Brassflow, Crate Keeper, Relic Run, Lantern Links, Tinplate Turbo,
+Whisker Alley, Frostpeak Games, Marble Drift, Nightbite, Prism Breaker and Slipfloe. The rules, levels
 and controls did not change; only what you see did.
 
 ## How it is made
@@ -124,3 +124,11 @@ On the capture scene, `--from=N` saves only the end of a demo, `--jpg=1` writes 
   Normals and refraction are then exact. Guessed inner facets looked like amethyst or foil to three critics.
 - The shadow of a piece of glass is the piece itself, drawn again flattened along the sun's rays, tinted by the glass the light crossed.
 - When few things stand on a plain floor, work out their shadows in the floor's shader: they beat any shadow map on a wide view.
+- Clear ice is mostly what is behind it. Keep the ray that goes in smooth (almost the bare face, plus one large, slow bend): fine bumps
+  tear the picture of the far walls into patches that look painted. Clouds, bubbles and cracks belong inside, at a depth, not on the face.
+- A cloud texture for shaders should use its whole range evenly (sort the values: `tools/art_slipfloe_textures.py`). A dark, narrow one makes
+  every threshold miss, and the shader looks flat for no visible reason.
+- A downloaded animal is rarely straight: bring each slice of its body back to the middle, then mirror the good half (`even()` in
+  `tools/blender/slipfloe_animals.py`). A bent head gave a third ear and eyes that looked two ways.
+- Keep the belly off the leg bones when an animal sits up, and relax the weights a dozen times: folds and flaps go away.
+- For a close-up of a hero, let the code pick the seat of the camera: nothing in the way, and the sun behind it.

@@ -17,8 +17,8 @@ and Tetris Effect.
 > Status: thirty-five games are playable, in 3D with sound
 > and music, from **Glimmerdeep** (game 1) to **Four Torches** (game 35), all working titles. Download a build above, or run `tools/fetch-tools.sh`, then `.tools/bin/godot --path godot`.
 >
-> Twelve of them have a newer, photographic look made from scanned materials: **Glimmerdeep**, **Bastion Coast**, **Brassflow**, **Crate Keeper**, **Relic Run**,
-> **Lantern Links**, **Tinplate Turbo**, **Whisker Alley**, **Frostpeak Games**, **Marble Drift**, **Nightbite** and **Prism Breaker**.
+> Thirteen of them have a newer, photographic look made from scanned materials: **Glimmerdeep**, **Bastion Coast**, **Brassflow**, **Crate Keeper**, **Relic Run**,
+> **Lantern Links**, **Tinplate Turbo**, **Whisker Alley**, **Frostpeak Games**, **Marble Drift**, **Nightbite**, **Prism Breaker** and **Slipfloe**.
 >
 > The macOS build is not notarised: right-click the app and choose Open the first time.
 
@@ -45,7 +45,7 @@ Games 1 to 8 are the ladder that built the stack; games 9 onwards follow the cat
 | 14 | Qix (1981): **Inkstorm** | Territory claiming with flood fill, a relief shader rising as land is claimed |
 | 15 | Lemmings (1991): **Mossfolk** | Destructible pixel terrain as 3D rock, eight skills, recorded solutions |
 | 16 | Frogger (1981): **Hopline** | Lanes as functions of time (the autopilot plans through time), times of day |
-| 17 | Pengo (1982): **Slipfloe** | Sliding and shattering blocks, generated mazes |
+| 17 | Pengo (1982): **Slipfloe** | Sliding and shattering blocks of clear ice followed ray by ray, generated mazes, a furry otter |
 | 18 | Bubble Bobble (1986): **Fizzlings** | Bubble physics and chains, two-player co-op, caustics |
 | 19 | Rick Dangerous (1989): **Relic Run** | Flip-screen platforming with traps, pistol and dynamite, demo routes |
 | 20 | Chuckie Egg (1983): **Henhouse Heist** | Ladders, lifts, wandering hens and the goose, a graph-planning autopilot |

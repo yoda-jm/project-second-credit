@@ -175,9 +175,16 @@ Second Credit stands on the work of many people. Everything below is free and op
 ## Game 17 (Slipfloe, working title)
 
 - Inspired by *Pengo* (Coreland / Sega, 1982). None of its code, graphics, sounds or music (nor the classical piece
-  it used) are in this repo: the otter, the frost mites, the arena and the score are original.
-- Models are built by `tools/blender/slipfloe_models.py`; sound effects and both music loops are synthesised by
-  `tools/audio/slipfloe_sfx.py` and `slipfloe_music.py`.
+  it used) are in this repo: the look, the arena and the score are original.
+- The otter's body is from ["otter"](https://sketchfab.com/3d-models/c02c4565e0be460686895c314637d53f) by sneakyracc and the crab from
+  ["Dancing Crab - Uca Mjoebergi"](https://sketchfab.com/3d-models/280863886fee409ab3c8168f07caa89f) by ostapblendercg, both CC BY 4.0, straightened,
+  rigged, coloured and animated by us (`tools/blender/slipfloe_bodies.py`, `slipfloe_animals.py`).
+- The lamps are ["Rusty Kerosene Lamp"](https://sketchfab.com/3d-models/9b2f494cd0b542b49df065559d3c5be9) by SANKETPUSHKAR and
+  ["Kerosene lamp"](https://sketchfab.com/3d-models/65239475ac9f400293b9f2cff7cc7cee) by IlyaMaksimov, the sled is
+  ["Wooden Sled"](https://sketchfab.com/3d-models/d6e1788fac4145cea6c80a08f30958d1) by julialemke, all CC BY 4.0, thinned out and repacked.
+- Ice and snow surfaces come from ambientCG, the sky, the barrels, crate, stump and lifebuoy from Poly Haven (CC0 1.0); the full list is in
+  `godot/games/slipfloe/art/textures/README.md`. Blocks, snow and tools are built by `tools/blender/slipfloe_lake.py`; sound effects and both
+  music loops are synthesised by `tools/audio/slipfloe_sfx.py` and `slipfloe_music.py`.
 
 ## Game 18 (Fizzlings, working title)
 

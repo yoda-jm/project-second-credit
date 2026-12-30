@@ -168,7 +168,7 @@ void fragment() {
 		}
 		d = reflect(d, -m);
 		o = clamp(o, vec3(-HALF, 0.0, -HALF) + 0.0002, vec3(HALF, HIGH, HALF) - 0.0002);
-		if (max(left.r, max(left.g, left.b)) < 0.03) { break; }
+		if (max(left.r, max(left.g, left.b)) < 0.08) { break; }
 	}
 	col += left * (sky_col * 0.4 + sun_col * 0.05);
 	vec3 fl = wpos - org - vec3(0.0, 0.43, 0.0);

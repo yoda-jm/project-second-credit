@@ -1,5 +1,10 @@
 shader_type spatial;
 render_mode cull_back, specular_disabled;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+#define ART(c) pow(max(c, vec3(0.0)), vec3(0.4545))
+#else
+#define ART(c) (c)
+#endif
 // Fur: the same skinned body drawn again and again, each time a little further out, keeping only the strands that reach
 // that far (art/textures/strands.png). The strands lie along the body from nose to tail and down the legs, in locks; roots
 // sit in the shade of the others and tips catch the light. The coat's colours are the model's own vertex colours, their alpha how long the hair is there.
@@ -81,7 +86,8 @@ void fragment() {
 	// a soft sheen across the strands, the way hair shines
 	vec3 t = normalize(comb + vec3(1e-5));
 	NORMAL = normalize(NORMAL - t * 0.25 * shell);
-	EMISSION = ALBEDO * fill * (0.45 + 0.55 * shell) * (0.75 + 0.25 * on.y);
+	EMISSION = ART(ALBEDO * fill * (0.45 + 0.55 * shell) * (0.75 + 0.25 * on.y));
+	ALBEDO = ART(ALBEDO);
 }
 
 void light() {
