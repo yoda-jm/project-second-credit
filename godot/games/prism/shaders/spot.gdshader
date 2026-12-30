@@ -1,34 +1,63 @@
 shader_type spatial;
-// Prism Breaker: what a piece of glass does to the sunlight on the stone: a tinted shade with a hard edge, bright lines where
-// its faces gather the light, and a dark line where it touches. CC BY-SA 4.0.
-render_mode unshaded, blend_mix, depth_draw_never, shadows_disabled;
+// Prism Breaker: what a piece of glass does to the sunlight on the stone. The piece itself is drawn again, flattened along the
+// sun's rays onto the stone (view3d/prism_chips.gd), so the outline is its own; the light it lets by depends on how much
+// glass it crossed and on how the faces turn it. CC BY-SA 4.0.
+render_mode unshaded, blend_mix, depth_draw_never, shadows_disabled, cull_disabled;
 #include "res://games/prism/shaders/bench.gdshaderinc"
+uniform vec4 planes[7];
+uniform int plane_n = 7;
+uniform vec4 balls[4];
+uniform int ball_n = 4;
 varying vec3 wpos;
+varying vec3 lpos;
 varying flat vec4 tint;
-varying flat float high;
+varying flat vec3 ray;                // the way the light goes, seen from the piece
+varying flat float size;
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	lpos = VERTEX;
 	tint = INSTANCE_CUSTOM;
-	high = MODEL_MATRIX[1].y - 1.0;
+	vec3 a = vec3(MODEL_MATRIX[0].x, MODEL_MATRIX[1].x, MODEL_MATRIX[2].x);
+	vec3 b = vec3(MODEL_MATRIX[0].z, MODEL_MATRIX[1].z, MODEL_MATRIX[2].z);
+	ray = normalize(cross(a, b));         // the one direction that the flattening makes nothing of
+	size = length(a - ray * dot(a, ray));
 }
-void fragment() {
-	vec2 p = UV * 2.0 - 1.0;
-	float r = 0.0;                                    // a cornered outline
-	for (int i = 0; i < 6; i++) {
-		float a = float(i) * 1.047 + sin(tint.a * 50.0 + float(i) * 3.3) * 0.45;
-		float k = dot(p, vec2(cos(a), sin(a))) / (0.58 + 0.22 * sin(tint.a * 90.0 + float(i) * 5.7));
-		r = max(r, k);
+
+// How far to the skin from p along d, and which way that skin looks.
+float skin(vec3 p, vec3 d, out vec3 n) {
+	float t = 1e3;
+	n = d;
+	for (int i = 0; i < plane_n; i++) {
+		float den = dot(planes[i].xyz, d);
+		if (den > 1e-3) {
+			float k = (planes[i].w - dot(planes[i].xyz, p)) / den;
+			if (k < t) { t = k; n = planes[i].xyz; }
+		}
 	}
-	float soft = 0.08 + 0.5 * clamp(high, 0.0, 1.0);
-	float in_it = 1.0 - smoothstep(1.0 - soft, 1.0 + soft * 0.5, r);
-	// one place where its faces gather the light, drawn out along the sun, off the middle
-	vec2 q = p - vec2(sin(tint.a * 31.0), cos(tint.a * 17.0)) * 0.3;
-	float turn = tint.a * 6.0;
-	q = vec2(q.x * cos(turn) + q.y * sin(turn), q.y * cos(turn) - q.x * sin(turn));
-	float hot = exp(-q.x * q.x * 9.0 - pow(q.y + q.x * q.x * 0.5, 2.0) * 160.0) * 2.4 + exp(-dot(q, q) * 5.0) * 0.35;
-	float rim = smoothstep(0.35, 1.0, r);
+	for (int i = 0; i < ball_n; i++) {
+		vec3 c = balls[i].xyz - p;
+		float h = dot(c, d);
+		float disc = h * h - dot(c, c) + balls[i].w * balls[i].w;
+		if (h > 0.0 && disc > 0.0) {
+			float k = h - sqrt(disc);
+			if (k > -0.02 && k < t) { t = k; n = (c - d * k) / balls[i].w; }
+		}
+	}
+	return max(t, 0.0);
+}
+
+void fragment() {
+	vec3 n0;
+	vec3 n1;
+	float len = skin(lpos, ray, n0) + skin(lpos, -ray, n1);
+	float low = clamp(dot(n0, ray), 0.0, 1.0);
+	float high = clamp(dot(n1, -ray), 0.0, 1.0);
+	float pass_by = low * high;                                   // faces that meet the light squarely let it by
+	float lens = smoothstep(0.06, 0.0, abs(low - high)) * smoothstep(0.45, 0.8, pass_by);       // two that are parallel do not turn it
+	float lane = texture(t_detail, lpos.xz * 0.45 + lpos.y * 0.3 + tint.a).b;
+	float thread = exp(-pow((lane - 0.5) / 0.035, 2.0)) * smoothstep(0.1, 0.4, len) * 1.5;
 	vec3 lit = sun_col * sun_dir.y * window(wpos) * through(wpos);
-	vec3 c = stone(wpos.xz) * (sky_col * 0.75 + lit * pow(max(tint.rgb, vec3(0.01)), vec3(0.35 + 0.4 * rim)) * (mix(0.55, 0.22, rim) + hot * (1.0 - rim)));
+	vec3 c = stone(wpos.xz) * (sky_col * 0.7 + lit * pow(max(tint.rgb, vec3(0.01)), vec3(0.25 + len * (0.5 + size))) * (0.12 + 0.55 * pass_by + 0.35 * lens + thread));
 	ALBEDO = OUT(c);
-	ALPHA = in_it * 0.95;
+	ALPHA = smoothstep(0.0, 0.16, len) * 0.96;
 }

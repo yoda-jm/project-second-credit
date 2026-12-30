@@ -17,8 +17,8 @@ and Tetris Effect.
 > Status: thirty-five games are playable, in 3D with sound
 > and music, from **Glimmerdeep** (game 1) to **Four Torches** (game 35), all working titles. Download a build above, or run `tools/fetch-tools.sh`, then `.tools/bin/godot --path godot`.
 >
-> Eleven of them have a newer, photographic look made from scanned materials: **Glimmerdeep**, **Bastion Coast**, **Brassflow**, **Crate Keeper**, **Relic Run**,
-> **Lantern Links**, **Tinplate Turbo**, **Whisker Alley**, **Frostpeak Games**, **Marble Drift** and **Nightbite**.
+> Twelve of them have a newer, photographic look made from scanned materials: **Glimmerdeep**, **Bastion Coast**, **Brassflow**, **Crate Keeper**, **Relic Run**,
+> **Lantern Links**, **Tinplate Turbo**, **Whisker Alley**, **Frostpeak Games**, **Marble Drift**, **Nightbite** and **Prism Breaker**.
 >
 > The macOS build is not notarised: right-click the app and choose Open the first time.
 
@@ -41,7 +41,7 @@ Games 1 to 8 are the ladder that built the stack; games 9 onwards follow the cat
 | 10 | Lode Runner (1983): **Ingot Run** | Digging, guard hunting by shortest path, the free remakes' level format |
 | 11 | Sokoban (1982): **Crate Keeper** | Puzzle solver for our levels, undo/redo, the standard .xsb format |
 | 12 | Pac-Man (1980): **Nightbite** | Maze chase with four spirit temperaments, on a real neon sign: glass tubes on a brick wall, bulbs that go out as they are eaten |
-| 13 | Arkanoid (1986): **Prism Breaker** | Ball physics, capsules, a 3D neon arena; LBreakout2 level sets |
+| 13 | Arkanoid (1986): **Prism Breaker** | Ball physics, capsules, glass followed ray by ray; LBreakout2 level sets |
 | 14 | Qix (1981): **Inkstorm** | Territory claiming with flood fill, a relief shader rising as land is claimed |
 | 15 | Lemmings (1991): **Mossfolk** | Destructible pixel terrain as 3D rock, eight skills, recorded solutions |
 | 16 | Frogger (1981): **Hopline** | Lanes as functions of time (the autopilot plans through time), times of day |

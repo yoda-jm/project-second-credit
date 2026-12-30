@@ -1,7 +1,7 @@
 # The photographic look
 
 Eleven games are rebuilt this way: Glimmerdeep, Bastion Coast, Brassflow, Crate Keeper, Relic Run, Lantern Links, Tinplate Turbo,
-Whisker Alley, Frostpeak Games, Marble Drift and Nightbite. The rules, levels
+Whisker Alley, Frostpeak Games, Marble Drift, Nightbite and Prism Breaker. The rules, levels
 and controls did not change; only what you see did.
 
 ## How it is made
@@ -117,3 +117,9 @@ On the capture scene, `--from=N` saves only the end of a demo, `--jpg=1` writes 
 - Keep the reflection of the surroundings very blurred on painted metal. Bright windows broken up by a bump map look like peeling paint.
 - What glows needs something inside it to look at: a wound filament on two posts, worked out in the shader, did more for the hero
   than all changes to its glass.
+- Glass that is a simple shape can be traced for real in its shader. Prism Breaker writes its bricks on a small map that glass, brass, stone and
+  ball all read (`prism/shaders/bench.gdshaderinc`), so each shows the others where they are.
+- Broken glass: describe each piece by a few planes and balls (the hollows), build the mesh from them and give the same numbers to the shader.
+  Normals and refraction are then exact. Guessed inner facets looked like amethyst or foil to three critics.
+- The shadow of a piece of glass is the piece itself, drawn again flattened along the sun's rays, tinted by the glass the light crossed.
+- When few things stand on a plain floor, work out their shadows in the floor's shader: they beat any shadow map on a wide view.

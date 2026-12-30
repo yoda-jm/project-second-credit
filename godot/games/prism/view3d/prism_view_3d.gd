@@ -118,7 +118,7 @@ func _ready() -> void:
 	_map_tex = ImageTexture.create_from_image(_map)
 	_chips = PrismChips.new()
 	_shared.append_array(_chips.glass)
-	_shared.append(_chips.light)
+	_shared.append_array(_chips.light)
 	add_child(_chips)
 	for k in PrismPhoto.GLASS:
 		if k in "SG":

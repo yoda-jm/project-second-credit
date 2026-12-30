@@ -12,7 +12,7 @@ var rate := 1.0
 var sun := Vector3(-0.4, 0.55, -0.7)
 var beads: Array[Vector3] = []       ## balls that push them about
 var glass: Array[ShaderMaterial] = []      ## one a shape: each knows its own
-var light: ShaderMaterial
+var light: Array[ShaderMaterial] = []
 var _mm: Array[MultiMesh] = []
 var _spots: Array[MultiMesh] = []
 var _bits: Array = []                ## per shape: Array of {p, v, q (turn), w (spin), s, life, floor}
@@ -33,19 +33,20 @@ func _init() -> void:
 		m.set_shader_parameter("planes", planes)
 		m.set_shader_parameter("balls", balls)
 		glass.append(m)
-	light = PrismPhoto.shader("spot")
+		var l := PrismPhoto.shader("spot")
+		for k2 in ["plane_n", "ball_n", "planes", "balls"]:
+			l.set_shader_parameter(k2, m.get_shader_parameter(k2))
+		light.append(l)
 
 
 func _ready() -> void:
 	_rng.seed = 11
-	var flat := PlaneMesh.new()
-	flat.size = Vector2(1, 1)
 	for k in SHAPES:
 		var n: Node3D = (load(M % k) as PackedScene).instantiate()
 		var mesh: Mesh = (n.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
 		_far.append(_outmost(mesh))
 		_mm.append(_many(mesh, glass[k]))
-		_spots.append(_many(flat, light))
+		_spots.append(_many(mesh, light[k]))
 		n.free()
 		var a: Array[Dictionary] = []
 		a.resize(MOST)
@@ -187,5 +188,5 @@ func _process(delta: float) -> void:
 			_mm[k].set_instance_transform(i, Transform3D(basis.scaled(Vector3.ONE * size), p))
 			var on := p.z < 8.6 and p.y < 2.5
 			var foot := p - sun * (p.y / sun.y)
-			var turn := Basis(Vector3.UP, atan2(sun.x, sun.z)) * Basis.from_scale(Vector3(size * 1.0, 1.0 + minf(p.y, 1.0), size * (0.9 + 0.3 / sun.y)))
-			_spots[k].set_instance_transform(i, Transform3D(turn, Vector3(foot.x, 0.004 + 0.0004 * (i % 9), foot.z)) if on and absf(foot.x) < 6.4 else HIDDEN)
+			var press := Basis(Vector3(1, 0, 0), Vector3(-sun.x / sun.y, 0, -sun.z / sun.y), Vector3(0, 0, 1))      # flat on the stone, along the sun
+			_spots[k].set_instance_transform(i, Transform3D(press * basis.scaled(Vector3.ONE * size), Vector3(foot.x, 0.004 + 0.0004 * (i % 9), foot.z)) if on and absf(foot.x) < 6.4 else HIDDEN)

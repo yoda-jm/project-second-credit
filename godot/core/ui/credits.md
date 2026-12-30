@@ -144,8 +144,10 @@ Second Credit stands on the work of many people. Everything below is free and op
 - Inspired by *Arkanoid* (Taito, 1986). None of its code, graphics, sounds, music or rounds are in this repo: our
   walls, capsules, drones and sounds are original. The game can also read level sets written for the free game
   LBreakout2 (layout only), from the player's own files, locally.
-- The bricks, paddle, frame, drones and backdrop are built by `tools/blender/prism_models.py`; sound effects and the
-  theme are synthesised by `tools/audio/prism_sfx.py` and `prism_music.py`.
+- The glass, paddle, tray, spinning tops and capsules are built by `tools/blender/prism_bench.py`; the marble comes from ambientCG, the
+  wood of the bench and tray, the workshop and the tools on the bench from Poly Haven (all CC0 1.0), prepared by
+  `tools/art_prism_textures.py` and `tools/blender/prism_scans.py`; the full list is in `godot/games/prism/art/textures/README.md`. Sound
+  effects and the theme are synthesised by `tools/audio/prism_sfx.py` and `prism_music.py`.
 
 ## Game 14 (Inkstorm, working title)
 

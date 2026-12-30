@@ -27,7 +27,7 @@ uniform int ball_n = 4;
 vec3 world(vec3 d) { return ax * d.x + ay * d.y + az * d.z; }
 vec3 out_there(vec3 p, vec3 r) {
 	if (r.y < -0.03) { return floor_at(p + r * (max(p.y, 0.0) / -r.y)); }
-	return env(r, 0.5) + sun_col * smoothstep(0.975, 0.995, dot(r, sun_dir)) * 8.0 * window(p);
+	return env(r, 0.5) + sun_col * smoothstep(0.9955, 0.998, dot(r, sun_dir)) * 5.0 * window(p);
 }
 void fragment() {
 	vec3 v = normalize(wpos - CAMERA_POSITION_WORLD);
@@ -94,7 +94,7 @@ void fragment() {
 		if (max(left.r, max(left.g, left.b)) < 0.03) { break; }
 	}
 	col += left * (sky_col * 0.6 + sun_col * lit * 0.12);
-	col += sun_col * lit * (pow(max(dot(r, sun_dir), 0.0), 400.0) * 9.0 + pow(max(dot(r, sun_dir), 0.0), 40.0) * 0.06);
+	col += sun_col * lit * (pow(max(dot(r, sun_dir), 0.0), 1500.0) * 6.0 + pow(max(dot(r, sun_dir), 0.0), 40.0) * 0.03);
 	col += (sky_col * 0.5 + sun_col * lit * 0.35) * arris * 0.45 * smoothstep(0.45, 0.8, texture(t_detail, lpos.xz * 1.7 + lpos.y + tint.a).b);
 	ALBEDO = OUT(col);
 }

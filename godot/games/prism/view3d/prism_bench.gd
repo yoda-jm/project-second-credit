@@ -11,7 +11,7 @@ const THINGS := [
 	["set_lens", Vector2(-15.4, 1.0), 40.0, "flat"], ["set_mallet", Vector2(16.4, 1.6), 25.0, "flat"],
 ]
 ## glass on the bench: column and row on the field's own grid, colour
-const SPARES := [[-6, 9, "a"], [-6, 10, "b"], [-6, 11, "c"], [-5, 10, "e"], [-5, 11, "d"], [-8, 27, "f"], [19, 11, "e"], [19, 12, "f"], [20, 12, "d"], [19, 13, "a"]]
+const SPARES := [[-6, 4, "a"], [-6, 5, "b"], [-6, 6, "c"], [-5, 5, "e"], [-5, 6, "d"], [-8, 27, "f"], [19, 11, "e"], [19, 12, "f"], [20, 12, "d"], [19, 13, "a"]]
 
 
 static func build(root: Node3D) -> void:

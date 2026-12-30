@@ -20,7 +20,7 @@ void fragment() {
 	float wide = texture(t_detail, q * vec2(0.03, 0.7) + 0.3).b - 0.5;
 	float stain = texture(t_detail, q * 0.16 + 0.1).b;
 	vec3 metal = mix(vec3(0.52, 0.36, 0.155), vec3(0.36, 0.235, 0.10), smoothstep(0.5, 0.9, stain) * 0.6);
-	metal *= 1.0 + fine * 0.5 + wide * 0.2;
+	metal *= 1.0 + fine * 1.1 + wide * 0.2;
 	float joint = smoothstep(-0.01, 0.05, wpos.y);                            // old polish in the corner
 	metal *= mix(0.4, 1.0, joint);
 	vec3 o = wpos + n * 0.004;
