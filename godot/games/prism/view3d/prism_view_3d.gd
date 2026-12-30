@@ -145,6 +145,7 @@ func _ready() -> void:
 	for m in _shared:
 		m.set_shader_parameter("t_map", _map_tex)
 		m.set_shader_parameter("t_glow", _glow_tex)
+	_warm()
 	game.stage_started.connect(_on_stage)
 	if game.engine:
 		_on_stage(game.engine)
@@ -574,6 +575,64 @@ func _update_bolts(e: PrismEngine) -> void:
 	_floor.set_shader_parameter("beams", beams)
 
 
+func _make_capsule(kind: String) -> Node3D:
+	var n := Node3D.new()
+	var cell := _scene("capsule")
+	cell.name = "turning"
+	n.add_child(cell)
+	var col: Color = CAPSULES[kind][1]
+	var tint := Vector3(col.srgb_to_linear().r, col.srgb_to_linear().g, col.srgb_to_linear().b)
+	for mi in cell.find_children("*", "MeshInstance3D", true, false):
+		for s in (mi as MeshInstance3D).mesh.get_surface_count():
+			var part: String = (mi as MeshInstance3D).mesh.surface_get_material(s).resource_name
+			if part in ["cell", "glow_a"]:
+				var m := PrismLook.shader("light")
+				m.set_shader_parameter("col", tint)
+				m.set_shader_parameter("power", 0.9 if part == "cell" else 2.6)
+				(mi as MeshInstance3D).set_surface_override_material(s, m)
+	var letter := Label3D.new()                       # what it brings, in light over it
+	letter.text = CAPSULES[kind][0]
+	letter.font = load("res://core/fonts/kenney_future.ttf")
+	letter.font_size = 96
+	letter.outline_size = 26
+	letter.outline_modulate = Color(0.0, 0.01, 0.03, 0.9)
+	letter.pixel_size = 0.0062
+	letter.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	letter.no_depth_test = true
+	letter.position = Vector3(0, 0.45, -0.42)
+	n.add_child(letter)
+	var q := QuadMesh.new()
+	q.size = Vector2(1.7, 1.7)
+	var h := _put(q, PrismLook.shader("halo"), Vector3.ZERO, n)
+	(h.material_override as ShaderMaterial).set_shader_parameter("col", tint)
+	(h.material_override as ShaderMaterial).set_shader_parameter("power", 0.4)
+	return n
+
+
+func _make_drone(kind: int) -> Node3D:
+	var n := _scene("drone_%d" % kind)
+	n.scale = Vector3.ONE * 1.3
+	var q := QuadMesh.new()
+	q.size = Vector2(1.7, 1.7)
+	var h := _put(q, PrismLook.shader("halo"), Vector3(0, 0.33, 0), n)
+	(h.material_override as ShaderMaterial).set_shader_parameter("col", PrismLook.LIGHTS[["glow_r", "glow_o", "glow_v"][kind]])
+	(h.material_override as ShaderMaterial).set_shader_parameter("power", 0.55)
+	return n
+
+
+## Everything that only turns up later is made once and drawn while the loading screen is up, too small to be seen, so that the
+## game does not stop when the first of it comes.
+func _warm() -> void:
+	var all := Node3D.new()
+	all.scale = Vector3.ONE * 0.001
+	add_child(all)
+	for kind in CAPSULES:
+		all.add_child(_make_capsule(kind))
+	for k in 3:
+		all.add_child(_make_drone(k))
+	get_tree().create_timer(0.5).timeout.connect(func(): all.visible = false)
+
+
 func _update_capsules(delta: float, e: PrismEngine) -> void:
 	var kinds: Array = e.capsules.map(func(c): return c["kind"])
 	while _capsules.size() > kinds.size():
@@ -583,36 +642,7 @@ func _update_capsules(delta: float, e: PrismEngine) -> void:
 			_capsules[i].queue_free()
 			_capsules.remove_at(i)
 		if i >= _capsules.size() or _capsules[i].get_meta("kind") != kinds[i]:
-			var n := Node3D.new()
-			var cell := _scene("capsule")
-			cell.name = "turning"
-			n.add_child(cell)
-			var col: Color = CAPSULES[kinds[i]][1]
-			var tint := Vector3(col.srgb_to_linear().r, col.srgb_to_linear().g, col.srgb_to_linear().b)
-			for mi in cell.find_children("*", "MeshInstance3D", true, false):
-				for s in (mi as MeshInstance3D).mesh.get_surface_count():
-					var part: String = (mi as MeshInstance3D).mesh.surface_get_material(s).resource_name
-					if part in ["cell", "glow_a"]:
-						var m := PrismLook.shader("light")
-						m.set_shader_parameter("col", tint)
-						m.set_shader_parameter("power", 0.9 if part == "cell" else 2.6)
-						(mi as MeshInstance3D).set_surface_override_material(s, m)
-			var letter := Label3D.new()                       # what it brings, in light over it
-			letter.text = CAPSULES[kinds[i]][0]
-			letter.font = load("res://core/fonts/kenney_future.ttf")
-			letter.font_size = 96
-			letter.outline_size = 26
-			letter.outline_modulate = Color(0.0, 0.01, 0.03, 0.9)
-			letter.pixel_size = 0.0062
-			letter.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-			letter.no_depth_test = true
-			letter.position = Vector3(0, 0.45, -0.42)
-			n.add_child(letter)
-			var q := QuadMesh.new()
-			q.size = Vector2(1.7, 1.7)
-			var h := _put(q, PrismLook.shader("halo"), Vector3.ZERO, n)
-			(h.material_override as ShaderMaterial).set_shader_parameter("col", tint)
-			(h.material_override as ShaderMaterial).set_shader_parameter("power", 0.4)
+			var n := _make_capsule(kinds[i])
 			n.set_meta("kind", kinds[i])
 			_board.add_child(n)
 			_capsules.insert(i, n)
@@ -626,13 +656,7 @@ func _update_drones(delta: float, e: PrismEngine) -> void:
 		var id: int = dr["id"]
 		alive[id] = true
 		if not _drones.has(id):
-			var n := _scene("drone_%d" % dr["kind"])
-			n.scale = Vector3.ONE * 1.3
-			var q := QuadMesh.new()
-			q.size = Vector2(1.7, 1.7)
-			var h := _put(q, PrismLook.shader("halo"), Vector3(0, 0.33, 0), n)
-			(h.material_override as ShaderMaterial).set_shader_parameter("col", PrismLook.LIGHTS[["glow_r", "glow_o", "glow_v"][dr["kind"]]])
-			(h.material_override as ShaderMaterial).set_shader_parameter("power", 0.55)
+			var n := _make_drone(dr["kind"])
 			_board.add_child(n)
 			_drones[id] = n
 		var n: Node3D = _drones[id]
