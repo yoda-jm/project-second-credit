@@ -61,13 +61,14 @@ func _many(mesh: String, places: Array, hidden := false) -> MultiMeshInstance3D:
 
 
 func _wall() -> void:
-	var mi := MeshInstance3D.new()
-	var q := QuadMesh.new()
-	q.size = Vector2(level.w + 2.0, level.h + 0.6)
-	mi.mesh = q
-	mi.position = Vector3(level.w * 0.5 - 0.5, -level.h * 0.5 + 0.7, BACK)
-	mi.material_override = IngotPhoto.plaster()
-	add_child(mi)
+	var q := QuadMesh.new()          # in parts, each with the lamps near it (see IngotWalls)
+	q.size = Vector2((level.w + 2.0) / 5, (level.h + 0.6) / 3)
+	for i in 15:
+		var mi := MeshInstance3D.new()
+		mi.mesh = q
+		mi.position = Vector3(level.w * 0.5 - 0.5 + (i % 5 - 2) * q.size.x, -level.h * 0.5 + 0.7 + (floorf(i / 5.0) - 1.0) * q.size.y, BACK)
+		mi.material_override = IngotPhoto.plaster()
+		add_child(mi)
 	# the roof's low wall at the back, its coping
 	for part in [[0.62, 0.0, 0.20], [0.09, 0.355, 0.32]]:
 		var w := MeshInstance3D.new()
