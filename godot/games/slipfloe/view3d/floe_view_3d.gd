@@ -329,7 +329,7 @@ func _on_event(kind: String, d: Dictionary) -> void:
 		"crush":
 			_last = cell(d["pos"])
 			_powder(_last + Vector3(0, 0.2, 0), 16, 2.6, 0.8)
-			_chips.shatter(_last, Vector3.ZERO, 10, 0.8, 0.3)
+			_chips.shatter(_last + Vector3(0, 0.95, 0), Vector3.ZERO, 14, 0.8, 0.12)
 			_cam_shake = 0.2
 		"stomp":
 			_last = cell(d["pos"])
@@ -382,7 +382,7 @@ func _process(delta: float) -> void:
 	var feet := PackedVector4Array()
 	var along := Vector3(sin(_otter.rotation.y), 0, cos(_otter.rotation.y)) * 0.22
 	for p: Vector3 in [_otter.position - along * 0.6, _otter.position - along * 2.3]:
-		feet.append(Vector4(p.x, p.z, 0.20, 1.0))
+		feet.append(Vector4(p.x, p.z, 0.16, 1.0))
 	for v in _mites.values():
 		if feet.size() < 8:
 			feet.append(Vector4(v["node"].position.x, v["node"].position.z, 0.30, 1.0))

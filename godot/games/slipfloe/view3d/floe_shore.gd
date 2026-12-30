@@ -158,6 +158,7 @@ static func _open_water(root: Node3D, water: ShaderMaterial, ice: ShaderMaterial
 		b.rotation.y = p.x * 0.31
 		b.set_instance_shader_parameter("seed", absf(p.z) * 0.13)
 		b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	water.set_shader_parameter("adrift", PackedVector4Array([Vector4(-12.6, -2.75, 12.6 * 0.31, 1), Vector4(-10.9, -4.1, 10.9 * 0.31, 1)]))
 	var st := SurfaceTool.new()                         # the cut edge of the ice
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for c in HOLE:

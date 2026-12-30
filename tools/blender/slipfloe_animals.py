@@ -21,7 +21,7 @@ V = Vector
 OTTER = {
     "root_len": 0.09, "cog": V((0, 0.43, 0.25)), "rump": V((0, 0.60, 0.215)), "mid": V((0, 0.28, 0.235)), "withers": V((0, 0.12, 0.275)),
     "skull": V((0, -0.03, 0.40)), "snout": V((0, -0.16, 0.405)), "jaw": V((0, -0.06, 0.375)), "chin": V((0, -0.14, 0.36)),
-    "ear0": V((0.07, -0.02, 0.45)), "ear1": V((0.08, -0.02, 0.475)), "eye": V((0.0400, -0.1035, 0.4265)),
+    "ear0": V((0.07, -0.02, 0.45)), "ear1": V((0.08, -0.02, 0.475)), "eye": V((0.0390, -0.1025, 0.4265)),
     "scap": V((0.055, 0.17, 0.27)), "shoulder": V((0.08, 0.14, 0.19)), "elbow": V((0.085, 0.205, 0.125)), "wrist": V((0.078, 0.18, 0.032)), "ftoe": V((0.078, 0.12, 0.008)),
     "hip": V((0.085, 0.50, 0.22)), "knee": V((0.10, 0.43, 0.135)), "hock": V((0.092, 0.575, 0.092)), "ankle": V((0.09, 0.56, 0.026)), "btoe": V((0.09, 0.485, 0.008)),
     "tail": [V((0, y, z)) for y, z in ((0.62, 0.205), (0.70, 0.172), (0.78, 0.168), (0.86, 0.182), (0.93, 0.202), (0.985, 0.222))],
@@ -61,13 +61,13 @@ def build_otter():
     even(skin)
     for v in skin.data.vertices:                               # a river otter's ears are small and lie low
         s = 1 if v.co.x > 0 else -1
-        at = V((0.066 * s, -0.026, 0.462))
+        at = V((0.066 * s, -0.020, 0.452))
         w = ss(v.co.z, 0.462, 0.476) * ss(abs(v.co.x), 0.030, 0.044) * ss(v.co.y, -0.09, -0.06)
         if w:
-            v.co = v.co.lerp(at + (v.co - at) * 0.40, w)
+            v.co = v.co.lerp(at + (v.co - at) * 0.30, w)
         c = v.co                                                # a broad flat head, a wide muzzle
         k = ss(-c.y, -0.02, 0.05) * ss(c.z, 0.33, 0.37)
-        v.co = V((c.x * (1 + 0.10 * k + 0.16 * ss(-c.y, 0.10, 0.15) * k), c.y, c.z - 0.10 * k * max(c.z - 0.43, 0)))
+        v.co = V((c.x * (1 + 0.10 * k + 0.16 * ss(-c.y, 0.10, 0.15) * k), c.y, c.z - k * (0.10 * max(c.z - 0.43, 0) + 0.55 * max(abs(c.x) - 0.030, 0) * ss(c.z, 0.425, 0.455))))
     for name, toe, y0, y1 in (("wrist", "ftoe", 0.09, 0.25), ("ankle", "btoe", 0.45, 0.60)):      # where its paws really are
         paw = [v.co for v in skin.data.vertices if v.co.z < 0.03 and v.co.x > 0 and y0 < v.co.y < y1]
         x, front = sum(c.x for c in paw) / len(paw), min(c.y for c in paw)
@@ -92,7 +92,7 @@ def build_otter():
         l *= mix((1,), (0.15,), ss(c.z, 0.03, 0.015))[0]
         l *= mix((1,), (0.35,), ss(c.z, 0.445, 0.460) * ss(abs(c.x), 0.035, 0.05))[0]                 # its ears
         e = min((c - V((eye.x * s, eye.y, eye.z))).length for s in (-1, 1))
-        return l * ss(e, 0.014, 0.025) * ss((c - nose - V((0, 0.012, 0))).length, 0.017, 0.028)
+        return l * ss(e, 0.017, 0.030) * ss((c - nose - V((0, 0.012, 0))).length, 0.017, 0.028)
 
     def colour(c, n):
         back, belly, pale = (0.078, 0.052, 0.037), (0.19, 0.145, 0.112), (0.46, 0.39, 0.31)
@@ -103,7 +103,7 @@ def build_otter():
         o = mix(o, (0.050, 0.036, 0.029), ss(c.z, 0.08, 0.03) * 0.9)
         wet = 0.93 + 0.12 * S(c.y * 41 + c.x * 23) * S(c.z * 57 + c.x * 31)
         e = min((c - V((eye.x * s, eye.y, eye.z))).length for s in (-1, 1))
-        o = mix((0.035, 0.022, 0.016), o, ss(e, 0.013, 0.023))
+        o = mix((0.035, 0.022, 0.016), o, ss(e, 0.013, 0.022))
         return (*(a * wet for a in o), length(c, n))
 
     K.paint_vc(skin, colour, fur_m)
@@ -112,10 +112,10 @@ def build_otter():
     for s, side in ((1, "L"), (-1, "R")):
         look = (0.62 * s, -1, 0.18)
         c = V((eye.x * s, eye.y, eye.z))
-        parts.append(W.eyeball(c, 0.0142, look, "eye_" + side, (0.055, 0.028, 0.012), 0.8, white=(0.05, 0.03, 0.02), iris_r=1.0))
-        parts.append(W.closed_eye(c, 0.0132, look, (0.09, 0.055, 0.035)))
+        parts.append(W.eyeball(c, 0.0130, look, "eye_" + side, (0.055, 0.028, 0.012), 0.8, white=(0.05, 0.03, 0.02), iris_r=1.0))
+        parts.append(W.closed_eye(c, 0.0121, look, (0.09, 0.055, 0.035)))
         for low, cov in ((False, 34), (True, 36)):
-            parts.append(W.lid(c, 0.0147, look, "head", skin_m, cov, tilt=14 * s, lower=low, colour=(0.03, 0.02, 0.016), back=90))
+            parts.append(W.lid(c, 0.0136, look, "head", skin_m, cov, tilt=14 * s, lower=low, colour=(0.03, 0.02, 0.016), back=90))
         for row in range(4):                                   # thick whiskers
             for j in range(4):
                 o, _ = K.surface(skin, (0.016 * s + 0.0035 * j * s, -1, 0.385 + 0.006 * row), (0, 1, 0))
@@ -143,7 +143,12 @@ def build_otter():
     for b in ("head", "neck"):
         ex[b] = lambda co: co.y > 0.16
     ex["pelvis"] = lambda co: co.y < 0.3
-    K.skin(skin, rig, smooth_iter=4, exclude=ex)
+    for b, was in list(ex.items()):                             # the belly goes with the back, not with the forelegs
+        if b[:-1] in ("shoulder_f", "upper_f", "lower_f", "paw_f", "ik_f"):
+            ex[b] = lambda co, was=was: was(co) or co.y > 0.235 or (abs(co.x) < 0.028 and co.z > 0.055) or (co.y > 0.20 and co.z > 0.11) or co.z > 0.27
+        elif b[:-1] in ("upper_b", "lower_b", "foot_b"):
+            ex[b] = lambda co, was=was: was(co) or (abs(co.x) < 0.03 and co.z > 0.08)
+    K.skin(skin, rig, smooth_iter=12, exclude=ex)
     W.jaw_weights(skin, lambda c: ss(c.z, 0.382, 0.374) * ss(-c.y, 0.05, 0.10))
     otter_actions(rig, P)
     body = K.assemble("otter", skin, rig, parts)
@@ -207,14 +212,14 @@ def otter_actions(rig, P):
 
     def sit(t):                                                # up on its haunches, forepaws at its chest, looking round
         br = S(TAU * 3 * t)
-        p = W.seat({}, P, -52, (0.50, 0.14))
+        p = W.seat({}, P, -54, (0.50, 0.165))
         p["ik"] = {"fL": 0.0, "fR": 0.0}
         p["@body"] = tuple(V(p["@body"]) + V((0, 0, 0.004 * br)))
         p["spine1"], p["spine2"] = (10 + 1.0 * br, 0, 4 * S(TAU * t)), (10 + 1.5 * br, 0, 0)
         look = S(TAU * t)
         p["neck"], p["head"] = (20, 0, 14 * look), (22 + 5 * S(TAU * 2 * t), 9 * S(TAU * t + 0.7), 20 * look)
         for s, sx in (("L", 1), ("R", -1)):
-            q.plant(p, "b" + s, fwd=-0.03, side=0.02 * sx)
+            q.plant(p, "b" + s, fwd=-0.05, side=0.012 * sx)
             rub = S(TAU * 6 * t + (0 if s == "L" else math.pi)) * (0.5 + 0.5 * S(TAU * t - 1))
             p["shoulder_f" + s] = (4, 0, 0)
             p["upper_f" + s] = (34 + 5 * rub, 0, -8 * sx)
@@ -223,7 +228,7 @@ def otter_actions(rig, P):
         blink = max(math.exp(-((t - 0.35) * 60) ** 2), math.exp(-((t - 0.8) * 60) ** 2))
         for s in ("L", "R"):
             p["%eye_" + s] = (1, 1, 1 - 0.9 * blink)
-        W.tail_pose(p, tails, t, sway=18, lift=52, curl=4, lag=0.1)
+        W.tail_pose(p, tails, t, sway=18, lift=70, curl=-5, lag=0.1)
         return p
 
     def die(t):                                                # over on its side, still

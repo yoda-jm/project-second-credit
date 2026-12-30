@@ -45,7 +45,7 @@ void fragment() {
 	float under = 1.0;
 	for (int i = 0; i < 8; i++) {
 		vec2 q = wpos.xz - feet[i].xy;
-		under *= 1.0 - feet[i].w * 0.55 * exp(-dot(q, q) / (feet[i].z * feet[i].z));
+		under *= 1.0 - feet[i].w * 0.72 * exp(-dot(q, q) / (feet[i].z * feet[i].z));
 	}
 	v_sun *= mix(1.0, under, 0.5);
 	AO = nook(wpos) * under;

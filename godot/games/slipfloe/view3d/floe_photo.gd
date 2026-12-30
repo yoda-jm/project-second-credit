@@ -73,12 +73,19 @@ static func dress(root: Node, _id := "") -> void:
 				mi.set_surface_override_material(i, scan(id))
 			elif id == "otter_fur_vc":
 				mi.set_surface_override_material(i, fur(0.017, 21.0, 0.13))
+			elif id == "skin_vc":
+				if not _cache.has(id):
+					var bare := StandardMaterial3D.new()
+					bare.albedo_color = Color(0.19, 0.15, 0.13)
+					bare.roughness = 0.5
+					_cache[id] = bare
+				mi.set_surface_override_material(i, _cache[id])
 			elif id in ["eye_vc", "nose_vc"]:
 				if not _cache.has(id):
 					var m := StandardMaterial3D.new()
 					m.vertex_color_use_as_albedo = true
-					m.albedo_color = Color(0.45, 0.42, 0.40) if id == "eye_vc" else Color(0.8, 0.8, 0.8)
-					m.roughness = 0.10 if id == "eye_vc" else 0.46
+					m.albedo_color = Color(0.45, 0.42, 0.40) if id == "eye_vc" else Color(0.5, 0.5, 0.52)
+					m.roughness = 0.10 if id == "eye_vc" else 0.6
 					m.metallic_specular = 0.35 if id == "eye_vc" else 0.3
 					_cache[id] = m
 				mi.set_surface_override_material(i, _cache[id])
@@ -133,6 +140,10 @@ static func crab() -> StandardMaterial3D:
 		m.albedo_texture = tex("crab_col.jpg")
 		m.normal_enabled = true
 		m.normal_texture = tex("crab_nrm.jpg")
+		m.normal_scale = 0.45
+		m.clearcoat_enabled = true
+		m.clearcoat = 0.5
+		m.clearcoat_roughness = 0.18
 		m.roughness = 0.42
 		m.metallic_specular = 0.5
 		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
