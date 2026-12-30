@@ -118,3 +118,20 @@ func test_autopilot_clears_the_first_waves() -> void:
 	prints("autopilot waves", waves.size(), "deaths", deaths.size(), "score", e.score, "time", snappedf(e.time, 0.1), "phase", e.phase)
 	assert_int(waves.size()).is_greater_equal(2)
 	assert_int(deaths.size()).is_less_equal(3)
+
+
+func test_looking_ahead_leaves_the_game_alone() -> void:
+	var g: NovaGame = auto_free(NovaGame.new())
+	g.last = 1
+	g.start(0)
+	var e := g.engine
+	e.phase = N.Phase.PLAY
+	e.bomb_t = 999.0
+	var x := e.invader_pos(5) + Vector2(6, 30)
+	e.shot = {"pos": x}
+	var before := [e.alive.duplicate(), e.shields.map(func(s): return s.duplicate()), e.score]
+	for dx in range(-60, 60, 4):                     # one of these goes home, others through the air or a shield
+		e.shot = {"pos": Vector2(x.x + dx, 206)}
+		g._foresee()
+	assert_array([e.alive, e.shields.map(func(s): return s.duplicate()), e.score]).is_equal(before)
+	assert_int(e.phase).is_equal(N.Phase.PLAY)

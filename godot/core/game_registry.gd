@@ -346,6 +346,7 @@ const GAMES: Array[Dictionary] = [
 		"scene": "res://games/novawardens/scenes/novawardens_game.tscn",
 		"card": "res://core/ui/cards/novawardens.png",
 		"accent": Color(0.3, 1.0, 0.6),
+		"dress": "res://games/novawardens/view3d/nova_look.gd",
 		"props": [["res://games/novawardens/art/models/squid.glb", "model", 0.35],
 			["res://games/novawardens/art/models/crab.glb", "model", 0.35],
 			["res://games/novawardens/art/models/octopus.glb", "model", 0.3]],
