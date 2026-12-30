@@ -35,7 +35,28 @@ def cut_threads(o):
             c = f.calc_center_median(); k = sum(w[v.index] for v in f.verts) / len(f.verts)
             return (k < 0.5 and c.z < 1.17) or (c.z < 1.25 and abs(c.x) > 0.13 and 0.10 < k < 0.90) or (c.z < 1.21 and k < 0.10 and abs(c.x) > 0.165)
         web = list(set(web) | {f for f in bm.faces if f.material_index in cloth and gone(f)})
-    print("threads", len(web)); bmesh.ops.delete(bm, geom=web, context="FACES"); bm.to_mesh(o.data); bm.free()
+    print("threads", len(web)); old = {v for v in bm.verts if v.is_boundary}
+    bmesh.ops.delete(bm, geom=web, context="FACES")
+    for _ in range(3):         # no loose teeth along the cut
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index in cloth and sum(e.is_boundary for e in f.edges) > 1 and not all(v in old for v in f.verts)], context="FACES")
+    seen = set(); scraps = []
+    for f in bm.faces:         # nor scraps left on their own
+        if f in seen or f.material_index not in cloth: continue
+        isle, todo = [], [f]; seen.add(f)
+        while todo:
+            q = todo.pop(); isle.append(q)
+            for e in q.edges:
+                for g in e.link_faces:
+                    if g not in seen: seen.add(g); todo.append(g)
+        if len(isle) < 220 and all(v.co.z < 1.32 for v in isle[0].verts): scraps += isle
+    print("scraps", len(scraps)); bmesh.ops.delete(bm, geom=scraps, context="FACES")
+    old = {v for v in old if v.is_valid}
+    rim = [v for v in bm.verts if v.is_boundary and v not in old and v.link_faces and v.link_faces[0].material_index in cloth]
+    for _ in range(14):
+        at = {v: [e.other_vert(v).co for e in v.link_edges if e.is_boundary] for v in rim}
+        new = {v: v.co.lerp(sum(q, Vector()) / len(q), 0.5) for v, q in at.items() if len(q) == 2}
+        for v, c in new.items(): v.co = c
+    bm.to_mesh(o.data); bm.free()
 
 
 class Tailor:
@@ -258,11 +279,16 @@ def tailored(like, below, material, cut, fold):
                 while h[0]:
                     far.append((h[0] - o).length + (0.012 if k else 0.0)); at = h[0] + d * 0.002; h = tr.ray_cast(at, d, 0.3)
             if far: R[j, i] = max(far)
+    from mathutils import noise as ns
     hole = np.isnan(R); R[hole] = np.nanmean(R)
     near = lambda A: (np.roll(A, 1, 1) + np.roll(A, -1, 1) + np.vstack([A[:1], A[:-1]]) + np.vstack([A[1:], A[-1:]])) / 4
     for _ in range(600): R[hole] = near(R)[hole]          # the armholes, closed over
     for _ in range(5): R = np.maximum(near(R), R - 0.002)     # drawn tight over the creases
     for _ in range(4): R = near(R)
+    for j in range(m):          # it pulls at the buttons and gathers at the waist
+        for i in range(n):
+            p = O[j * n + i] + U[j * n + i] * R[j, i]; lowq = K(1.32, 1.12, p.z)
+            R[j, i] += 0.0065 * lowq * (1 - abs(ns.noise(Vector((p.x * 5 + 2, p.y * 5, p.z * 17 + abs(p.x) * 9)))) * 2.6) * K(0.93, 1.0, p.z)
     bm = bmesh.new(); vs = [bm.verts.new(O[k] + U[k] * (R[k // n, k % n] + 0.003)) for k in range(n * m)]
     for j in range(m - 1):
         for i in range(n):
@@ -286,7 +312,7 @@ def tailored(like, below, material, cut, fold):
             groups[g].add([v.index], x / (t or 1.0), "REPLACE")
     D._cut(o, cut)
     D._rest_uv(o, fold)
-    D._hem(o, 0.0036, material, "~body")
+    D._hem(o, 0.0046, material, "~body")
     D._solid(o, 0.0028)
     return o
 
@@ -326,6 +352,11 @@ def runner():
         z = 1.165 - 0.04 * i
         hit = tree.ray_cast(Vector((0.004, -0.6, z)), Vector((0, 1, 0)))
         if hit[0]: sphere(0.0085, (0.004, hit[0].y - 0.002, z), "~body", horn, (1, 0.4, 1), 12, 8)
+    pts = []                   # the edge where it buttons
+    for i in range(14):
+        z = 1.20 - 0.235 * i / 13; hit = tree.ray_cast(Vector((0.022, -0.6, z)), Vector((0, 1, 0)))
+        if hit[0]: pts.append((0.022 * min(1, i / 2), hit[0].y - 0.0005, z, 0.0034))
+    if len(pts) > 3: tube(pts, "~body", wc, 6, 0.01, ell=(1.2, 0.6))
     for sg in (-1, 1):         # welted pockets
         pts = []
         for i in range(9):

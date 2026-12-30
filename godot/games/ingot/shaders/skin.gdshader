@@ -16,14 +16,14 @@ void fragment() {
 	float a = texture(t_cloud, UV * 7.0).g, b = texture(t_cloud, UV * 26.0).g;
 	vec2 q = UV * 42.0;
 	float pore = texture(t_cloud, q).r, px = texture(t_cloud, q + vec2(0.0022, 0.0)).r - pore, py = texture(t_cloud, q + vec2(0.0, 0.0022)).r - pore;
-	c = mix(vec3(dot(c, vec3(0.33))), c, 0.9) * vec3(0.66, 0.54, 0.47) * (0.80 + 0.22 * pore + 0.20 * a);
-	c = mix(c, c * vec3(1.10, 0.66, 0.58), UV2.y * 0.55);
+	c = mix(vec3(dot(c, vec3(0.33))), c, 0.9) * vec3(0.60, 0.53, 0.46) * (0.70 + 0.34 * pore + 0.26 * a);
+	c = mix(c, c * vec3(1.10, 0.66, 0.58), UV2.y * 0.38);
 	float hair = smoothstep(0.35, 0.8, texture(t_cloud, UV * vec2(95.0, 60.0)).r);
 	c = mix(c, c * vec3(0.42, 0.42, 0.45), UV2.x * (0.35 + 0.45 * hair));
 	c *= 1.0 - 0.25 * smoothstep(0.55, 0.9, b * 0.5 + a * 0.5);
 	ALBEDO = OUT(c);
-	ROUGHNESS = clamp(0.46 + 0.22 * pore - 0.12 * UV2.y + 0.15 * UV2.x, 0.3, 0.9);
+	ROUGHNESS = clamp(0.36 + 0.34 * pore - 0.12 * UV2.y + 0.15 * UV2.x, 0.3, 0.9);
 	SPECULAR = 0.45;
 	SSS_STRENGTH = 0.12;
-	NORMAL = normalize(NORMAL + vec3(px, py, 0.0) * 0.55);
+	NORMAL = normalize(NORMAL + vec3(px, py, 0.0) * 0.7);
 }

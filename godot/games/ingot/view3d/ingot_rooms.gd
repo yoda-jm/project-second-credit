@@ -262,9 +262,11 @@ func _lamp(c: Vector2i) -> void:
 	s.spot_angle = 70
 	s.spot_angle_attenuation = 0.6
 	s.spot_attenuation = 1.5
-	s.light_specular = 0.5
+	s.light_specular = 0.3
 	s.spot_range = 9.0
-	s.light_energy = 13.0
+	var old := _rng.randf()             # bulbs of every age
+	s.light_energy = lerpf(9.0, 15.0, old)
+	s.light_color = Color(1.0, 0.62, 0.32).lerp(Color(1.0, 0.80, 0.56), old)
 	s.light_size = 0.06
 	s.light_color = Color(1.0, 0.74, 0.45)
 	s.shadow_enabled = lamps.size() <= 9
@@ -282,8 +284,7 @@ func _lamp(c: Vector2i) -> void:
 
 ## The rooms' furniture, along each stretch of floor.
 func _furnish() -> void:
-	var names := THINGS.keys()
-	var last := ""
+	var deck: Array = []         # dealt from a shuffled deck, so that nothing comes back too soon
 	for y in level.h:
 		var x := 0
 		while x < level.w:
@@ -294,15 +295,24 @@ func _furnish() -> void:
 			var end := here + n
 			while n > 0:
 				here += _rng.randf_range(0.2, 2.4)
-				var it: String = names[_rng.randi_range(0, names.size() - 1)]
+				if deck.size() < 4:
+					var more := THINGS.keys()
+					for i in range(more.size() - 1, 0, -1):
+						var j := _rng.randi_range(0, i)
+						var keep: String = more[i]
+						more[i] = more[j]
+						more[j] = keep
+					deck.append_array(more)
+				var it: String = deck.pop_front()
 				var wide: float = THINGS[it][0] * K
 				var c := Vector2i(roundi(here + wide * 0.5), y)
 				if here + wide > end:
 					break
 				var high: float = THINGS[it][1] * K
-				if it == last or _taken.has(c) or (high > 0.95 and solid(c.x, y - 1)):
+				if _taken.has(c) or (high > 0.95 and solid(c.x, y - 1)):
+					deck.insert(mini(3, deck.size()), it)
+					here += 0.1
 					continue
-				last = it
 				var p := Vector3(here + wide * 0.5, -y - 0.5, BACK + 0.36 + _rng.randf_range(0, 0.08))
 				_stand(it, p)
 				here += wide

@@ -41,7 +41,7 @@ void fragment() {
 	float shine = dado;
 	// brick where the plaster fell
 	float e = gone(p), k = smoothstep(0.655, 0.662, e), lip = smoothstep(0.625, 0.655, e) * (1.0 - k);
-	vec2 q = p * 0.42;
+	vec2 q = p * 0.60;
 	vec3 bc = LIN(texture(b_col, q).rgb) * vec3(0.85, 0.74, 0.66), bn = texture(b_nrm, q).rgb * 2.0 - 1.0;
 	float under = smoothstep(0.86, 0.66, e) * 0.8;         // in the shade of the plaster's edge
 	c = mix(c, bc * (1.0 - 0.55 * under), k);

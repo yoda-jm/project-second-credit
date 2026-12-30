@@ -27,6 +27,7 @@ var _was: Array = []
 var _finale: IngotFinale
 var key: DirectionalLight3D
 var _full := 1.0
+var _blue: Array
 var _near := false     ## --near: the camera keeps close to the runner (for pictures)
 
 
@@ -36,7 +37,9 @@ func _ready() -> void:
 	_env.background_mode = Environment.BG_COLOR
 	_env.background_color = Color(0.012, 0.018, 0.034)
 	_env.tonemap_exposure = 1.15
-	_env.ssao_radius = 0.6
+	_env.ssao_radius = 0.5
+	_env.ssao_intensity = 3.6
+	_blue = [_env.ambient_light_sky_contribution, _env.ambient_light_color, _env.ambient_light_energy]
 	_env.glow_enabled = true
 	_env.glow_intensity = 0.5
 	_env.glow_hdr_threshold = 1.3
@@ -46,7 +49,7 @@ func _ready() -> void:
 	key = DirectionalLight3D.new()       # the light of the open side: it only lifts the brickwork out of the dark
 	key.rotation_degrees = Vector3(-38, 28, 0)
 	key.light_color = Color(1.0, 0.86, 0.72)
-	key.light_energy = 0.42
+	key.light_energy = 0.34
 	key.light_angular_distance = 1.5
 	key.shadow_enabled = true
 	key.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
@@ -82,8 +85,11 @@ func _on_level(e: IngotEngine) -> void:
 	_finale = null
 	camera.fov = 34
 	camera.attributes = null
-	key.light_energy = 0.42
+	key.light_energy = 0.34
 	_env.background_energy_multiplier = _full
+	_env.ambient_light_sky_contribution = _blue[0]
+	_env.ambient_light_color = _blue[1]
+	_env.ambient_light_energy = _blue[2]
 	e.event.connect(_on_event)
 	var lv := e.level
 	_walls = IngotWalls.new()
@@ -105,6 +111,8 @@ func _person(model: String, tint: Color) -> Dictionary:
 	var n := (load(M + model + ".glb") as PackedScene).instantiate() as Node3D
 	IngotPhoto.dress(n, tint)
 	n.scale = Vector3.ONE * 1.28
+	for m in n.find_children("*", "MeshInstance3D", true, false):
+		(m as MeshInstance3D).layers = 2 if model == "guard" else 6
 	_board.add_child(n)
 	var ap: AnimationPlayer = n.find_child("AnimationPlayer", true, false)
 	_loop(ap)
@@ -132,6 +140,7 @@ func _person(model: String, tint: Color) -> Dictionary:
 		l.omni_range = 2.4
 		l.position = Vector3(0, 1.25, 1.0)
 		n.add_child(l)
+		l.light_cull_mask = 4       # on them alone: it would wash their shadow off the floor
 		v["glow"] = l
 	n.add_child(IngotPhoto.contact(0.72, 0.50, 0.9))
 	return v

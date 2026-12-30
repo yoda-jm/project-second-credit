@@ -8,7 +8,7 @@ const S := "res://games/ingot/shaders/"
 const M := "res://games/ingot/art/models/"
 
 const KINDS := {
-	"gold": {"scan": "brass", "mean": Color(0.80, 0.62, 0.32), "metallic": 1.0, "scale": 0.9, "tint": Color(1.22, 1.12, 0.80), "saturation": 1.1, "contrast": 0.2, "rough_lo": 0.24, "rough_hi": 0.5,
+	"gold": {"scan": "brass", "mean": Color(0.80, 0.62, 0.32), "metallic": 1.0, "scale": 0.9, "tint": Color(1.02, 0.95, 0.70), "saturation": 1.1, "contrast": 0.2, "rough_lo": 0.24, "rough_hi": 0.5,
 		"bump": 0.3, "edge": 0.0, "dirt": 0.12, "dirt_col": Color(0.2, 0.09, 0.02), "scratches": 0.3, "fingers": 0.15},
 	"brass": {"scan": "brass", "mean": Color(0.80, 0.62, 0.32), "metallic": 1.0, "scale": 0.8, "tint": Color(1.0, 1.05, 1.05), "saturation": 0.85, "contrast": 0.4, "rough_lo": 0.34, "rough_hi": 0.85,
 		"bump": 0.5, "edge": 0.0, "dirt": 0.9, "tarnish": 0.75, "tarnish_col": Color(0.5, 0.4, 0.28), "scratches": 0.2, "fingers": 0.25},
@@ -176,6 +176,7 @@ static func contact(w: float, d: float, dark := 0.9) -> Decal:
 	var c := Decal.new()
 	c.texture_albedo = smudge()
 	c.size = Vector3(w, 0.30, d)
+	c.cull_mask = 1             # the floor and the furniture, not the people
 	c.position = Vector3(0, -0.02, 0)
 	c.modulate = Color(1, 1, 1, dark)
 	return c

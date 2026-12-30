@@ -48,11 +48,15 @@ void fragment() {
 	float hem = smoothstep(0.34, 0.1, r.y + (cl - 0.5) * 0.3);
 	float dirt = clamp((knee * 1.1 + hem * 1.2 + 0.22) * (0.25 + 1.0 * cf * cf) , 0.0, 1.0) * mud;
 	col = mix(col, LIN(mud_col) * (0.6 + 0.8 * cf), dirt);
+	col *= FRONT_FACING ? 1.0 : 0.12;          // the inside of a sleeve is dark
 	ALBEDO = OUT(col);
+	vec2 cu = r.xy * vec2(0.62, 0.40) + r.z * 0.35;
+	float cx = texture(t_clouds, cu).g, dx = texture(t_clouds, cu + vec2(0.006, 0.0)).g, dy = texture(t_clouds, cu + vec2(0.0, 0.006)).g;
+	n.xy += vec2(cx - dx, cx - dy) * (0.35 + 0.7 * fold) * (0.4 + tweed);            // creases pressed in by wear
 	vec3 N = normalize(NORMAL);
 	NORMAL = normalize(N + (vec3(1.0, 0.0, 0.0) * n.x + vec3(0.0, 1.0, 0.0) * n.y) * bump * 0.6);
 	ROUGHNESS = mix(rough, 1.0, dirt);
 	SPECULAR = 0.3;
-	RIM = sheen * (1.0 - dirt);
-	RIM_TINT = 0.6;
+	RIM = sheen * 0.25 * (1.0 - dirt);
+	RIM_TINT = 0.8;
 }
