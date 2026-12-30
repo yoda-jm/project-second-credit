@@ -8,6 +8,7 @@ signal stage_started(engine: FloeEngine)
 signal game_over()
 
 const E = preload("res://games/slipfloe/engine/floe_engine.gd")
+const CLEAR_TIME := 7.0       ## how long a cleared stage is looked at
 
 var engine: FloeEngine
 var stage := 0
@@ -15,6 +16,9 @@ var demo := false
 var demo_locked := false
 var over := false
 var high := 0
+var first := 0               ## "--stage=N": the stage to start with
+var last := 0                ## "--last=N": leave only N mites and eggs (captures)
+var slow_for := 0.0          ## seconds of slow motion since the last mite is sure to be crushed (0: not yet)
 var _acc := 0.0
 var _bot: FloeBot
 var _seed := 1
@@ -22,15 +26,44 @@ var _seed := 1
 
 func start(seed := -1) -> void:
 	_seed = seed if seed >= 0 else randi()
-	stage = 0
+	stage = first
 	over = false
 	_new_stage(3, 0)
 
 
 func _new_stage(lives: int, score: int) -> void:
 	engine = FloeEngine.new(stage, _seed + stage * 13, lives, score)
+	if last > 0:
+		_thin(last)
 	_bot = FloeBot.new(_seed + stage)
+	slow_for = 0.0
+	engine.event.connect(func(kind, _d):
+		if kind == "cleared":
+			engine.phase_t = CLEAR_TIME)
 	stage_started.emit(engine)
+
+
+func _thin(keep: int) -> void:
+	while engine.eggs.size() + engine.mites.size() > keep:
+		if not engine.eggs.is_empty():
+			engine.eggs.erase(engine.eggs.keys()[0])
+		else:
+			engine.mites.pop_back()
+
+
+## Whether the last mite is in the way of a sliding block: the moment to look closely.
+func _about_to_clear() -> bool:
+	if engine.phase != E.Phase.PLAY or engine.mites.size() != 1 or not engine.eggs.is_empty():
+		return false
+	var m: Vector2 = engine.mites[0]["pos"]
+	for s in engine.slides:
+		if engine.mites[0]["carried"]:
+			return true
+		var d := Vector2(s["dir"])
+		var o: Vector2 = m - s["pos"]
+		if o.dot(d) > 0.0 and o.dot(d) < 2.0 and absf(o.dot(Vector2(-d.y, d.x))) < 0.4:
+			return true
+	return false
 
 
 func _process(delta: float) -> void:
@@ -47,6 +80,10 @@ func _process(delta: float) -> void:
 		stage += 1
 		_new_stage(engine.lives, engine.score)
 		return
+	if engine.phase == E.Phase.PLAY and (slow_for > 0.0 or _about_to_clear()):
+		slow_for += delta
+		if slow_for < 3.0:
+			delta *= lerpf(0.5, 0.10, smoothstep(0.0, 0.3, slow_for))
 	_acc = minf(_acc + delta, 0.25)
 	while _acc >= E.TICK:
 		_acc -= E.TICK
@@ -72,6 +109,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_echo() or not event.is_pressed():
 		return
 	if (event is InputEventKey and event.physical_keycode == KEY_SPACE) or (event is InputEventJoypadButton and event.button_index == JOY_BUTTON_A):
+		if engine.phase == E.Phase.CLEARED:
+			if engine.phase_t < CLEAR_TIME - 1.0:
+				engine.phase_t = 0.0             # enough of the close-up
+			return
 		engine.push_pressed = true
 
 
