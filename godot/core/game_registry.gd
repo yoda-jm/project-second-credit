@@ -182,7 +182,7 @@ const GAMES: Array[Dictionary] = [
 		"id": "prism",
 		"style": "Arcade",
 		"title": "Prism Breaker",
-		"tagline": "One ball, one paddle, a wall of glass.",
+		"tagline": "One ball of plasma, one paddle, a wall of crystal.",
 		"inspired_by": "Arkanoid (1986)",
 		"scene": "res://games/prism/scenes/prism_game.tscn",
 		"card": "res://core/ui/cards/prism.png",

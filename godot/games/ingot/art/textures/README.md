@@ -4,7 +4,7 @@ Surfaces packed by `tools/art_ingot_textures.py`, scanned objects by `tools/blen
 
 | Files | Source | Licence |
 |---|---|---|
-| `plaster_*`, `wall_*`, `masonry_*`, `concrete_*`, `timber_*` | Poly Haven: `rough_plaster_broken`, `wall_bricks_plaster`, `factory_brick`, `concrete_wall_006`, `weathered_planks` | CC0 1.0 |
+| `plaster_*`, `wall_*`, `concrete_*`, `timber_*` | Poly Haven: `rough_plaster_broken`, `wall_bricks_plaster`, `concrete_wall_006`, `weathered_planks` | CC0 1.0 |
 | `cloth_wool_nrm` | Poly Haven, `fabric_pattern_05` | CC0 1.0 |
 | `vault.hdr` | Poly Haven, `bank_vault` | CC0 1.0 |
 | `night` | Poly Haven, `golden_bay` (a part of it, its colours calmed) | CC0 1.0 |

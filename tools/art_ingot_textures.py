@@ -27,7 +27,7 @@ def put(path, name, size):
     print("%-20s mean Color(%.3f, %.3f, %.3f)" % (name, *a))
 
 
-for name, asset, size in (("plaster", "rough_plaster_broken", 2048), ("wall", "wall_bricks_plaster", 2048), ("masonry", "factory_brick", 1024), ("concrete", "concrete_wall_006", 1024), ("timber", "weathered_planks", 1024)):
+for name, asset, size in (("plaster", "rough_plaster_broken", 2048), ("wall", "wall_bricks_plaster", 2048), ("concrete", "concrete_wall_006", 1024), ("timber", "weathered_planks", 1024)):
     for ext in ("col", "nrm", "rgh"):
         put(os.path.join(SRC, asset, ext + ".jpg"), "%s_%s.jpg" % (name, ext), size if ext != "rgh" else size // 2)
 put(os.path.join(SRC, "fabric_pattern_05", "nrm.jpg"), "cloth_wool_nrm.jpg", 512)
