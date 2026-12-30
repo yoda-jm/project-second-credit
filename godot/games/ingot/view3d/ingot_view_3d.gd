@@ -1,59 +1,63 @@
 class_name IngotView3D
 extends Node3D
-## Ingot Run in 3D: the level as a lit cross-section of an old temple mine, seen from the front and a little above.
-## Cell (x, y) sits at world (x, -y, 0): bricks, stone, ladders and ropes in the grid plane, carved walls behind,
-## lanterns and torches giving warm pools of light, the runner and the guards animated from their rigs, holes
-## crumbling open and refilling, gold glinting, and the exit ladder rising in light when the last gold is taken.
+## Ingot Run in 3D: an old brick strongroom at night, cut open like a doll's house. Cell (x, y) sits at world (x, -y, 0):
+## brickwork laid brick by brick (ingot_walls.gd), the rooms behind it (ingot_rooms.gd), a burglar and the night watch
+## animated from their rigs, holes that come apart and close, bullion, and a brass ladder to the roof at the end.
 
 const T = IngotLevel.T
 const M := "res://games/ingot/art/models/"
-const GUARD_COLORS := [Color(0.7, 0.12, 0.1), Color(0.55, 0.15, 0.5), Color(0.15, 0.35, 0.6), Color(0.6, 0.35, 0.1)]
+const LANTERN := 0.40    ## from its handle to its foot, in metres
+const TUNICS := [Color(0.16, 0.23, 0.42), Color(0.20, 0.30, 0.24), Color(0.36, 0.17, 0.16), Color(0.30, 0.27, 0.36)]
 
 @export var game: IngotGame
 
 var camera: Camera3D
 var _env: Environment
 var _board: Node3D
+var _walls: IngotWalls
+var _rooms: IngotRooms
 var _fx: IngotEffects
-var _bricks := {}      ## cell -> node (the diggable ones)
 var _gold := {}        ## cell -> node
-var _hidden: Array[Node3D] = []  ## the exit ladder pieces, shown when revealed
 var _runner := {}
 var _guards := {}      ## index -> {node, anim, last, face}
 var _time := 0.0
 var _shake := 0.0
 var _cam := Vector3.ZERO
-var _mats := {}
+var _was: Array = []
+var _finale: IngotFinale
+var _near := false     ## --near: the camera keeps close to the runner (for pictures)
 
 
 func _ready() -> void:
-	_env = Environment.new()
+	_env = Photo.environment(IngotPhoto.T + "vault.hdr", 0.55, 0.30, 90.0)
 	_env.background_mode = Environment.BG_COLOR
-	_env.background_color = Color(0.03, 0.025, 0.03)
-	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_env.ambient_light_color = Color(0.55, 0.45, 0.4)
-	_env.ambient_light_energy = 0.45
-	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	_env.tonemap_exposure = 1.05
+	_env.background_color = Color(0.012, 0.018, 0.034)
+	_env.tonemap_exposure = 1.15
+	_env.ssao_radius = 0.6
 	_env.glow_enabled = true
-	_env.glow_intensity = 0.8
-	_env.glow_hdr_threshold = 0.9
-	_env.ssao_enabled = true
-	_env.ssao_intensity = 1.6
-	Look.fog(_env, Color(0.12, 0.08, 0.06), 0.01)
+	_env.glow_intensity = 0.5
+	_env.glow_hdr_threshold = 1.3
 	var we := WorldEnvironment.new()
 	we.environment = _env
 	add_child(we)
-	var key := DirectionalLight3D.new()
-	key.rotation_degrees = Vector3(-35, -20, 0)
-	key.light_color = Color(1.0, 0.85, 0.7)
-	key.light_energy = 0.55
+	var key := DirectionalLight3D.new()       # the light of the open side: it only lifts the brickwork out of the dark
+	key.rotation_degrees = Vector3(-38, 28, 0)
+	key.light_color = Color(1.0, 0.86, 0.72)
+	key.light_energy = 0.85
+	key.light_angular_distance = 1.5
 	key.shadow_enabled = true
+	key.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	key.directional_shadow_max_distance = 60.0
+	key.shadow_blur = 1.4
 	add_child(key)
 	camera = Camera3D.new()
 	camera.fov = 34
 	camera.current = true
+	camera.near = 0.2
+	camera.far = 90.0
 	add_child(camera)
+	_near = OS.get_cmdline_user_args().has("--near")
+	_was = Photo.smooth_view(get_viewport())
 	_fx = IngotEffects.new()
 	add_child(_fx)
 	game.level_started.connect(_on_level)
@@ -61,53 +65,8 @@ func _ready() -> void:
 		_on_level(game.engine)
 
 
-func _scene(name: String) -> Node3D:
-	var path := M + name + ".glb"
-	if ResourceLoader.exists(path):
-		return (load(path) as PackedScene).instantiate()
-	var n := Node3D.new()
-	var mi := MeshInstance3D.new()
-	var b := BoxMesh.new()
-	b.size = Vector3(0.9, 0.9, 0.9)
-	mi.mesh = b
-	n.add_child(mi)
-	return n
-
-
-## A model that stands in a cell: models are built with Z up and the cell's floor at -0.5; Godot's import turns
-## Blender Z into Y, so the node goes at the cell's centre.
-func _place(n: Node3D, c: Vector2i, z := 0.0) -> void:
-	n.position = Vector3(c.x, -c.y, z)
-	_board.add_child(n)
-
-
-func _shade(n: Node, k: float) -> void:
-	for mi in n.find_children("*", "MeshInstance3D", true, false):
-		var m := mi as MeshInstance3D
-		for i in m.mesh.get_surface_count():
-			var mat := m.mesh.surface_get_material(i) as StandardMaterial3D
-			if mat == null:
-				continue
-			var key := [mat, k]
-			if not _mats.has(key):
-				var t := mat.duplicate() as StandardMaterial3D
-				t.albedo_color = mat.albedo_color * Color(k, k * 0.95, k * 0.9)
-				_mats[key] = t
-			m.set_surface_override_material(i, _mats[key])
-
-
-func _paint_robe(n: Node, col: Color) -> void:
-	for mi in n.find_children("*", "MeshInstance3D", true, false):
-		var m := mi as MeshInstance3D
-		for i in m.mesh.get_surface_count():
-			var mat := m.mesh.surface_get_material(i)
-			if mat and mat.resource_name.contains("team"):
-				var key := [mat.resource_name, col]
-				if not _mats.has(key):
-					var s := (mat as StandardMaterial3D).duplicate() as StandardMaterial3D
-					s.albedo_color = col
-					_mats[key] = s
-				m.set_surface_override_material(i, _mats[key])
+func _exit_tree() -> void:
+	Photo.restore_view(get_viewport(), _was)
 
 
 func _on_level(e: IngotEngine) -> void:
@@ -115,89 +74,75 @@ func _on_level(e: IngotEngine) -> void:
 		_board.queue_free()
 	_board = Node3D.new()
 	add_child(_board)
-	_bricks.clear()
 	_gold.clear()
-	_hidden.clear()
 	_guards.clear()
+	_finale = null
+	camera.fov = 34
+	camera.attributes = null
 	e.event.connect(_on_event)
 	var lv := e.level
-	var rng := RandomNumberGenerator.new()
-	rng.seed = lv.w * 97 + lv.gold.size()
-	for y in lv.h:
-		for x in lv.w:
-			var c := Vector2i(x, y)
-			# the carved wall behind every cell
-			var bw := _scene("back_wall_%d" % (0 if rng.randf() < 0.7 else rng.randi_range(1, 2)))
-			_place(bw, c, -1.0)
-			_shade(bw, 0.38)  # the wall behind sits in shadow, so the platforms stand out
-			match lv.tiles[y * lv.w + x]:
-				T.BRICK:
-					var b := _scene("brick_%d" % ((x + y) % 2))
-					_place(b, c)
-					_bricks[c] = b
-				T.TRAP:
-					_place(_scene("trap_brick"), c)
-				T.SOLID:
-					_place(_scene("stone"), c)
-				T.LADDER:
-					_place(_scene("ladder"), c)
-				T.BAR:
-					_place(_scene("bar"), c)
-				T.HIDDEN_LADDER:
-					var h := _scene("exit_ladder")
-					_place(h, c)
-					h.visible = false
-					_hidden.append(h)
+	_walls = IngotWalls.new()
+	_board.add_child(_walls)
+	_walls.build(lv)
+	_rooms = IngotRooms.new()
+	_board.add_child(_rooms)
+	_rooms.build(lv, _walls.chimneys)
 	for c in lv.gold:
-		var g := _scene("gold")
-		g.scale = Vector3.ONE * 1.4
-		_place(g, c)
-		_gold[c] = g
-	# a frame around the level, torches and lanterns for warm light
-	for x in range(-1, lv.w + 1):
-		_place(_scene("stone"), Vector2i(x, lv.h))
-		_place(_scene("stone"), Vector2i(x, -1))
-	for y in range(-1, lv.h + 1):
-		_place(_scene("stone"), Vector2i(-1, y))
-		_place(_scene("stone"), Vector2i(lv.w, y))
-	var lights := 0
-	for y in range(0, lv.h, 4):
-		for x in range(2, lv.w, 6):
-			var c := Vector2i(x + (y / 4) % 3, y)
-			if c.x >= lv.w:
-				continue
-			var t := _scene("torch" if (x + y) % 2 == 0 else "lantern")
-			_place(t, c, -0.45)
-			var l := OmniLight3D.new()
-			l.light_color = Color(1.0, 0.62, 0.3)
-			l.light_energy = 1.3
-			l.omni_range = 6.0
-			l.position = Vector3(c.x, -c.y + 0.3, 0.6)
-			_board.add_child(l)
-			lights += 1
-	# the characters
-	_runner = {"node": _scene("runner"), "last": "", "face": 1}
-	_runner["node"].scale = Vector3.ONE * 1.2
-	_board.add_child(_runner["node"])
-	_runner["anim"] = _runner["node"].find_child("AnimationPlayer", true, false)
-	_loop(_runner["anim"])
+		_pile(c)
+	_runner = _person("runner", Color(0, 0, 0, 0))
 	for i in e.guards.size():
-		var n := _scene("guard")
-		n.scale = Vector3.ONE * 1.2
-		_board.add_child(n)
-		_paint_robe(n, GUARD_COLORS[i % GUARD_COLORS.size()])
-		var ap: AnimationPlayer = n.find_child("AnimationPlayer", true, false)
-		_loop(ap)
-		_guards[i] = {"node": n, "anim": ap, "last": "", "face": 1}
+		_guards[i] = _person("guard", TUNICS[i % TUNICS.size()])
 	_cam = Vector3(lv.w * 0.5 - 0.5, -lv.h * 0.5 + 0.5, 0)
 	_place_camera(e, 1.0)
+
+
+func _person(model: String, tint: Color) -> Dictionary:
+	var n := (load(M + model + ".glb") as PackedScene).instantiate() as Node3D
+	IngotPhoto.dress(n, tint)
+	n.scale = Vector3.ONE * 1.28
+	_board.add_child(n)
+	var ap: AnimationPlayer = n.find_child("AnimationPlayer", true, false)
+	_loop(ap)
+	var v := {"node": n, "anim": ap, "last": "", "face": 1}
+	var l := OmniLight3D.new()
+	l.omni_attenuation = 1.3
+	if model == "guard":         # the night watch goes round with a lantern
+		var sk: Skeleton3D = n.find_children("*", "Skeleton3D", true, false)[0]
+		var lamp := IngotPhoto.model("set_lantern")
+		lamp.scale = Vector3.ONE * 0.62
+		for m in lamp.find_children("*", "MeshInstance3D", true, false):
+			(m as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_board.add_child(lamp)
+		v["lantern"] = lamp
+		v["bones"] = sk
+		v["hand"] = maxi(sk.find_bone("hand.L"), sk.find_bone("hand_L"))
+		l.light_color = Color(1.0, 0.68, 0.36)
+		l.light_energy = 3.2
+		l.omni_range = 3.4
+		l.position = Vector3(0, 0.15, 0.55)
+		lamp.add_child(l)
+	else:                        # and a little of the lamps' light keeps to the runner, so that the eye finds them
+		l.light_color = Color(1.0, 0.86, 0.70)
+		l.light_energy = 2.4
+		l.omni_range = 2.4
+		l.position = Vector3(0, 1.25, 1.0)
+		n.add_child(l)
+	return v
+
+
+## A pile of bullion on the floor of its cell, never set down quite straight.
+func _pile(c: Vector2i) -> void:
+	var g := IngotPhoto.model("stack")
+	g.transform = Transform3D(Basis(Vector3.UP, sin(c.x * 3.7 + c.y * 1.9) * 0.35).scaled(Vector3.ONE * 1.35), Vector3(c.x, -c.y - 0.5, 0.08))
+	_board.add_child(g)
+	_gold[c] = g
 
 
 func _loop(ap: AnimationPlayer) -> void:
 	if ap == null:
 		return
 	for a in ap.get_animation_list():
-		ap.get_animation(a).loop_mode = Animation.LOOP_LINEAR if a in ["idle", "run", "climb", "bar", "hang", "fall", "trapped", "cheer"] else Animation.LOOP_NONE
+		ap.get_animation(a).loop_mode = Animation.LOOP_LINEAR if a in ["idle", "run", "climb", "bar", "hang", "fall", "trapped", "cheer", "show"] else Animation.LOOP_NONE
 
 
 func _on_event(kind: String, d: Dictionary) -> void:
@@ -205,17 +150,12 @@ func _on_event(kind: String, d: Dictionary) -> void:
 	match kind:
 		"dig":
 			var c: Vector2i = d["cell"]
-			_fx.dig(Vector3(c.x, -c.y + 0.3, 0.3))
-			if _bricks.has(c):
-				var b: Node3D = _bricks[c]
-				var tw := create_tween()
-				tw.tween_property(b, "scale", Vector3(1.0, 0.05, 1.0), 0.25)
+			_walls.dig(c, signf(e.runner["cell"].x - c.x))
+			_fx.dig(Vector3(c.x, -c.y + 0.4, 0.4))
 		"refill":
 			var c: Vector2i = d["cell"]
-			if _bricks.has(c):
-				var b: Node3D = _bricks[c]
-				create_tween().tween_property(b, "scale", Vector3.ONE, 0.2).set_trans(Tween.TRANS_BACK)
-				_fx.dust(Vector3(c.x, -c.y, 0.3))
+			_walls.close(c, 1.0)
+			_fx.dust(Vector3(c.x, -c.y, 0.5))
 		"gold":
 			var c: Vector2i = d["cell"]
 			if _gold.has(c):
@@ -223,11 +163,10 @@ func _on_event(kind: String, d: Dictionary) -> void:
 				_gold[c].queue_free()
 				_gold.erase(c)
 		"all_gold":
-			for h in _hidden:
+			for h in _rooms.exits:
 				h.visible = true
-				h.scale = Vector3(1, 0.01, 1)
-				create_tween().tween_property(h, "scale", Vector3.ONE, 0.5).set_trans(Tween.TRANS_BACK)
-				_fx.sparkle(h.position)
+				h.position.y = level_drop(e)
+				create_tween().tween_property(h, "position:y", 0.0, 1.1).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 		"trapped", "crushed":
 			var c: Vector2i = d["cell"]
 			_fx.dust(Vector3(c.x, -c.y, 0.3))
@@ -241,9 +180,7 @@ func _on_event(kind: String, d: Dictionary) -> void:
 	# gold a guard dropped (or carried off) shows where the engine has it
 	for c in e.gold:
 		if not _gold.has(c):
-			var g := _scene("gold")
-			_place(g, c)
-			_gold[c] = g
+			_pile(c)
 	for c in _gold.keys():
 		if not e.gold.has(c):
 			_gold[c].queue_free()
@@ -255,24 +192,33 @@ func _process(delta: float) -> void:
 	var e := game.engine
 	if e == null:
 		return
-	# holes: a brick's scale follows its hole (open, then closing in the last moments)
 	for c in e.holes:
-		if _bricks.has(c):
-			var t: float = e.holes[c]
-			var k := 0.05 if t < IngotEngine.HOLE_OPEN else lerpf(0.05, 1.0, (t - IngotEngine.HOLE_OPEN) / IngotEngine.HOLE_REFILL)
-			if t > IngotEngine.DIG_TIME:
-				_bricks[c].scale = Vector3(1.0, k, 1.0)
+		var t: float = e.holes[c]
+		if t > IngotEngine.HOLE_OPEN:
+			_walls.close(c, minf((t - IngotEngine.HOLE_OPEN) / IngotEngine.HOLE_REFILL, 0.999))
+	_walls.step(delta)
 	_update_actor(_runner, e.runner, e, delta, true)
 	for i in e.guards.size():
 		if _guards.has(i):
 			_update_actor(_guards[i], e.guards[i], e, delta, false)
-	for c in _gold:
-		_gold[c].rotation.y = sin(_time * 1.5 + c.x) * 0.3
+			_carry_lantern(_guards[i])
 	_place_camera(e, delta)
 
 
 func _update_actor(v: Dictionary, a: Dictionary, e: IngotEngine, delta: float, is_runner: bool) -> void:
 	var n: Node3D = v["node"]
+	var ap: AnimationPlayer = v["anim"]
+	if is_runner and e.phase == IngotEngine.Phase.CLEARED:
+		if _finale == null:
+			_finale = IngotFinale.new()
+			_board.add_child(_finale)
+			_finale.begin(v, camera, e.level)
+		var act := _finale.step(delta, v, camera)
+		if act != v["last"]:
+			v["last"] = act
+			ap.play(act, 0.25)
+			ap.speed_scale = 1.4 if act == "climb" else 1.0
+		return
 	var p := e.pos(a)
 	n.position = Vector3(p.x, -p.y - 0.5, 0.1)
 	n.visible = a["state"] != "respawn"
@@ -300,15 +246,12 @@ func _update_actor(v: Dictionary, a: Dictionary, e: IngotEngine, delta: float, i
 				want = "hang"
 			elif here == T.LADDER and not e.supported(a["cell"] + Vector2i(0, 0), a):
 				want = "climb"
-			if is_runner and e.phase == IngotEngine.Phase.CLEARED:
-				want = "cheer"
 	if a["state"] == "climb_out":
 		n.position.y = -a["cell"].y - 0.5  # the clip lifts the body itself
 	var yaw := 0.0
 	if faced:
 		yaw = PI * 0.5 if a["face"] > 0 else -PI * 0.5
 	n.rotation.y = lerp_angle(n.rotation.y, yaw, minf(1.0, delta * 14.0))
-	var ap: AnimationPlayer = v["anim"]
 	if ap and want != v["last"] and ap.has_animation(want):
 		v["last"] = want
 		ap.play(want, 0.1)
@@ -320,12 +263,34 @@ func _update_actor(v: Dictionary, a: Dictionary, e: IngotEngine, delta: float, i
 		ap.speed_scale = 1.0
 
 
+## The way out is let down through the roof: it starts this much higher.
+func level_drop(_e: IngotEngine) -> float:
+	return 7.0
+
+
+## The lantern hangs from the left fist, upright whatever the arm does, swinging a little.
+func _carry_lantern(v: Dictionary) -> void:
+	var sk: Skeleton3D = v["bones"]
+	var lamp: Node3D = v["lantern"]
+	lamp.visible = v["node"].visible
+	var fist := sk.global_transform * (sk.get_bone_global_pose(v["hand"]) * Vector3(0, 0.04, 0))
+	var n: Node3D = v["node"]
+	lamp.transform = Transform3D(Basis.from_euler(Vector3(0, n.rotation.y, sin(_time * 6.0 + n.position.x * 3.0) * 0.12)).scaled(Vector3.ONE * 0.62), fist) * Transform3D(Basis(), Vector3(0, -LANTERN, 0))
+
+
 func _place_camera(e: IngotEngine, delta: float) -> void:
+	if _finale:
+		return
+	if _near and _runner.has("node"):
+		var at: Vector3 = _runner["node"].position + Vector3(0, 0.5, 0)
+		camera.position = camera.position.lerp(at + Vector3(0.5, 0.5, 4.2), 1.0 if delta >= 1.0 else minf(1.0, delta * 5.0))
+		camera.look_at(Vector3(camera.position.x - 0.5, camera.position.y - 0.45, 0), Vector3.UP)
+		return
 	var lv := e.level
 	var aspect := get_viewport().get_visible_rect().size.aspect()
-	var half_h := maxf(lv.h * 0.5 + 1.3, (lv.w * 0.5 + 1.3) / aspect)
+	var half_h := maxf(lv.h * 0.5 + 1.45, (lv.w * 0.5 + 1.2) / aspect)
 	var dist := half_h / tan(deg_to_rad(camera.fov * 0.5))
-	var target := Vector3(lv.w * 0.5 - 0.5, -lv.h * 0.5 + 0.5, 0)
+	var target := Vector3(lv.w * 0.5 - 0.5, -lv.h * 0.5 + 0.85, 0)
 	_cam = _cam.lerp(target, minf(1.0, delta * 3.0))
 	_shake = maxf(0.0, _shake - delta * 2.0)
 	var j := Vector3(sin(_time * 50.0), cos(_time * 43.0), 0) * _shake * _shake * (0.3 if Settings.camera_shake else 0.0)
