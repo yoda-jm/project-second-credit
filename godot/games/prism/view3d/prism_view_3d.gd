@@ -107,6 +107,15 @@ func _ready() -> void:
 	_lens = CameraAttributesPractical.new()
 	_lens.dof_blur_amount = 0.09
 	camera.attributes = _lens
+	var under := CanvasLayer.new()
+	under.layer = -1
+	add_child(under)
+	var film := ColorRect.new()
+	film.set_anchors_preset(Control.PRESET_FULL_RECT)
+	film.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	film.material = ShaderMaterial.new()
+	(film.material as ShaderMaterial).shader = load(PrismPhoto.SH + "film.gdshader")
+	under.add_child(film)
 	_was = Photo.smooth_view(get_viewport())
 	_map = Image.create(MAP, MAP, false, Image.FORMAT_RGBA8)
 	_map_tex = ImageTexture.create_from_image(_map)
@@ -168,12 +177,16 @@ func _build_table() -> void:
 	var top := PlaneMesh.new()
 	top.size = Vector2(90, 60)
 	var bench := _surface("bench")
-	bench.set_shader_parameter("t_wood", PrismPhoto.tex("bench_col.jpg"))
 	bench.set_shader_parameter("t_wood_nrm", PrismPhoto.tex("bench_nrm.jpg"))
 	bench.set_shader_parameter("t_wood_rgh", PrismPhoto.tex("bench_rgh.jpg"))
 	_put(top, bench, Vector3(0, -0.6, 0))
 	var tray := _scene("frame", "frame")
 	add_child(tray)
+	var brass := _surface("brass")
+	for n in tray.find_children("*", "MeshInstance3D", true, false):
+		for i in (n as MeshInstance3D).mesh.get_surface_count():
+			if (n as MeshInstance3D).mesh.surface_get_material(i).resource_name == "brass_strip":
+				(n as MeshInstance3D).set_surface_override_material(i, brass)
 	for i in 2:
 		_doors.append(tray.find_child("gate_%d" % i, true, false))
 	_exit = tray.find_child("exit", true, false)
@@ -235,6 +248,7 @@ func _on_stage(e: PrismEngine) -> void:
 			mi.set_instance_shader_parameter("seed", fmod(c.x * 0.618 + c.y * 0.271, 1.0) + 0.05)
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			n = mi
+		n.rotation.y = sin(c.x * 12.9 + c.y * 78.2) * 0.014           # set down by hand
 		_board.add_child(n)
 		_bricks[c] = n
 	_paddle = _scene("paddle", "paddle")
@@ -338,7 +352,7 @@ func _push() -> Vector3:
 func _break(c: Vector2i, kind: String) -> void:
 	_last = _cell_pos(c)
 	# the ball has already turned back: the splinters go on the way it came
-	_chips.shatter(_last, _tint(kind), Vector3(_push().x, 0, -_push().z), 24 if kind != "H" else 34)
+	_chips.shatter(_last, _tint(kind), Vector3(_push().x, 0, -_push().z), 64 if kind != "H" else 72)
 	_bricks[c].queue_free()
 	_bricks.erase(c)
 	_down.erase(c)

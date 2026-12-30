@@ -51,28 +51,60 @@ def metal_brick(name, material):
 
 
 def chips():
-    """Pieces of cast glass: thick shells and splinters, cut out of a block by random planes."""
-    for k in range(4):
-        rnd = random.Random(40 + k)
-        bm = bmesh.new()
-        bmesh.ops.create_cube(bm, size=1.0)
-        bmesh.ops.scale(bm, vec=((1.0, 0.8, 0.45), (0.7, 0.7, 0.6), (1.3, 0.45, 0.4), (0.8, 0.9, 0.3))[k], verts=bm.verts)
-        for i in range(7):
-            n = Vector((rnd.gauss(0, 1), rnd.gauss(0, 1), rnd.gauss(0, 1))).normalized()
-            g = bm.verts[:] + bm.edges[:] + bm.faces[:]
-            r = bmesh.ops.bisect_plane(bm, geom=g, plane_co=n * rnd.uniform(0.16, 0.34), plane_no=n, clear_outer=True)
-            e = [x for x in r["geom_cut"] if isinstance(x, bmesh.types.BMEdge)]
-            if e:
-                bmesh.ops.edgeloop_fill(bm, edges=e)
-        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-        me = bpy.data.meshes.new("chip")
-        bm.to_mesh(me)
-        bm.free()
-        o = bpy.data.objects.new("chip", me)
-        bpy.context.scene.collection.objects.link(o)
-        c = sum((v.co for v in me.vertices), Vector()) / len(me.vertices)
-        me.transform(Matrix.Translation(-c))
-        K.finish(o, M("chip_glass"), bevel=0.012, segs=1, smooth=20)
+    """Pieces of cast glass: what is left between the block's own polished faces (flat) and the hollows of the break (balls pressed
+    into it, with the ripples a break leaves). Each is seen from its middle, so its skin is a distance in every direction."""
+    #        polished faces: normal, distance        hollows: how many, radius, how deep      stretched
+    kinds = [([((0, 0, 1), 0.30), ((1, 0, 0), 0.42), ((0, -1, 0), 0.36)], 6, (0.8, 1.6), (0.24, 0.40), (1, 1, 1), 4),
+             ([((0, 0, 1), 0.34), ((-1, 0, 0), 0.40)], 7, (0.7, 1.8), (0.22, 0.42), (1.15, 0.9, 0.9), 4),
+             ([((0, 0, 1), 0.10), ((0, 0, -1), 0.10)], 6, (0.9, 2.4), (0.26, 0.52), (1.2, 0.9, 1), 4),
+             ([((0, 0.2, 1), 0.12)], 6, (0.8, 2.0), (0.12, 0.22), (2.3, 0.8, 0.7), 4)]
+    for k, (flats, n, rad, deep, st, sub) in enumerate(kinds):
+        rnd = random.Random(70 + k)
+        hollows = []
+        for i in range(n):
+            d = Vector((rnd.gauss(0, 1), rnd.gauss(0, 1), rnd.gauss(0, 1))).normalized()
+            r = rnd.uniform(*rad)
+            hollows.append((d * (r + rnd.uniform(*deep)), r, rnd.uniform(16, 26)))
+        for i in range(6):                                  # plain breaks all round, where nothing else has cut it
+            h = 1 - (i + 0.5) / 3
+            a = i * 2.4 + k
+            flats = flats + [((math.sqrt(1 - h * h) * math.cos(a), math.sqrt(1 - h * h) * math.sin(a), h), rnd.uniform(0.50, 0.66))]
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=sub, radius=1)
+        o = K.active()
+        me = o.data
+
+        def skin(d):
+            best, nrm = 1.2, d
+            for q, h in flats:
+                q = Vector(q).normalized()
+                c = q.dot(d)
+                if c > 1e-3 and h / c < best:
+                    best, nrm = h / c, q
+            for c, r, w in hollows:
+                b = c.dot(d)
+                disc = b * b - c.length_squared + r * r
+                if b > 0 and disc > 0 and b - math.sqrt(disc) < best:
+                    best = b - math.sqrt(disc)
+                    p = d * best
+                    side = p - c.normalized() * p.dot(c.normalized())
+                    ripple = 0.10 * math.sin(side.length * w * 2.2) * min(1.0, side.length * 4)
+                    nrm = ((c - p).normalized() + side.normalized() * ripple).normalized()
+            return best, nrm
+        dirs = [v.co.normalized() for v in me.vertices]
+        for v, d in zip(me.vertices, dirs):
+            p = d * skin(d)[0]
+            v.co = Vector((p.x * st[0], p.y * st[1], p.z * st[2]))
+        nr = []
+        for p in me.polygons:                                # one surface a face: the edges between them stay sharp
+            mid = sum((dirs[v] for v in p.vertices), Vector()).normalized()
+            near = [skin((dirs[me.loops[l].vertex_index] * 0.97 + mid * 0.03).normalized())[1] for l in p.loop_indices]
+            m = skin(mid)[1]
+            nr += [tuple(Vector((q.x / st[0], q.y / st[1], q.z / st[2])).normalized()) for q in (x if x.dot(m) > 0.9 else m for x in near)]
+        for p in me.polygons:
+            p.use_smooth = True
+        me.materials.clear()
+        me.materials.append(M("chip_glass"))
+        me.normals_split_custom_set(nr)
         P.export_glb(o, "chip_%d" % k)
 
 
@@ -102,7 +134,10 @@ def run(a, b, prof, material, name="run", smooth=30):
         bmesh.ops.reverse_faces(bm, faces=bm.faces)
     bm.to_mesh(me)
     bm.free()
-    return K.finish(o, material, smooth=smooth)
+    o = K.finish(o, material, smooth=smooth)
+    along = 1 if abs(d.y) > 0.5 else 0
+    P.decal(o, lambda p, q: (p[along] * 0.16 + a.x * 0.03, ((p[1 - along] if abs(q.z) > 0.5 else p.z) * 0.16 + a.y * 0.07)))
+    return o
 
 
 def moulding(w, top, low=-0.6):
@@ -174,7 +209,8 @@ def frame():
         for y in (hh + T / 2, front - 0.3):
             tall = RAIL if y > 0 else 0.30
             c = (sx * (hw + T / 2), y, (tall - 0.6) / 2)
-            parts.append(box((T + 0.004, T + 0.004 if y > 0 else 0.604, tall + 0.6), c, wood, bevel=0.05, segs=4))
+            b = box((T + 0.004, T + 0.004 if y > 0 else 0.604, tall + 0.6), c, wood, bevel=0.05, segs=4)
+            parts.append(P.decal(b, lambda p, q: (p.y * 0.16 + sx * 0.3, (p.x if abs(q.z) > 0.5 else p.z) * 0.16)))
             if y > 0:
                 parts.append(box((0.58, 0.58, 0.02), (c[0], y, tall + 0.004), brass, bevel=0.008))
                 for px, py, t in ((-0.19, -0.19, 0.3), (0.19, -0.19, 1.4), (0.0, 0.19, 2.2)):

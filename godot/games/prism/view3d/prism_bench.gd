@@ -26,24 +26,6 @@ static func build(root: Node3D) -> void:
 			lift = box.end.z
 		n.transform = Transform3D(turn, Vector3(t[1].x, FOOT + lift, t[1].y))
 		root.add_child(n)
-	# bearings in the bowl
-	var ball: Node3D = (load(M + "ball.glb") as PackedScene).instantiate()
-	var mesh: Mesh = (ball.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
-	ball.free()
-	var steel := StandardMaterial3D.new()
-	steel.metallic = 1.0
-	steel.roughness = 0.07
-	steel.albedo_color = Color(0.8, 0.8, 0.79)
-	var rnd := RandomNumberGenerator.new()
-	rnd.seed = 5
-	for i in 46:
-		var a := i * 2.4
-		var r := 0.30 * sqrt(float(i % 24))
-		var mi := MeshInstance3D.new()
-		mi.mesh = mesh
-		mi.material_override = steel
-		mi.position = Vector3(12.4 + cos(a) * r, FOOT + 0.52 + r * r * 0.16 + (0.27 if i >= 24 else 0.0), 5.4 + sin(a) * r)
-		root.add_child(mi)
 
 
 static func _bounds(n: Node3D) -> AABB:

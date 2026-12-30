@@ -25,7 +25,7 @@ vec3 outside(vec3 q, vec3 r, vec3 n) {
 		vec4 m = brick_at(c);
 		if (m.a > 0.25) { return glass_seen(w, r, abs(n), m, 0.8) * 2.4; }
 		if (abs(org.x) < 6.6) { return trace(w + r * 0.002, r, 1.0, 4); }
-		if (r.y < 0.0) { return vec3(0.16, 0.07, 0.025) * (sun_col * sun_dir.y + sky_col); }         // on the bench
+		if (r.y < 0.0) { return floor_at(w + r * ((w.y + 0.6) / -r.y)); }         // on the bench
 	}
 	return env(r, 1.0) + sun_col * smoothstep(0.985, 0.995, dot(r, sun_dir)) * 6.0;
 }
@@ -53,8 +53,8 @@ void fragment() {
 	vec3 v = normalize(wpos - CAMERA_POSITION_WORLD);
 	vec3 n = normalize(wnrm);
 	vec3 o = wpos - org;
-	vec3 wob = texture(t_detail, (abs(n.y) > 0.7 ? o.xz : o.xy + o.zz) * 0.8 + seed * 0.37).rgb;
-	vec3 wob2 = texture(t_detail, (abs(n.y) > 0.7 ? o.zx : o.yx + o.zz) * 0.8 + seed * 0.61).rgb;
+	vec3 wob = textureLod(t_detail, (abs(n.y) > 0.7 ? o.xz : o.xy + o.zz) * 0.6 + seed * 0.37, 4.0).rgb;
+	vec3 wob2 = textureLod(t_detail, (abs(n.y) > 0.7 ? o.zx : o.yx + o.zz) * 0.6 + seed * 0.61, 4.0).rgb;
 	n = normalize(n + vec3(wob.b - 0.5, 0.0, wob2.b - 0.5) * 0.09);                    // the mould's skin
 	float ndv = clamp(-dot(v, n), 0.0, 1.0);
 	float f = 0.04 + 0.96 * pow(1.0 - ndv, 5.0);
@@ -64,7 +64,7 @@ void fragment() {
 	col += sun_col * lit * (smoothstep(0.996, 0.9985, dot(r, sun_dir)) * 5.0 + pow(max(dot(r, sun_dir), 0.0), 90.0) * 0.12);
 	vec3 d = refract(v, n, 1.0 / 1.52);
 	vec3 left = vec3(1.0 - f);
-	vec3 absorb = -log(max(tint, vec3(0.004)));
+	vec3 absorb = -log(max(tint, vec3(0.004))) * (1.0 + 0.45 * (fract(seed * 7.31) - 0.5));        // no two melts alike
 	o = clamp(o, vec3(-HALF.x, 0.0, -HALF.y) + 0.0005, vec3(HALF.x, HIGH, HALF.y) - 0.0005);
 	float bub = bubbles(o, d, 0.0);
 	vec3 first = o;
@@ -102,7 +102,7 @@ void fragment() {
 		}
 		left *= exp(-absorb * t);
 		o += d * t;
-		vec3 nn = normalize(-m + (vec3(texture(t_detail, o.xz * 0.9 + seed).b, 0.5, texture(t_detail, o.zx * 0.9 + seed * 2.0).b) - 0.5) * 0.10);
+		vec3 nn = normalize(-m + (vec3(textureLod(t_detail, o.xz * 0.7 + seed, 4.0).b, 0.5, textureLod(t_detail, o.zx * 0.7 + seed * 2.0, 4.0).b) - 0.5) * 0.10);
 		vec3 q = refract(d, nn, 1.52);
 		if (dot(q, q) > 0.0) {
 			float c = 1.0 - clamp(-dot(q, nn), 0.0, 1.0);
@@ -117,7 +117,7 @@ void fragment() {
 		if (max(left.r, max(left.g, left.b)) < 0.02) { break; }
 	}
 	col += left * (sky_col * 0.5 + sun_col * 0.08 * lit);
-	col += (tint * 0.8 + tint * tint * 0.4) * sun_col * lit * 0.035;                      // cast glass is a little cloudy: it holds some light
+	col += (tint * 0.8 + tint * tint * 0.4) * sun_col * lit * 0.018;                      // cast glass is a little cloudy: it holds some light
 	// dust and finger marks on top
 	float dust = smoothstep(0.5, 0.9, wob.b * 0.6 + texture(t_detail, first.xz * 2.7 + seed).b * 0.5) * max(n.y, 0.0);
 	col += (sky_col + sun_col * lit * 0.4) * dust * 0.03;

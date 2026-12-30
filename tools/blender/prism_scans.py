@@ -23,6 +23,88 @@ JOBS = {
 }
 
 
+def strew(me):
+    """The pencils come laid out like a catalogue: some go into the cup, the others lie about it."""
+    import math, random
+    from mathutils import Vector
+    rnd = random.Random(3)
+    cup = max(me, key=lambda o: bounds(o)[1].z - bounds(o)[0].z if (bounds(o)[1].x - bounds(o)[0].x) > 0.04 and (bounds(o)[1].y - bounds(o)[0].y) > 0.04 else -1)
+    lo, hi = bounds(cup)
+    c = (lo + hi) / 2
+    n = 0
+    for o in me:
+        if o is cup:
+            continue
+        a, b = bounds(o)
+        o.data.transform(Matrix.Translation(-(a + b) / 2))
+        a, b = bounds(o)
+        size = b - a
+        k = max(range(3), key=lambda i: size[i])
+        o.data.transform(Vector([1.0 if i == k else 0.0 for i in range(3)]).rotation_difference(Vector((1, 0, 0))).to_matrix().to_4x4())      # along X
+        a, b = bounds(o)
+        long = b.x - a.x
+        if long > 0.09 and n < 4:                           # standing, leaning on the rim
+            n += 1
+            tilt = Matrix.Rotation(rnd.uniform(0, 6.28), 4, "Z") @ Matrix.Rotation(-math.pi / 2 + 0.24, 4, "Y")
+            o.data.transform(tilt)
+            a, b = bounds(o)
+            o.data.transform(Matrix.Translation((c.x, c.y, lo.z + 0.004 - a.z)))
+        else:
+            o.data.transform(Matrix.Rotation(rnd.uniform(-0.5, 0.9) + 1.2, 4, "Z"))
+            a, b = bounds(o)
+            o.data.transform(Matrix.Translation((c.x - 0.09 - 0.022 * n + rnd.uniform(-0.01, 0.01), c.y + rnd.uniform(-0.05, 0.05), lo.z - a.z)))
+            n += 1
+
+
+def bearings(bowl):
+    """Steel balls poured into the bowl: pushed apart, and let down on it until they lie still."""
+    import math, random
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    R = 0.15
+    tree = BVHTree.FromPolygons([v.co.copy() for v in bowl.data.vertices], [tuple(p.vertices) for p in bowl.data.polygons])
+    rnd = random.Random(2)
+    P = [Vector((rnd.uniform(-1.1, 1.1), rnd.uniform(-1.1, 1.1), 1.8 + 0.12 * i)) for i in range(64)]
+    for step in range(700):
+        for p in P:
+            p.z -= 0.03
+            p.x *= 0.999
+            p.y *= 0.999
+        for it in range(3):
+            for i in range(len(P)):
+                for j in range(i):
+                    d = P[i] - P[j]
+                    l = d.length
+                    if 1e-6 < l < 2 * R:
+                        d *= (2 * R - l) / l / 2
+                        P[i] += d
+                        P[j] -= d
+            for p in P:
+                q, n, _, l = tree.find_nearest(p)
+                hit = tree.ray_cast(Vector((p.x, p.y, 5)), Vector((0, 0, -1)))[0]
+                if hit and p.z < hit.z + R * 0.6:
+                    p.z = hit.z + R * 0.6
+                elif q and l < R:
+                    up = (p - q).normalized()
+                    p += up * (R - l)
+    me = bpy.data.meshes.new("bearings")
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=14, radius=R)
+    ball = bpy.context.view_layer.objects.active
+    vs, fs = [], []
+    for p in P:
+        k = len(vs)
+        vs += [tuple(v.co + p) for v in ball.data.vertices]
+        fs += [tuple(i + k for i in f.vertices) for f in ball.data.polygons]
+    me.from_pydata(vs, [], fs)
+    for f in me.polygons:
+        f.use_smooth = True
+    bpy.data.objects.remove(ball)
+    me.materials.append(bpy.data.materials.new("bearing_steel"))
+    o = bpy.data.objects.new("bearings", me)
+    bpy.context.scene.collection.objects.link(o)
+    return o
+
+
 def build(name, scan, tris, size):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=os.path.join(SRC, scan, scan + ".gltf"))
@@ -37,6 +119,8 @@ def build(name, scan, tris, size):
     for o in list(bpy.data.objects):
         if o not in me:
             bpy.data.objects.remove(o)
+    if name == "pencils":
+        strew(me)
     bpy.ops.object.select_all(action="SELECT")
     bpy.context.view_layer.objects.active = me[0]
     if len(me) > 1:
@@ -55,7 +139,7 @@ def build(name, scan, tris, size):
         bsdf = next((x for x in mat.node_tree.nodes if x.type == "BSDF_PRINCIPLED"), None)
         got = []
         for key, sock in (("col", "Base Color"), ("nrm", "Normal"), ("arm", "Roughness")):
-            img = source(bsdf.inputs[sock]) if bsdf and not any(g in pic for g in ("glass", "alpha")) else None      # plain glass in the game
+            img = source(bsdf.inputs[sock]) if bsdf and not pic.endswith(("_glass", "_lens")) else None      # plain glass in the game
             if img:
                 cut = key == "col" and bsdf.inputs["Alpha"].is_linked
                 picture(img, os.path.join(ART, "textures", "scan_%s_%s.%s" % (pic, key, "png" if cut else "jpg")), size if key != "arm" else size // 2)
@@ -64,8 +148,11 @@ def build(name, scan, tris, size):
         slot.material = clean
         print("   ", clean.name, got)
     o.name = o.data.name = "set_" + name
+    more = bearings(o) if name == "bowl" else None
     bpy.ops.object.select_all(action="DESELECT")
     o.select_set(True)
+    if more:
+        more.select_set(True)
     bpy.ops.export_scene.gltf(filepath=os.path.join(ART, "models", "set_" + name + ".glb"), export_format="GLB", use_selection=True,
                               export_image_format="NONE", export_yup=True, export_tangents=False)
     lo, hi = bounds(o)

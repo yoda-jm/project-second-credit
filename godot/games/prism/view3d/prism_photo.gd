@@ -11,7 +11,7 @@ const PAINT := {"rough_lo": 0.12, "rough_hi": 0.3, "edge": 0.5, "edge_col": Colo
 const KINDS := {
 	"walnut_fine": {"scan": "walnut", "mean": WALNUT, "tint": Color(0.36, 0.20, 0.115), "contrast": 1.5, "scale": 0.8, "rough_lo": 0.2, "rough_hi": 0.42, "bump": 0.4, "edge": 0.4, "edge_col": Color(0.42, 0.27, 0.16), "edge_metal": 0.0,
 		"edge_rough": 0.4, "dirt": 0.8, "contact": 0.4, "coat": 0.5, "coat_rough": 0.15, "scratches": 0.4, "fingers": 0.4},
-	"walnut": {"scan": "walnut", "mean": WALNUT, "tint": Color(0.33, 0.185, 0.105), "contrast": 1.6, "scale": 0.16, "rough_lo": 0.25, "rough_hi": 0.5, "bump": 0.5, "edge": 0.45, "edge_col": Color(0.45, 0.29, 0.17), "edge_metal": 0.0,
+	"walnut": {"scan": "walnut", "by_uv2": true, "mean": WALNUT, "tint": Color(0.33, 0.185, 0.105), "contrast": 1.6, "scale": 0.16, "rough_lo": 0.25, "rough_hi": 0.5, "bump": 0.5, "edge": 0.45, "edge_col": Color(0.45, 0.29, 0.17), "edge_metal": 0.0,
 		"edge_rough": 0.45, "dirt": 0.9, "contact": 0.5, "coat": 0.45, "coat_rough": 0.16, "scratches": 0.5, "fingers": 0.4, "detail_scale": 0.35},
 	"brass_fit": {"scan": "iron", "mean": IRON, "metallic": 1.0, "scale": 0.9, "tint": Color(1.5, 1.14, 0.58), "contrast": 0.7, "rough_lo": 0.16, "rough_hi": 0.46, "bump": 0.3, "edge": 0.5, "edge_col": Color(0.95, 0.76, 0.42), "edge_rough": 0.18,
 		"dirt": 0.8, "dirt_col": Color(0.06, 0.04, 0.018), "tarnish": 0.15, "tarnish_col": Color(0.42, 0.3, 0.17), "scratches": 0.5, "fingers": 0.4, "detail_scale": 0.9},
@@ -56,6 +56,7 @@ static func shader(name: String) -> ShaderMaterial:
 	m.shader = load(SH + name + ".gdshader")
 	m.set_shader_parameter("t_env", tex("room.hdr"))
 	m.set_shader_parameter("t_detail", tex("detail.jpg"))
+	m.set_shader_parameter("t_bench", tex("bench_col.jpg"))
 	m.set_shader_parameter("t_stone", tex("carrara_col.jpg"))
 	return m
 
@@ -73,6 +74,8 @@ static func dress(root: Node, mask := "") -> void:
 				mi.set_surface_override_material(i, scan(id))
 			elif id == "ball_glass":                     # alone, in the menu
 				mi.set_surface_override_material(i, _alone("steel", {"alone": 1.0}))
+			elif id == "bearing_steel":
+				mi.set_surface_override_material(i, _bearing())
 			elif id == "brick_glass":
 				mi.set_surface_override_material(i, _alone("glass", {"tint": GLASS["e"]}))
 
@@ -83,6 +86,16 @@ static func _alone(name: String, set: Dictionary) -> ShaderMaterial:
 		for k in set:
 			_cache[name].set_shader_parameter(k, set[k])
 	return _cache[name]
+
+
+static func _bearing() -> StandardMaterial3D:
+	if not _cache.has("bearing"):
+		var m := StandardMaterial3D.new()
+		m.metallic = 1.0
+		m.roughness = 0.1
+		m.albedo_color = Color(0.72, 0.72, 0.72)
+		_cache["bearing"] = m
+	return _cache["bearing"]
 
 
 static func scan(id: String) -> StandardMaterial3D:

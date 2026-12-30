@@ -12,6 +12,7 @@ uniform sampler2D t_map : hint_default_black, filter_nearest, repeat_disable;   
 uniform sampler2D t_env : filter_linear_mipmap, repeat_enable;
 uniform sampler2D t_stone : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D t_detail : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D t_bench : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float env_energy = 1.0;
 uniform float env_turn = 0.0;
 uniform vec3 sun_dir = vec3(-0.45, 0.55, -0.7);      // towards it
@@ -132,7 +133,16 @@ vec3 stone(vec2 p) { return LIN(texture(t_stone, p * stone_scale + 0.31).rgb); }
 
 vec3 floor_light(vec3 p) { return sun_col * sun_dir.y * through(p) * window(p) + sky_col * nook(p); }
 
+vec3 boards(vec2 p) {
+	vec3 c = LIN(texture(t_bench, p * 0.085 + vec2(0.17, 0.02)).rgb);
+	return mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.62) * 0.95;
+}
+
 vec3 floor_at(vec3 p) {
+	if (abs(p.x) > 7.4) {
+		p.y = -0.6;
+		return boards(p.xz) * floor_light(p);
+	}
 	if (abs(p.x) > 6.5 || p.z < -8.5) { return vec3(0.10, 0.045, 0.018) * (sun_col * sun_dir.y * 0.7 + sky_col); }
 	return stone(p.xz) * floor_light(p);
 }

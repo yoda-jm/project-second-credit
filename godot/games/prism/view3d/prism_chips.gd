@@ -3,7 +3,7 @@ extends Node3D
 ## What a broken brick leaves: splinters of its own glass that fly, fall, bounce and slide on the stone, each with the patch of
 ## coloured sunlight it throws, and are gone after a while. `rate` slows them with the picture.
 
-const MOST := 150            ## of each shape
+const MOST := 120            ## of each shape
 const SHAPES := 4
 const M := "res://games/prism/art/models/chip_%d.glb"
 const HIDDEN := Transform3D(Basis(Vector3(0.0001, 0, 0), Vector3(0, 0.0001, 0), Vector3(0, 0, 0.0001)), Vector3(0, -50, 0))
@@ -16,6 +16,9 @@ var light: ShaderMaterial
 var _mm: Array[MultiMesh] = []
 var _spots: Array[MultiMesh] = []
 var _bits: Array = []                ## per shape: Array of {p, v, q (turn), w (spin), s, life, floor}
+## each shape's own flat faces, on which it comes to rest
+const FACES := [[Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, 0, 1)], [Vector3(0, 1, 0), Vector3(-1, 0, 0)], [Vector3(0, 1, 0), Vector3(0, -1, 0)], [Vector3(0, 0.98, -0.2)]]
+var _far: Array[PackedVector3Array] = []     ## per shape: the points that stick out most, any way it is turned
 var _next := [0, 0, 0, 0]
 var _rng := RandomNumberGenerator.new()
 
@@ -32,12 +35,51 @@ func _ready() -> void:
 	for k in SHAPES:
 		var n: Node3D = (load(M % k) as PackedScene).instantiate()
 		var mesh: Mesh = (n.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+		_far.append(_outmost(mesh))
 		_mm.append(_many(mesh, glass))
 		_spots.append(_many(flat, light))
 		n.free()
 		var a: Array[Dictionary] = []
 		a.resize(MOST)
 		_bits.append(a)
+
+
+func _outmost(mesh: Mesh) -> PackedVector3Array:
+	var pts: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var out := PackedVector3Array()
+	for i in 26:
+		var h := 1.0 - (i + 0.5) / 13.0
+		var d := Vector3(sqrt(1.0 - h * h) * cos(i * 2.4), h, sqrt(1.0 - h * h) * sin(i * 2.4))
+		var best := pts[0]
+		for p in pts:
+			if p.dot(d) > best.dot(d):
+				best = p
+		if best not in out:
+			out.append(best)
+	return out
+
+
+## How far below its middle a piece reaches.
+func _foot(k: int, q: Quaternion, s: float) -> float:
+	var down := q.inverse() * Vector3.DOWN
+	var m := 0.0
+	for p in _far[k]:
+		m = maxf(m, p.dot(down))
+	return m * s
+
+
+## The turn that lays the piece on its nearest flat face.
+func _lying(k: int, q: Quaternion) -> Quaternion:
+	var best := Vector3.UP
+	var most := -2.0
+	for n: Vector3 in FACES[k]:
+		var w := q * n
+		if -w.y > most:
+			most = -w.y
+			best = w
+	if most < -0.98:
+		return Quaternion(Vector3.RIGHT, PI) * q
+	return Quaternion(best.normalized(), Vector3.DOWN) * q
 
 
 func _many(mesh: Mesh, mat: Material) -> MultiMesh:
@@ -72,11 +114,12 @@ func shatter(pos: Vector3, tint: Vector3, push := Vector3.ZERO, amount := 20, fo
 		var k := i % SHAPES
 		var at := Vector3(_rng.randf_range(-0.42, 0.42), _rng.randf_range(0.08, 0.56), _rng.randf_range(-0.18, 0.18))
 		var out := Vector3(at.x * 1.6, _rng.randf_range(0.2, 1.1), at.z * 3.0)
-		var big := i < 7
+		var big := i < 8
+		var dust := i >= 26
 		_bits[k][_next[k]] = {"p": pos + at, "v": (out * _rng.randf_range(1.2, 3.4) + push * _rng.randf_range(0.1, 0.5)) * force,
 			"q": Quaternion(Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1), _rng.randf_range(-1, 1)).normalized(), _rng.randf() * TAU),
 			"w": Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1), _rng.randf_range(-1, 1)) * 14.0,
-			"s": _rng.randf_range(0.22, 0.36) if big else _rng.randf_range(0.05, 0.16), "life": _rng.randf_range(2.6, 5.0), "rest": false}
+			"s": _rng.randf_range(0.22, 0.36) if big else _rng.randf_range(0.018, 0.05) if dust else _rng.randf_range(0.05, 0.16), "life": _rng.randf_range(2.6, 5.0), "rest": false}
 		var c := Color(tint.x, tint.y, tint.z, _rng.randf())
 		_mm[k].set_instance_custom_data(_next[k], c)
 		_spots[k].set_instance_custom_data(_next[k], c)
@@ -99,7 +142,7 @@ func _process(delta: float) -> void:
 			var p: Vector3 = b["p"]
 			var v: Vector3 = b["v"]
 			var s: float = b["s"]
-			var low := s * 0.16
+			var low := s * 0.3 if s < 0.12 or p.y > s else _foot(k, b["q"], s)
 			for c in beads:
 				var o := Vector3(p.x - c.x, 0, p.z - c.z)
 				if p.y < 0.35 and o.length_squared() < 0.075:
@@ -117,7 +160,11 @@ func _process(delta: float) -> void:
 					else:
 						v = Vector3(v.x, 0, v.z).move_toward(Vector3.ZERO, 9.0 * delta)
 						b["w"] = (b["w"] as Vector3).move_toward(Vector3.ZERO, 60.0 * delta)
-						if v.length_squared() < 0.001:
+						b["w"] = (b["w"] as Vector3) * exp(-12.0 * delta)
+						var lie := _lying(k, b["q"])
+						b["q"] = (b["q"] as Quaternion).slerp(lie, 1.0 - exp(-14.0 * delta)).normalized()
+						p.y = _foot(k, b["q"], s)
+						if v.length_squared() < 0.001 and (b["q"] as Quaternion).angle_to(lie) < 0.02:
 							b["rest"] = true
 				if absf(p.x) > 6.35:
 					p.x = signf(p.x) * 6.35
