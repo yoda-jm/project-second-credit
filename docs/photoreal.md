@@ -39,6 +39,7 @@ Scores of the fourth critic, out of 10 (10 passes for a photograph):
 Glimmerdeep got a single score for all its pictures: 5.5, 5.5, 5.5, then 6 from the fourth critic. Its weakest part is the miner's head.
 Marble Drift, seen from above and close up, by its four critics: 5 and 6, 5.5 and 6, 5 and 5.5, then 5.5 and 6.5. Its weakest part is the board's edge.
 Nightbite, the same way: 5.5 and 3.5, 5.5 and 4, 6 and 5, then 6 and 5. Its weakest part is the scanned things on the wall, soft beside the sign.
+Prism Breaker: 5 and 5, 5.5 and 4.5, 5 and 5.5, then 5.5 and 6. Its brass lining still looks painted, and its wall a little like plastic from above.
 Frostpeak Games was scored by event instead (before, fourth critic): speed skating 3, 5; ski jump 3, 5; biathlon 2.5, 5; bobsled 3, 6.
 Its weakest part is people seen close up, then bare snow.
 
