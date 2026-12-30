@@ -152,10 +152,10 @@ Second Credit stands on the work of many people. Everything below is free and op
 
 ## Game 14 (Inkstorm, working title)
 
-- Inspired by *Qix* (Taito, 1981). None of its code, graphics, sounds or music are in this repo: the painted map,
-  the ink storm, the sparks and the sounds are original.
-- The marker, sparks, map props, frame and inkwell are built by `tools/blender/inkstorm_models.py`; the relief is a
-  shader (`godot/games/inkstorm/shaders/ink_board.gdshader`); sound effects and both music loops are synthesised by
+- Inspired by *Qix* (Taito, 1981). None of its code, graphics, sounds or music are in this repo: the pool of
+  ink and its cities, the storm, the sparks and the sounds are original.
+- The frame, the pen and the sparks are built by `tools/blender/inkstorm_neon.py`; the ink, the cities, the storm and the light are
+  shaders (`godot/games/inkstorm/shaders/`); sound effects and both music loops are synthesised by
   `tools/audio/inkstorm_sfx.py` and `inkstorm_music.py`.
 
 ## Game 15 (Mossfolk, working title)
@@ -249,9 +249,8 @@ Second Credit stands on the work of many people. Everything below is free and op
 ## Game 25 (Nova Wardens, working title)
 
 - Inspired by *Space Invaders* (Taito, 1978). None of its code, graphics or sounds are in this repo: the three aliens,
-  the cannon, the mothership, the night coast and the march beat are our own designs.
-- Models by `tools/blender/novawardens_models.py`, the night coast by `tools/blender/novawardens_city.py` (with shaders
-  in `godot/games/novawardens/shaders/`); sound effects and music by `tools/audio/novawardens_sfx.py` and
+  the cannon, the mothership, the bay and the march beat are our own designs.
+- Models by `tools/blender/nova_fleet.py`; the gate's light, the city and the water are shaders (`godot/games/novawardens/shaders/`); sound effects and music by `tools/audio/novawardens_sfx.py` and
   `novawardens_music.py`.
 
 ## Game 26 (Lantern Links, working title)

@@ -25,7 +25,8 @@ void fragment() {
 	if (stands > 0.5 && wpos.y * up < 0.0) { discard; }
 	vec3 v = normalize(wpos - CAMERA_POSITION_WORLD);
 	vec3 n = normalize(wnrm);
-	vec3 a = abs(normalize(cross(dFdx(lpos), dFdy(lpos))));
+	vec3 a = cross(dFdx(lpos), dFdy(lpos));
+	a = abs(a) / max(length(a), 1e-12);
 	vec2 q = (a.z > 0.6 ? lpos.xy : a.x > 0.6 ? lpos.zy : lpos.xz) * grain;
 	float brush = texture(t_detail, q * vec2(0.45, 6.0)).r - 0.5;
 	float wear = texture(t_detail, q * 0.9 + 0.2).b;

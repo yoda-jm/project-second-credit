@@ -126,8 +126,10 @@ decisions below are settled unless the owner reopens them.
    want realism here): an arena of black glass over a city by night; crystal, splinters, metal and floor share one map of the bricks and the
    ball's light goes through them (`shaders/arena.gdshaderinc`), `prism_look.gd`, `prism_city.gd`, `prism_chips.gd`,
    `tools/blender/prism_arena.py` (`prism_models.py` only stays for its helpers). `--level=N`, `--last=N` leaves N bricks.
-16. Game 14, **Inkstorm** (Qix-like, `godot/games/inkstorm/`): claim 75% of the map; land rises as a painted relief
-   (`shaders/ink_board.gdshader`), one storm then two, sparks and the fuse, slow lines score double; `--stage=N`.
+16. Game 14, **Inkstorm** (Qix-like, `godot/games/inkstorm/`): claim 75% of the map; one storm then two, sparks and
+   the fuse, slow lines score double. Neon and metal look: a pool of black ink; a city rises where it is claimed (`view3d/ink_city.gd`, a block per
+   cell, raised in `shaders/city.gdshader`; a new claim is worked out on a thread), `ink_look.gd`, `tools/blender/inkstorm_neon.py`; the camera ends
+   among the towers. `--stage=N`, `--last` starts with most of the map claimed.
 17. Game 15, **Mossfolk** (Lemmings-like, `godot/games/mossfolk/`): pixel terrain, eight skills, five levels in
    `levels/*.moss` (our text format, each with a recorded solution the demo plays and a test checks); `--level=N`.
    Open item: an importer for the player's original level files (it needs their graphics sets, read locally).
@@ -169,7 +171,9 @@ decisions below are settled unless the owner reopens them.
    F2 or `--versus` for two players; the beach diorama (`view3d/spike_beach.gd`) cycles noon, sunset and night.
 28. Game 25, **Nova Wardens** (Space Invaders-like, `godot/games/novawardens/`): the classic rules in the arcade's
    224 x 256 pixel space (ripple march, bombs, the mothership's 23rd shot, pixel shields shown as voxels); an
-   autopilot that leads its targets; the night coast (`view3d/nova_backdrop.gd`) with `alarm()` as the fleet descends.
+   autopilot that leads its targets; neon and metal look: a gate of light in a bay (`view3d/nova_bay.gd`,
+   `nova_fleet.gd`, `nova_look.gd`, `tools/blender/nova_fleet.py`), red as the fleet descends; the last shot of a wave is seen in slow motion from
+   close by (the game plays a copy of the rules ahead). `--last=N` leaves N invaders.
 29. Game 26, **Lantern Links** (mini-golf, after Mini-Putt and Zany Golf, `godot/games/lanternlinks/`): nine holes in
    `courses/lantern_garden.links` (our text format: cells, heights, ramps, bumps, gadgets; spec in
    `docs/games/lanternlinks.md`), arcade 2.5D ball physics (`engine/links_physics.gd`), windmill, loop, jump, pipes,

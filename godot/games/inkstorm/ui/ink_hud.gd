@@ -1,7 +1,7 @@
 class_name InkHud
 extends Control
 ## Inkstorm HUD: score and best, the land's name, lives, a ring of the land claimed against the target, the share of
-## each claim popping where it was made (doubled for slow lines), READY, LAND CLAIMED, GAME OVER.
+## each claim popping where it was made (doubled for slow lines), READY, CITY CLAIMED, GAME OVER.
 
 const ACCENT := Color(1.0, 0.75, 0.35)
 
@@ -84,7 +84,7 @@ func _draw() -> void:
 	if e.phase == InkEngine.Phase.READY and e.time < 2.0:
 		HudKit.banner(self, vp, vp.y * 0.45, "STAGE %d" % (game.stage + 1), land.to_upper(), ACCENT, clampf(e.phase_t * 2.0, 0.0, 1.0))
 	elif e.phase == InkEngine.Phase.CLEARED:
-		HudKit.banner(self, vp, vp.y * 0.45, "LAND CLAIMED", "%d%%" % int(e.claimed * 100.0), HudKit.GOOD, 1.0)
+		HudKit.banner(self, vp, vp.y * 0.45, "CITY CLAIMED", "%d%%" % int(e.claimed * 100.0), HudKit.GOOD, clampf((e.phase_t - 1.3) * 2.0, 0.0, 1.0))
 	if game.over:
 		HudKit.banner(self, vp, vp.y * 0.5, "GAME OVER", "SCORE %d" % e.score, HudKit.BAD, 1.0)
 		if not game.demo:

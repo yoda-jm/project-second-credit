@@ -44,6 +44,19 @@ it futuristic, so it is now an arena of light and no longer part of this list.
 Frostpeak Games was scored by event instead (before, fourth critic): speed skating 3, 5; ski jump 3, 5; biathlon 2.5, 5; bobsled 3, 6.
 Its weakest part is people seen close up, then bare snow.
 
+## Neon and metal instead
+
+Abstract arcade games get another look: Prism Breaker, Nova Wardens and Inkstorm. What they share:
+
+- Every shader is `unshaded` and works out its own light: a small painted room to mirror (`env()`), a handful of lamps passed as uniforms, one
+  `.gdshaderinc` per game that all its materials read. It costs 4 to 6 ms at 1080p and looks the same in the browser (`OUT` and `ADD` turn linear
+  light into what that renderer wants).
+- Dark metal with thin lines of light; two neon colours per level and a third for the enemy. A line's strength stays under 1, or it turns white.
+- Models come from Blender with materials that are only names (`hull_dark`, `glow_a`); the game's `*_look.gd` gives them metal or light.
+- Lights too small to be told apart at a distance fade to their mean (`fwidth`), or they flicker.
+- A normal made from screen derivatives must survive a length of zero: one invalid pixel, spread by the glow, blackens the whole picture.
+- Whatever appears later is shown once, tiny, behind the loading screen, and heavy work after an event goes to a thread: no stops.
+
 ## In the menu
 
 The objects floating behind the launcher are the games' own models. A game's `"dress"` entry in `core/game_registry.gd` names

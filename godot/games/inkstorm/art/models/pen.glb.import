@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://c3ogeokppwn3t"
-path="res://.godot/imported/tree_pine.glb-8f051e47314b6499563d026409d44857.scn"
+uid="uid://dopoa4wk3atbr"
+path="res://.godot/imported/pen.glb-188679c22a2482a3f543060ea28e6bb4.scn"
 
 [deps]
 
-source_file="res://games/inkstorm/art/models/tree_pine.glb"
-dest_files=["res://.godot/imported/tree_pine.glb-8f051e47314b6499563d026409d44857.scn"]
+source_file="res://games/inkstorm/art/models/pen.glb"
+dest_files=["res://.godot/imported/pen.glb-188679c22a2482a3f543060ea28e6bb4.scn"]
 
 [params]
 

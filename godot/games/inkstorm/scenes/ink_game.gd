@@ -10,7 +10,11 @@ signal game_over()
 
 const E = preload("res://games/inkstorm/engine/ink_engine.gd")
 
+const E_SHOWN := 3.5 - InkView3D.FINALE      ## the engine counts down from 3.5; the finished city is looked at for longer
+
 var engine: InkEngine
+var nearly := false         ## "--last": the first stage starts with most of the map claimed (captures of the ending)
+var _enough := false        ## a key was pressed: on to the next stage
 var stage := 0
 var demo := false
 var demo_locked := false
@@ -30,9 +34,25 @@ func start(seed := -1) -> void:
 
 
 func _new_stage(lives: int, score: int) -> void:
+	_enough = false
 	engine = InkEngine.new(stage, _seed + stage * 31, lives, score)
+	if nearly:
+		nearly = false
+		_claim_most()
 	_bot = InkBot.new(_seed + stage)
 	stage_started.emit(engine)
+
+
+func _claim_most() -> void:
+	for y in E.H:
+		for x in range(40, E.W):
+			engine.grid[y * E.W + x] = E.CLAIMED
+			engine.claim_time[y * E.W + x] = -10.0
+	engine._count()
+	for i in engine.storms.size():
+		engine.storms[i]["pos"] = Vector2(14 + i * 10, E.H * 0.35)
+	engine.pos = engine._nearest_edge(Vector2i(40, E.H * 3 / 4))
+	engine._reset_sparks()
 
 
 func _process(delta: float) -> void:
@@ -45,7 +65,7 @@ func _process(delta: float) -> void:
 		if demo:
 			get_tree().create_timer(5.0).timeout.connect(func(): start(_seed + 1))
 		return
-	if engine.phase == E.Phase.CLEARED and engine.phase_t <= 0.0:
+	if engine.phase == E.Phase.CLEARED and engine.phase_t <= (E_SHOWN if not _enough else 0.0):
 		stage += 1
 		_new_stage(engine.lives, engine.score)
 		return
@@ -87,6 +107,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			start()
 			get_viewport().set_input_as_handled()
 		return
+	if engine.phase == E.Phase.CLEARED and engine.phase_t < 2.5 and event.is_action_pressed("ui_accept"):
+		_enough = true
 	if over and event.is_action_pressed("ui_accept"):
 		start()
 		return

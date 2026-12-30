@@ -41,7 +41,7 @@ game, and to polish each one to the same standard (3D, lighting, camera, juice).
 | 11 | Sokoban (1982) | *Crate Keeper* | Puzzle solver for our levels, undo/redo, the standard .xsb format |
 | 12 | Pac-Man (1980) | *Nightbite* | Maze chase with four spirit temperaments, on a neon sign bent round the maze at run time |
 | 13 | Arkanoid (1986) | *Prism Breaker* | Ball physics, capsules, a 3D neon arena; LBreakout2 level sets |
-| 14 | Qix (1981) | *Inkstorm* | Territory claiming with flood fill, a relief shader rising as land is claimed |
+| 14 | Qix (1981) | *Inkstorm* | Territory claiming with flood fill, a city of blocks raised by a shader as it is claimed |
 | 15 | Lemmings (1991) | *Mossfolk* | Destructible pixel terrain as 3D rock, eight skills, recorded solutions |
 | 16 | Frogger (1981) | *Hopline* | Lanes as functions of time (the autopilot plans through time), times of day |
 | 17 | Pengo (1982) | *Slipfloe* | Sliding and shattering blocks, generated mazes |
@@ -52,7 +52,7 @@ game, and to polish each one to the same standard (3D, lighting, camera, juice).
 | 22 | Q*bert (1982) | *Tumbletop* | Diagonal hops on a cube pyramid, painting rules (two-step, undo), a chasing serpent lured off discs |
 | 23 | Pang (1989) | *Pop Voyage* | Splitting-ball physics, a look-ahead autopilot, a diorama per stage with its own sky, light and grade |
 | 24 | Blobby Volley (2000) | *Jelly Spike* | Ball-and-blob physics, the three-touch rule, a CPU with reading delay and aim noise, local versus |
-| 25 | Space Invaders (1978) | *Nova Wardens* | The ripple march, per-pixel shields as voxels, an autopilot that leads its targets, a reactive night backdrop |
+| 25 | Space Invaders (1978) | *Nova Wardens* | The ripple march, per-pixel shields as voxels, an autopilot that leads its targets, a neon bay with a reflection drawn for real |
 | 26 | Mini-Putt (1987), Zany Golf (1988) | *Lantern Links* | 2.5D ball physics on a height field (ramps, bumps, jumps), gadgets as functions of time, a CPU that plans shots on a worker thread, a time-of-day progression across a round |
 | 27 | Marble Madness (1984) | *Marble Drift* | Ball physics on a height field with flights and breaking falls, screen-relative controls (and a mouse trackball), courses from primitives, checkpoints |
 | 28 | Bomb Jack (1984) | *Fuseflight* | Leaping and gliding on a fixed screen, the lit-fuse order, an autopilot that looks ahead on copies of the engine |

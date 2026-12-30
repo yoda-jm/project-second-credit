@@ -18,10 +18,19 @@ void vertex() {
 	if (billboard) {
 		float sc = length(MODEL_MATRIX[0].xyz);
 		MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0] * sc, INV_VIEW_MATRIX[1] * sc, INV_VIEW_MATRIX[2] * sc, MODEL_MATRIX[3]);
-		VERTEX.z += 1.2;  // drawn towards the camera, so the board does not cut the flare in half
+		float near = 1.0 - 1.2 / length(MODELVIEW_MATRIX[3].xyz);  // drawn nearer along the line of sight, so the board does not cut the flare
+		MODELVIEW_MATRIX[0] *= near;
+		MODELVIEW_MATRIX[1] *= near;
+		MODELVIEW_MATRIX[2] *= near;
+		MODELVIEW_MATRIX[3].xyz *= near;
 	}
 }
 
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+#define ADD(c) (pow(max(c, vec3(0.0)), vec3(0.68)) * 0.65)
+#else
+#define ADD(c) (c)
+#endif
 void fragment() {
 	float a = 0.0;
 	if (mode == 0) {
@@ -43,5 +52,5 @@ void fragment() {
 		}
 	}
 	if (mode == 1) a *= smoothstep(1.0, 0.75, length(UV * 2.0 - 1.0));  // fade out well inside the quad
-	ALBEDO = color.rgb * a * energy * color.a;
+	ALBEDO = ADD(color.rgb * a * energy * color.a);
 }
