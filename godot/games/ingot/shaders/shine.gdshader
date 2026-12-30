@@ -3,7 +3,8 @@ shader_type spatial;
 // gleam that runs over the bars. CC BY-SA 4.0.
 render_mode unshaded, blend_add, depth_draw_never, shadows_disabled;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
-#define ART(c) pow(max(c, vec3(0.0)), vec3(0.4545))
+// the browser adds light to colours already made for the screen, where a full conversion would come out far too strong
+#define ART(c) (pow(max(c, vec3(0.0)), vec3(0.85)) * 0.75)
 #else
 #define ART(c) (c)
 #endif

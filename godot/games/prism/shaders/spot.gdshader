@@ -2,7 +2,8 @@ shader_type spatial;
 // Prism Breaker: the light a splinter sheds on the floor under it. CC BY-SA 4.0.
 render_mode unshaded, blend_add, depth_draw_never, shadows_disabled;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
-#define OUT(c) pow(max(c, vec3(0.0)), vec3(0.4545))
+// the browser adds light to colours already made for the screen, where a full conversion would come out far too strong
+#define OUT(c) (pow(max(c, vec3(0.0)), vec3(0.70)) * 0.60)
 #else
 #define OUT(c) (c)
 #endif

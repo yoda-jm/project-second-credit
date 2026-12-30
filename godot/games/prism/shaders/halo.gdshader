@@ -2,7 +2,8 @@ shader_type spatial;
 // Prism Breaker: air alight: a soft round glow that faces us (by_way 0), or a trail drawn with its vertex colours (1). CC BY-SA 4.0.
 render_mode unshaded, blend_add, depth_draw_never, shadows_disabled, cull_disabled;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
-#define OUT(c) pow(max(c, vec3(0.0)), vec3(0.4545))
+// the browser adds light to colours already made for the screen, where a full conversion would come out far too strong
+#define OUT(c) (pow(max(c, vec3(0.0)), vec3(0.62)) * 0.75)
 #else
 #define OUT(c) (c)
 #endif
