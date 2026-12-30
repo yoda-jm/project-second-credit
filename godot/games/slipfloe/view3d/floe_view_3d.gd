@@ -584,7 +584,7 @@ func _best_seat() -> Vector3:
 		for i in 24:
 			var a := i * TAU / 24.0
 			var to := Vector3(sin(a) * 3.5, up, cos(a) * 3.5)
-			var good := -up * 0.9 - 1.2 * Vector2(to.x, to.z).normalized().dot(Vector2(_to_sun.x, _to_sun.z).normalized()) + 0.8 * cos(a)
+			var good := -up * 0.9 + 1.2 * Vector2(to.x, to.z).normalized().dot(Vector2(_to_sun.x, _to_sun.z).normalized()) + 0.8 * cos(a)
 			for k in 40:
 				for side: float in [-0.3, 0.3]:
 					var p := at + to * (k / 40.0) + Vector3(cos(a), 0, -sin(a)) * side

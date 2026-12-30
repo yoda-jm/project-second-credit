@@ -35,7 +35,7 @@ void fragment() {
 	bool top = gn.y > 0.6;
 	vec2 face = top ? o.xz : vec2(abs(gn.x) > abs(gn.z) ? o.z : o.x, o.y);
 	vec2 fs = face + seed * vec2(3.7, 5.1) + (top ? 0.0 : dot(sign(gn.xz), vec2(0.31, 0.57)));
-	vec3 d1 = texture(t_detail, fs * 0.7).rgb;
+	vec3 d1 = texture(t_detail, fs * 0.7, 1.0).rgb;
 	vec3 d2 = texture(t_detail, fs * vec2(2.9, top ? 2.9 : 0.35)).rgb;              // on the sides: the strokes of the saw
 	vec3 bump = vec3(d1.b - 0.5, d2.g - 0.5, d2.b - 0.5);
 	vec3 n = normalize(gn + (top ? vec3(bump.x, 0.0, bump.y) * 0.10 : vec3(bump.y, bump.z * 0.3, bump.y) * 0.22));
@@ -46,7 +46,7 @@ void fragment() {
 	float wear = texture(t_detail, vec2(o.x + o.y * 0.7, o.z - o.y) * 0.9 + seed * 5.0).b;
 	float arris = smoothstep(-0.020 - 0.09 * wear * wear * wear, -0.006, mid + (d2.b - 0.5) * 0.02) * mix(0.35, 1.0, smoothstep(0.35, 0.7, wear));              // near an edge it is bruised white
 	// frost: what of the face is not clear
-	float frost = clamp((top ? 0.03 : 0.12) + (top ? 0.34 : 0.44) * smoothstep(0.62, 1.05, d1.b * 0.65 + d2.b * 0.42) + arris * 0.55, 0.0, 0.92) * (top && kind > 0.5 ? 0.5 : 1.0);
+	float frost = clamp((top ? 0.14 : 0.12) + (top ? 0.30 : 0.44) * smoothstep(0.50, 1.10, d1.b * 0.80 + d2.b * 0.26) + arris * 0.55, 0.0, 0.92) * (top && kind > 0.5 ? 0.5 : 1.0);
 	vec3 white = vec3(0.74, 0.88, 0.95) * (sky_col * (0.62 + 0.38 * n.y) + sun_col * lit * (max(dot(n, sun_dir), 0.0) * 0.85 + 0.10) + warm(wpos, gn) * 0.6);
 	white += vec3(0.30, 0.72, 0.85) * sun_col * lit * 0.05;                              // light that comes out from within
 	float ndv = clamp(-dot(v, n), 0.0, 1.0);
@@ -74,9 +74,10 @@ void fragment() {
 					vec2 p = (o + d * tc).xz;
 					float turn = floor(seed * 4.0) * 1.5708 + 0.4;
 					p = mat2(vec2(cos(turn), sin(turn)), vec2(-sin(turn), cos(turn))) * p;
-					vec4 c = texture(t_crab, p / 0.80 + 0.5);
+					p += (textureLod(t_detail, (o + d * tc).xz * 0.8 + seed, 4.0).br - 0.5) * 0.10;       // bent a little by the ice over it
+					vec4 c = texture(t_crab, p / 0.80 + 0.5, 0.7);
 					vec3 light = sky_col * 1.0 + sun_col * 0.42;
-					col += left * exp(-absorb * tc) * c.a * LIN(c.rgb) * light;
+					col += left * exp(-absorb * tc * 1.8) * c.a * LIN(c.rgb) * light * 1.25;
 					left *= 1.0 - c.a;
 				}
 			}
@@ -88,9 +89,9 @@ void fragment() {
 				float tc = dot(pn, at - o) / (abs(den) < 0.03 ? 0.03 : den);
 				if (tc > 0.0 && tc < t) {
 					vec3 p = o + d * tc;
-					vec3 u = texture(t_detail, vec2(dot(p, vec3(pn.z, 0.3, -pn.x)), p.y) * 0.9 + seed + fk * 0.3).rgb;
+					vec3 u = texture(t_detail, vec2(dot(p, vec3(pn.z, 0.3, -pn.x)), p.y) * 0.9 + seed + fk * 0.3, 2.5).rgb;
 					float edge = 0.42 - length(p - at) + (u.b - 0.5) * 0.5;
-					float w = smoothstep(0.0, 0.05, edge) * (0.14 + 0.45 * smoothstep(0.5, 0.8, u.g) + 0.5 * exp(-edge * 26.0));
+					float w = smoothstep(0.0, 0.16, edge) * (0.08 + 0.40 * smoothstep(0.35, 1.0, u.g) + 0.35 * exp(-edge * 12.0));
 					w = clamp(w, 0.0, 0.8) * step(fract(seed * 17.0 + fk * 0.37), 0.72);
 					col += left * exp(-absorb * tc) * w * vec3(0.78, 0.92, 0.97) * (sky_col * 0.9 + sun_col * lit * (0.12 + 0.4 * u.r) + glow * 8.0);
 					left *= 1.0 - w * 0.75;
@@ -116,8 +117,8 @@ void fragment() {
 		vec3 p0 = o + d * t * 0.25;
 		vec3 p1 = o + d * t * 0.7;
 		float murk = 0.0;
-		murk += 0.08 + 0.75 * smoothstep(0.74, 0.90, p0.y + (d1.b - 0.5) * 0.22) + 0.5 * smoothstep(0.5, 0.8, texture(t_detail, p0.xz * 0.9 + p0.y * 0.2 + seed).b);
-		murk += 0.08 + 0.75 * smoothstep(0.74, 0.90, p1.y + (d1.b - 0.5) * 0.22) + 0.5 * smoothstep(0.5, 0.8, texture(t_detail, p1.xz * 0.9 + p1.y * 0.2 + seed).b);
+		murk += 0.08 + 0.75 * smoothstep(0.74, 0.90, p0.y + (d1.b - 0.5) * 0.22) + 0.5 * smoothstep(0.3, 1.0, texture(t_detail, p0.xz * 0.9 + p0.y * 0.2 + seed, 2.0).b);
+		murk += 0.08 + 0.75 * smoothstep(0.74, 0.90, p1.y + (d1.b - 0.5) * 0.22) + 0.5 * smoothstep(0.3, 1.0, texture(t_detail, p1.xz * 0.9 + p1.y * 0.2 + seed, 2.0).b);
 		float held = 1.0 - exp(-murk * (kind > 1.5 && i == 0 ? 0.12 : 0.36) * t);
 		if (glow.r > 0.0) {                                                              // the flame in it: all the light it throws our way along the ray
 			vec3 c = vec3(0.0, 0.40, 0.0) - o;
@@ -152,6 +153,7 @@ void fragment() {
 			left = vec3(0.0);
 			break;
 		}
+		// the way it bends
 		vec3 nn = normalize(-m + (vec3(textureLod(t_detail, o.xz * 0.9 + seed, 3.0).b, 0.5, textureLod(t_detail, o.zx * 0.9 + o.y, 3.0).b) - 0.5) * 0.35);
 		vec3 q = refract(d, nn, 1.31);
 		if (dot(q, q) > 0.0) {
@@ -159,7 +161,7 @@ void fragment() {
 			float back = 0.02 + 0.98 * c * c * c * c * c;
 			float far_frost = m.y < -0.5 ? 0.06 : 0.22;
 			vec3 e = outside(o, q, m) * (1.0 - far_frost) + far_frost * vec3(0.8, 0.9, 0.95) * (sky_col * 0.6 + sun_col * (dot(m, sun_dir) > 0.0 && m.y < 0.5 ? 0.36 : 0.08) * mix(vec3(1.0), lit, 0.5));
-			vec3 rag = texture(t_detail, (abs(m.y) > 0.5 ? o.xz : vec2(o.x + o.z, o.y)) * vec2(1.1, 0.8) + seed * 3.0).rgb;
+			vec3 rag = texture(t_detail, (abs(m.y) > 0.5 ? o.xz : vec2(o.x + o.z, o.y)) * vec2(1.1, 0.8) + seed * 3.0, 1.5).rgb;
 			e *= 0.55 + 0.9 * mix(rag.b, rag.g, 0.4);                                  // no wall is even
 			col += left * (1.0 - back) * e;
 			left *= back;

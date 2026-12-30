@@ -62,7 +62,7 @@ static func ground(x: float, z: float) -> Vector2:
 
 static func build(root: Node3D, lake: ShaderMaterial, snow: ShaderMaterial, ice: ShaderMaterial, water: ShaderMaterial) -> void:
 	_sheet(root, lake)
-	_open_water(root, water)
+	_open_water(root, water, ice)
 	for i in WAITING.size():
 		var p: Vector3 = WAITING[i]
 		var b := _put(root, FloePhoto.mesh_of("ice_%d" % (i % 3)), ice, p)
@@ -100,6 +100,16 @@ static func _put(root: Node3D, mesh: Mesh, mat: Material, at: Vector3) -> MeshIn
 	return mi
 
 
+## The saw leaves a straight edge, boots and hooks do not: where the corners of the sheet stand round the hole.
+static func _chipped(x: float, z: float) -> Vector2:
+	var inside := 0
+	for d: Vector2 in [Vector2(0.1, 0.1), Vector2(-0.1, 0.1), Vector2(0.1, -0.1), Vector2(-0.1, -0.1)]:
+		inside += int(in_hole(x + d.x, z + d.y))
+	if inside == 0 or inside == 4:
+		return Vector2(x, z)
+	return Vector2(x + _noise.get_noise_2d(x * 9.0, z * 9.0) * 0.17, z + _noise.get_noise_2d(x * 9.0 + 50.0, z * 9.0) * 0.17)
+
+
 static func _sheet(root: Node3D, mat: Material) -> void:
 	var w := roundi((EAST - WEST) / STEP) + 1
 	var h := roundi((SOUTH - NORTH) / STEP) + 1
@@ -114,7 +124,8 @@ static func _sheet(root: Node3D, mat: Material) -> void:
 			var x := WEST + i * STEP
 			var z := NORTH + j * STEP
 			var g := ground(x, z)
-			pos[j * w + i] = Vector3(x, g.x, z)
+			var e := _chipped(x, z)
+			pos[j * w + i] = Vector3(e.x, g.x, e.y)
 			col[j * w + i] = Color(g.y, 0, 0)
 	var idx := PackedInt32Array()
 	for j in h:
@@ -125,7 +136,7 @@ static func _sheet(root: Node3D, mat: Material) -> void:
 			var u := pos[k - w].y if j > 0 else pos[k].y
 			var d := pos[k + w].y if j < h - 1 else pos[k].y
 			nrm[k] = Vector3(l - r, STEP * 2.0, u - d).normalized()
-			if i < w - 1 and j < h - 1 and not in_hole(pos[k].x + STEP * 0.5, pos[k].z + STEP * 0.5):
+			if i < w - 1 and j < h - 1 and not in_hole(WEST + (i + 0.5) * STEP, NORTH + (j + 0.5) * STEP):
 				idx.append_array([k, k + 1, k + w, k + 1, k + w + 1, k + w])
 	var a := []
 	a.resize(Mesh.ARRAY_MAX)
@@ -138,10 +149,15 @@ static func _sheet(root: Node3D, mat: Material) -> void:
 	_put(root, mesh, mat, Vector3.ZERO)
 
 
-static func _open_water(root: Node3D, water: ShaderMaterial) -> void:
+static func _open_water(root: Node3D, water: ShaderMaterial, ice: ShaderMaterial) -> void:
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(6.4, 5.4)
-	_put(root, pm, water, Vector3(-12.0, -0.13, -3.5))
+	_put(root, pm, water, Vector3(-12.0, -0.20, -3.5))
+	for p: Vector3 in [Vector3(-12.6, -0.96, -2.75), Vector3(-10.9, -0.99, -4.1)]:       # two that got away
+		var b := _put(root, FloePhoto.mesh_of("ice_1"), ice, p)
+		b.rotation.y = p.x * 0.31
+		b.set_instance_shader_parameter("seed", absf(p.z) * 0.13)
+		b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var st := SurfaceTool.new()                         # the cut edge of the ice
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for c in HOLE:
@@ -151,16 +167,21 @@ static func _open_water(root: Node3D, water: ShaderMaterial) -> void:
 			var m := Vector3(c[0] + d.x * 0.5, 0, c[1] + d.y * 0.5)
 			var s := Vector3(-d.y, 0, d.x) * 0.5
 			st.set_normal(Vector3(-d.x, 0, -d.y))
-			for v in [m - s, m + s, m + s + Vector3.DOWN * 0.5, m - s, m + s + Vector3.DOWN * 0.5, m - s + Vector3.DOWN * 0.5]:
-				st.add_vertex(v)
+			for k in 4:
+				var a := _chipped((m - s).x + 2.0 * s.x * k / 4.0, (m - s).z + 2.0 * s.z * k / 4.0)
+				var b := _chipped((m - s).x + 2.0 * s.x * (k + 1) / 4.0, (m - s).z + 2.0 * s.z * (k + 1) / 4.0)
+				for v: Vector3 in [Vector3(a.x, 0, a.y), Vector3(b.x, 0, b.y), Vector3(b.x, -0.3, b.y), Vector3(a.x, 0, a.y), Vector3(b.x, -0.3, b.y), Vector3(a.x, -0.3, a.y)]:
+					st.set_color(Color(1, 1, 1) if v.y > -0.1 else Color(0.10, 0.22, 0.26))
+					st.add_vertex(v + Vector3(d.x, 0, d.y) * v.y * 0.25)
 	var e := StandardMaterial3D.new()
 	e.albedo_texture = FloePhoto.tex("ice_col.jpg")
-	e.albedo_color = Color(0.95, 1.5, 1.6)
+	e.albedo_color = Color(1.25, 1.35, 1.38)
+	e.vertex_color_use_as_albedo = true
 	e.uv1_triplanar = true
 	e.uv1_world_triplanar = true
 	e.uv1_scale = Vector3(0.6, 0.6, 0.6)
 	e.roughness = 0.25
 	e.cull_mode = BaseMaterial3D.CULL_DISABLED
 	e.emission_enabled = true
-	e.emission = Color(0.05, 0.16, 0.18)
+	e.emission = Color(0.015, 0.05, 0.055)
 	_put(root, st.commit(), e, Vector3.ZERO)

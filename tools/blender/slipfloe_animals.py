@@ -28,19 +28,54 @@ OTTER = {
 }
 
 
+def even(skin):
+    """The sculptor's otter looks aside and leans: brings each slice back to the middle, then makes both sides alike."""
+    import bmesh
+    mids, step = {}, 0.02
+    for v in skin.data.vertices:
+        if v.co.z > 0.13:
+            lo, hi = mids.get(round(v.co.y / step), (9, -9))
+            mids[round(v.co.y / step)] = (min(lo, v.co.x), max(hi, v.co.x))
+
+    def mid(y):
+        s = w = 0.0
+        for k, (lo, hi) in mids.items():
+            g = math.exp(-((k * step - y) / 0.022) ** 2)
+            s, w = s + g * (lo + hi) / 2, w + g
+        return s / w
+    for v in skin.data.vertices:
+        v.co.x -= mid(v.co.y) * ss(v.co.z, 0.05, 0.16)
+    bm = bmesh.new()
+    bm.from_mesh(skin.data)
+    bmesh.ops.symmetrize(bm, input=bm.verts[:] + bm.edges[:] + bm.faces[:], direction="-X", dist=0.0005)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(skin.data)
+    bm.free()
+
+
 def build_otter():
     K.clear_scene()
     K.MATS.clear()
     skin = B.otter()
     P = OTTER
+    even(skin)
     for v in skin.data.vertices:                               # a river otter's ears are small and lie low
         s = 1 if v.co.x > 0 else -1
-        w = ss(v.co.z, 0.455, 0.47) * ss(abs(v.co.x), 0.045, 0.06) * ss(v.co.y, -0.07, -0.05)
+        at = V((0.066 * s, -0.026, 0.462))
+        w = ss(v.co.z, 0.462, 0.476) * ss(abs(v.co.x), 0.030, 0.044) * ss(v.co.y, -0.09, -0.06)
         if w:
-            v.co = v.co.lerp(V((0.064 * s, -0.018, 0.440)) + (v.co - V((0.064 * s, -0.018, 0.440))) * 0.34, w)
+            v.co = v.co.lerp(at + (v.co - at) * 0.40, w)
         c = v.co                                                # a broad flat head, a wide muzzle
         k = ss(-c.y, -0.02, 0.05) * ss(c.z, 0.33, 0.37)
-        v.co = V((c.x * (1 + 0.16 * k + 0.16 * ss(-c.y, 0.10, 0.15) * k), c.y, c.z - 0.10 * k * max(c.z - 0.43, 0) / 0.05 * 0.05))
+        v.co = V((c.x * (1 + 0.10 * k + 0.16 * ss(-c.y, 0.10, 0.15) * k), c.y, c.z - 0.10 * k * max(c.z - 0.43, 0)))
+    for name, toe, y0, y1 in (("wrist", "ftoe", 0.09, 0.25), ("ankle", "btoe", 0.45, 0.60)):      # where its paws really are
+        paw = [v.co for v in skin.data.vertices if v.co.z < 0.03 and v.co.x > 0 and y0 < v.co.y < y1]
+        x, front = sum(c.x for c in paw) / len(paw), min(c.y for c in paw)
+        print("PAW", name, "x %.3f front %.3f back %.3f" % (x, front, max(c.y for c in paw)))
+        dy = front - 0.004 - P[toe].y
+        P[name], P[toe] = V((x, P[name].y + dy, P[name].z)), V((x, P[toe].y + dy, P[toe].z))
+        for joint, k in ((("elbow", 0.7), ("shoulder", 0.3)) if name == "wrist" else (("hock", 0.8), ("knee", 0.3))):
+            P[joint] = V((mix((P[joint].x,), (x,), k)[0], P[joint].y + dy * k, P[joint].z))
     m = skin.modifiers.new("d", "DECIMATE")
     m.ratio = 0.5
     bpy.context.view_layer.objects.active = skin
@@ -55,16 +90,17 @@ def build_otter():
         l *= mix((1,), (0.35,), ss(-c.y, 0.115, 0.15))[0]
         l *= mix((1,), (0.45,), ss(c.z, 0.13, 0.08))[0]        # the legs
         l *= mix((1,), (0.15,), ss(c.z, 0.03, 0.015))[0]
+        l *= mix((1,), (0.35,), ss(c.z, 0.445, 0.460) * ss(abs(c.x), 0.035, 0.05))[0]                 # its ears
         e = min((c - V((eye.x * s, eye.y, eye.z))).length for s in (-1, 1))
         return l * ss(e, 0.014, 0.025) * ss((c - nose - V((0, 0.012, 0))).length, 0.017, 0.028)
 
     def colour(c, n):
-        back, belly, pale = (0.098, 0.066, 0.046), (0.22, 0.165, 0.125), (0.46, 0.39, 0.31)
+        back, belly, pale = (0.078, 0.052, 0.037), (0.19, 0.145, 0.112), (0.46, 0.39, 0.31)
         under = ss(-n.z, -0.1, 0.55) * ss(c.z, 0.05, 0.12)
         throat = ss(-c.y, -0.14, 0.02) * max(ss(0.405 - c.z + 0.35 * max(-c.y - 0.06, 0), 0.0, 0.045), ss(-n.z, 0.1, 0.6))
         o = mix(back, belly, min(1.0, under * 0.9))
         o = mix(o, pale, min(1.0, throat) * 0.85)
-        o = mix(o, (0.10, 0.06, 0.04), ss(c.z, 0.06, 0.02) * 0.7)
+        o = mix(o, (0.050, 0.036, 0.029), ss(c.z, 0.08, 0.03) * 0.9)
         wet = 0.93 + 0.12 * S(c.y * 41 + c.x * 23) * S(c.z * 57 + c.x * 31)
         e = min((c - V((eye.x * s, eye.y, eye.z))).length for s in (-1, 1))
         o = mix((0.035, 0.022, 0.016), o, ss(e, 0.013, 0.023))
@@ -91,6 +127,15 @@ def build_otter():
                 w.data.materials.clear()
                 w.data.materials.append(whisk)
                 parts.append(w)
+    toe_m = K.vc_mat("skin", 0.35)
+    for s, side in ((1, "L"), (-1, "R")):                       # toes
+        for toe, bone, r in ((P["ftoe"], "paw_f", 0.0062), (P["btoe"], "paw_b", 0.0072)):
+            for k in range(5):
+                a = (k - 2) * 0.42
+                o = V((toe.x * s + 2.9 * r * S(a), toe.y + 0.014 - 2.6 * r * C(a), r * 0.75))
+                q = sphere(r, o, bone + side, toe_m, (0.80, 1.7, 0.80), rot=(8, 0, math.degrees(a)))
+                K.paint_vc(q, lambda c, n: (0.050, 0.034, 0.028, 0.0), toe_m)
+                parts.append(q)
     rig = W.make_quad_rig("otter", P)
     ex = W.side_exclude(rig)
     for t in W.tail_names(P):

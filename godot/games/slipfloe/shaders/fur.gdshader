@@ -56,7 +56,7 @@ void fragment() {
 	float lock = texture(t_strand, vec2(p.x + p.y, p.z * 0.4) * 0.8 + 0.3).g;
 	float locks = mix(0.7, smoothstep(0.3, 0.7, lock), clump);
 	// too far away to tell the hairs apart: an even coat, not a sparkle
-	float far = smoothstep(0.045, 0.16, min(length(dFdx(p)), length(dFdy(p))) * 0.5 + max(length(dFdx(p)), length(dFdy(p))) * 0.5);
+	float far = smoothstep(0.075, 0.24, min(length(dFdx(p)), length(dFdy(p))) * 0.5 + max(length(dFdx(p)), length(dFdy(p))) * 0.5);
 	s = mix(s, 0.52, far);
 	locks = mix(locks, 0.55, far);
 	if (shell > 0.0 && s * (0.72 + 0.5 * locks) < 0.06 + shell * 0.6) {

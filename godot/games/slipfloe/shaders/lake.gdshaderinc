@@ -122,13 +122,13 @@ float nook(vec3 p) {
 
 // Loose snow on the bare lake: 0 none, 1 thick. more: how much there is round here.
 float dusting(vec2 p, float more) {
-	float big = texture(t_detail, p * 0.043 + 0.17).b;
-	float mid = texture(t_detail, p * vec2(0.16, 0.11) + 0.4).b;
+	float big = texture(t_detail, p * vec2(0.052, 0.031) + 0.17).b;
+	float mid = texture(t_detail, p * vec2(0.19, 0.085) + 0.4).b;
 	float fine = texture(t_detail, p * 0.71).b;
 	float s = big * 0.55 + mid * 0.35 + fine * 0.22 - 0.84 + more;
 	vec2 uv = (p + vec2(6.5, 7.5)) / vec2(13.0, 15.0);
 	if (uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0) { s -= texture(t_trail, uv).r * (0.45 + 0.3 * fine); }
-	return smoothstep(0.0, 0.20, s);
+	return smoothstep(-0.02, 0.30, s + 0.10 * (texture(t_detail, p * 2.3).g - 0.5));
 }
 
 // The lake's own ice: dark water under it, white cracks at more than one depth.
@@ -137,7 +137,7 @@ vec3 lake_ice(vec2 p, vec3 v) {
 	vec3 a = LIN(texture(t_ice, p * 0.115).rgb);
 	vec3 b = LIN(texture(t_ice, (p + slip * 0.16).yx * 0.083 + 0.37).rgb);
 	vec3 c = LIN(texture(t_ice, (p + slip * 0.42) * 0.051 + 0.71).rgb);
-	vec3 s = a * vec3(0.62, 0.86, 0.98) + max(b - 0.05, vec3(0.0)) * vec3(0.42, 0.78, 0.92) + max(c - 0.06, vec3(0.0)) * vec3(0.20, 0.55, 0.70);
+	vec3 s = a * vec3(0.40, 0.54, 0.62) + max(b - 0.05, vec3(0.0)) * vec3(0.42, 0.78, 0.92) + max(c - 0.06, vec3(0.0)) * vec3(0.20, 0.55, 0.70);
 	float big = textureLod(t_detail, p * 0.021 + 0.6, 3.0).b;                                   // clear black ice here, cloudy there
 	s = mix(vec3(dot(s, vec3(0.3, 0.5, 0.2))) * vec3(0.9, 1.0, 1.08), s, 0.62) * mix(0.40, 1.15, smoothstep(0.15, 0.85, big));
 	vec2 q = p + (textureLod(t_detail, p * 0.035, 5.0).br - 0.5) * 3.0;                              // long cracks, from shore to shore, that go down
@@ -152,7 +152,7 @@ vec3 lake_ice(vec2 p, vec3 v) {
 		float sheet = clamp((fract(k) - 0.5) * 7.3 / (abs(dp) < 0.01 ? 0.01 : dp), -1.0, 1.0);
 		s += vec3(0.10, 0.19, 0.22) * step(0.0, sheet) * step(sheet, 0.98) * smoothstep(0.4, 0.75, texture(t_detail, vec2(along * 0.5, sheet * 0.3)).b);
 	}
-	return s * 0.78 + vec3(0.003, 0.008, 0.012);
+	return s * 0.62 + vec3(0.003, 0.008, 0.012);
 }
 
 vec3 lake_light(vec3 p) { return sun_col * sun_dir.y * through(p) + sky_col * nook(p) + warm(p, vec3(0.0, 1.0, 0.0)); }

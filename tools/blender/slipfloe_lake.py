@@ -84,9 +84,9 @@ for i, (cover, tilt) in enumerate(((0.34, (0.5, 0.35)), (0.42, (-0.55, 0.1)), (0
         for b in range(N + 1):
             x, y = a / N - 0.5, b / N - 0.5
             edge = min(0.5 - abs(x), 0.5 - abs(y))
-            f = fbm((x * 2.6 + i * 9, y * 2.6, 3), 5) + x * tilt[0] * 1.3 + y * tilt[1] * 1.3 + (cover - 0.5) * 1.1
+            f = 0.8 * fbm((x * 1.7 + i * 9, y * 2.3, 3), 6) + x * tilt[0] * 1.3 + y * tilt[1] * 1.3 + (cover - 0.5) * 1.1
             h = min(f, 0.45)
-            h = 0.105 * math.copysign(math.sqrt(abs(h)), h) * min(1.0, (edge + 0.004) / 0.07) ** 0.5 + 0.016 * fbm((x * 9, y * 9, i)) * min(abs(h) * 12, 1) + 0.007 * fbm((x * 25, y * 25, i)) * min(abs(h) * 12, 1)
+            h = 0.120 * math.copysign(abs(h) ** 0.72, h) * min(1.0, (edge + 0.004) / 0.07) ** 0.5 + 0.016 * fbm((x * 9, y * 9, i)) * min(abs(h) * 12, 1) + 0.010 * fbm((x * 25, y * 25, i)) * min(abs(h) * 12, 1)
             H[a, b] = max(h, -0.04) if edge > 0.0 else -0.02
     for a in range(N):
         for b in range(N):
