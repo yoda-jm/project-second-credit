@@ -224,19 +224,20 @@ def drone(k):
         still.append(turned([(0, 0.50), (0.10, 0.49), (0.17, 0.42), (0.19, 0.33), (0.17, 0.24), (0.10, 0.17), (0, 0.16)], "hull_dark", 32))
         still.append(turned([(0, 0.512), (0.05, 0.51), (0.08, 0.498)], "glow_r", 24))
         still.append(ring(0.192, 0.012, "glow_r", 0.33))
-        spin.append(ring(0.32, 0.035, "hull_light", 0.33))
+        spin.append(ring(0.32, 0.035, "hull_dark", 0.33))
+        spin.append(ring(0.32, 0.012, "glow_r", 0.366))
         for i in range(3):
             m = Matrix.Rotation(TAU * i / 3, 4, "Z")
             spin.append(moved(bar((0.16, 0.10, 0.09), (0.33, 0, 0.33), "hull_dark", 0.02), m))
             spin.append(moved(bar((0.05, 0.06, 0.02), (0.35, 0, 0.378), "glow_r", 0.0), m))
     elif k == 1:                                 # blades
-        still.append(turned([(0, 0.44), (0.08, 0.43), (0.13, 0.37), (0.13, 0.25), (0.06, 0.16), (0, 0.15)], "hull_light", 28))
+        still.append(turned([(0, 0.44), (0.08, 0.43), (0.13, 0.37), (0.13, 0.25), (0.06, 0.16), (0, 0.15)], "hull_dark", 28))
         still.append(turned([(0.045, 0.446), (0.045, 0.456), (0.085, 0.445), (0.085, 0.43)], "glow_o", 24))
         for i in range(3):
             m = Matrix.Rotation(TAU * i / 3, 4, "Z")
             blade = [(0.10, -0.06), (0.24, -0.13), (0.40, -0.05), (0.33, 0.02), (0.20, 0.03), (0.12, 0.07)]
             spin.append(moved(solid(blade, 0.29, 0.34, "z", "hull_dark", 0.012), m))
-            spin.append(moved(bar((0.20, 0.025, 0.02), (0.25, -0.045, 0.345), "glow_o", 0.0), m))
+            spin.append(moved(bar((0.26, 0.045, 0.02), (0.25, -0.05, 0.347), "glow_o", 0.0), m))
     else:                                        # a crystal in a cage
         still.append(turned([(0, 0.56), (0.13, 0.34), (0, 0.10)], "glow_v", 6))
         for q in (0.20, 0.47):

@@ -276,6 +276,8 @@ func _on_stage(e: PrismEngine) -> void:
 	_board.add_child(_paddle)
 	_mid = _paddle.find_child("mid", true, false)
 	_ends = [_paddle.find_child("end_l", true, false), _paddle.find_child("end_r", true, false)]
+	for n: Node3D in [_mid] + _ends:                  # a little stouter than life
+		n.scale = Vector3(1.0, 1.2, 1.3)
 	_pw = e.paddle_w
 	_fit_aspect = 0.0
 	_update_bricks(0.0, e)
@@ -625,6 +627,12 @@ func _update_drones(delta: float, e: PrismEngine) -> void:
 		alive[id] = true
 		if not _drones.has(id):
 			var n := _scene("drone_%d" % dr["kind"])
+			n.scale = Vector3.ONE * 1.3
+			var q := QuadMesh.new()
+			q.size = Vector2(1.7, 1.7)
+			var h := _put(q, PrismLook.shader("halo"), Vector3(0, 0.33, 0), n)
+			(h.material_override as ShaderMaterial).set_shader_parameter("col", PrismLook.LIGHTS[["glow_r", "glow_o", "glow_v"][dr["kind"]]])
+			(h.material_override as ShaderMaterial).set_shader_parameter("power", 0.55)
 			_board.add_child(n)
 			_drones[id] = n
 		var n: Node3D = _drones[id]

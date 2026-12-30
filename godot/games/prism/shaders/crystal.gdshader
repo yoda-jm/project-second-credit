@@ -63,7 +63,9 @@ void fragment() {
 	vec3 left = vec3(1.0 - f);
 	vec3 glow = tint * (1.0 + 0.18 * pulse + flash * 5.0);
 	vec3 hot = mix(tint, vec3(1.0), 0.55) * (2.3 + 0.5 * pulse + flash * 7.0);
-	vec3 absorb = -log(max(tint, vec3(0.02))) * 1.3;
+	glow *= 1.0 - 0.80 * hard;                                                       // dark within: what shines is the cage
+	hot *= 1.0 - 0.45 * hard;
+	vec3 absorb = vec3(1.6, 1.0, 0.8) * hard - log(max(tint, vec3(0.02))) * 1.3;
 	o = clamp(o, vec3(-HALF.x, 0.0, -HALF.y) + 0.0005, vec3(HALF.x, HIGH, HALF.y) - 0.0005);
 	for (int i = 0; i < 4; i++) {
 		vec3 inv = 1.0 / (d + vec3(equal(d, vec3(0.0))) * 1e-5);
@@ -80,8 +82,8 @@ void fragment() {
 			if (tw > 0.0 && tw < t) {
 				vec2 p = (o + d * tw).xz;
 				vec2 g = abs(fract(p / vec2(0.159, 0.152) + 0.5) - 0.5) * vec2(0.159, 0.152);
-				float w = smoothstep(0.012, 0.005, min(g.x, g.y));
-				col += left * w * vec3(0.55, 0.85, 1.0) * (0.8 + flash * 3.0);
+				float w = smoothstep(0.013, 0.004, min(g.x, g.y));
+				col += left * w * vec3(0.30, 0.75, 1.0) * (0.75 + 0.3 * pulse + flash * 3.0);
 			}
 		}
 		if (crack > 0.0) {                                                           // broken inside: sheets that catch the light
@@ -124,6 +126,6 @@ void fragment() {
 		col += tint * b * 0.35;
 	}
 	float a = min(edge.x + edge.y, min(edge.y + edge.z, edge.x + edge.z));             // the cut edges shine
-	col += (glow * 0.9 + 0.10) * smoothstep(0.050, 0.022, a);
+	col += (glow * 0.9 + 0.10 + vec3(0.15, 0.45, 0.65) * hard) * smoothstep(0.050, 0.022, a);
 	ALBEDO = OUT(col);
 }
