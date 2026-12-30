@@ -20,6 +20,7 @@ var first := 0               ## "--stage=N": the stage to start with
 var last := 0                ## "--last=N": leave only N mites and eggs (captures)
 var slow_for := 0.0          ## seconds of slow motion since the last mite is sure to be crushed (0: not yet)
 var _acc := 0.0
+var _before := {}           ## where all that moves was a tick ago
 var _bot: FloeBot
 var _seed := 1
 
@@ -87,9 +88,25 @@ func _process(delta: float) -> void:
 	_acc = minf(_acc + delta, 0.25)
 	while _acc >= E.TICK:
 		_acc -= E.TICK
+		_remember()
 		if demo:
 			_bot.drive(engine)
 		engine.tick()
+
+
+func _remember() -> void:
+	_before = {"otter": engine.otter["pos"]}
+	for s in engine.slides:
+		_before["s%d" % s["id"]] = s["pos"]
+	for m in engine.mites:
+		_before["m%d" % m["id"]] = m["pos"]
+
+
+## Where a thing is to be seen at pos. In slow motion the rules move on only a few times a second: between two ticks it is drawn on its way.
+func seen(what: String, pos: Vector2) -> Vector2:
+	if slow_for <= 0.0 or not _before.has(what) or pos.distance_to(_before[what]) > 0.8:
+		return pos
+	return pos.lerp((_before[what] as Vector2).lerp(pos, clampf(_acc / E.TICK, 0.0, 1.0)), smoothstep(0.0, 0.12, slow_for))
 
 
 func _unhandled_input(event: InputEvent) -> void:

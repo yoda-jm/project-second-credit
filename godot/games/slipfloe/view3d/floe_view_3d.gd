@@ -365,7 +365,7 @@ func _process(delta: float) -> void:
 	if game.slow_for > 0.0 and _clear_t < 0.0:
 		rate = 0.12
 		if not e.mites.is_empty():
-			_last = cell(e.mites[0]["pos"])
+			_last = cell(game.seen("m%d" % e.mites[0]["id"], e.mites[0]["pos"]))
 	if _clear_t >= 0.0:
 		_clear_t += delta
 		rate = lerpf(0.12, 1.0, smoothstep(0.8, 2.2, _clear_t))
@@ -401,7 +401,7 @@ func _process(delta: float) -> void:
 
 func _update_otter(delta: float, e: FloeEngine) -> void:
 	var o := e.otter
-	_otter.position = cell(o["pos"])
+	_otter.position = cell(game.seen("otter", o["pos"]))
 	var f := Vector2(o["facing"])
 	var to := atan2(f.x, f.y)
 	if _clear_t > 1.2:                                   # it turns to look at us
@@ -442,7 +442,7 @@ func _update_slides(e: FloeEngine) -> void:
 			_stage.add_child(n)
 			_slides[s["id"]] = n
 		var n: Node3D = _slides[s["id"]]
-		n.position = cell(s["pos"])
+		n.position = cell(game.seen("s%d" % s["id"], s["pos"]))
 		_sweep(s["pos"], Vector2(0.44, 0.44), 1.0)
 		if there.size() < 4:
 			there.append(Vector4(n.position.x, n.position.z, n.get_meta("seed"), 1.0))
@@ -471,9 +471,10 @@ func _update_mites(delta: float, rate: float, e: FloeEngine) -> void:
 		var v: Dictionary = _mites[id]
 		var node: Node3D = v["node"]
 		var md := Vector2(m["dir"])
+		var at := cell(game.seen("m%d" % id, m["pos"]))
 		if m["carried"]:
-			v["dir"] = (cell(m["pos"]) - node.position).limit_length(1.0)
-		node.position = cell(m["pos"])
+			v["dir"] = (at - node.position).limit_length(1.0)
+		node.position = at
 		var want := "walk"
 		if m["hatch"] > 0.0: want = "hatch"
 		elif m["stun"] > 0.0: want = "stunned"
