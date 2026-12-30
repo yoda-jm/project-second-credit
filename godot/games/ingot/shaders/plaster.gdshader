@@ -43,11 +43,11 @@ void fragment() {
 	float e = gone(p), k = smoothstep(0.655, 0.662, e), lip = smoothstep(0.625, 0.655, e) * (1.0 - k);
 	vec2 q = p * 0.42;
 	vec3 bc = LIN(texture(b_col, q).rgb) * vec3(0.85, 0.74, 0.66), bn = texture(b_nrm, q).rgb * 2.0 - 1.0;
-	float under = smoothstep(0.80, 0.66, e);         // in the shade of the plaster's edge
+	float under = smoothstep(0.86, 0.66, e) * 0.8;         // in the shade of the plaster's edge
 	c = mix(c, bc * (1.0 - 0.55 * under), k);
 	c = mix(c, vec3(0.40, 0.36, 0.30), lip * 0.22);
 	n = mix(n, bn, k);
-	vec2 g = vec2(gone(p + vec2(0.03, 0.0)) - e, gone(p + vec2(0.0, 0.03)) - e) * 14.0;
+	vec2 g = vec2(gone(p + vec2(0.03, 0.0)) - e, gone(p + vec2(0.0, 0.03)) - e) * 8.0;
 	n.xy += g * (lip + k * under * 0.5);
 	shine *= 1.0 - k;
 	// damp, rust, soot
@@ -62,7 +62,7 @@ void fragment() {
 	c = mix(vec3(dot(c, vec3(0.3, 0.5, 0.2))), c, 0.72);
 	c = mix(vec3(0.105, 0.098, 0.082), c, 0.72) * 0.50;      // the rooms are deep and dim: what moves in front must stand out
 	ALBEDO = ART(c);
-	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(n.xy * 0.9, 0.0, 0.0)).xyz);
+	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(n.xy * 0.62, 0.0, 0.0)).xyz);
 	ROUGHNESS = mix(0.78 + r * 0.22, 0.42 + 0.25 * fine.g, shine * 0.8);
 	SPECULAR = 0.35;
 }

@@ -19,7 +19,7 @@ func _ready() -> void:
 	game.level_started.connect(func(e):
 		e.event.connect(_on_event)
 		_show("LEVEL %d" % (game.level + 1), e.level.name.to_upper(), ACCENT, 2.5))
-	game.game_over.connect(func(won): _show("THE MINE IS YOURS" if won else "GAME OVER", "SCORE %d" % game.score, HudKit.GOLD if won else HudKit.BAD, 99.0))
+	game.game_over.connect(func(won): _show("THE GOLD IS YOURS" if won else "GAME OVER", "SCORE %d" % game.score, HudKit.GOLD if won else HudKit.BAD, 99.0))
 
 
 func _on_event(kind: String, _d: Dictionary) -> void:
@@ -55,7 +55,7 @@ func _draw() -> void:
 	HudKit.panel(self, Rect2(vp.x - 344, 16, 320, 84), ACCENT)
 	HudKit.stat(self, vp.x - 48, 20, "SCORE", "%07d" % e.score, HudKit.GOLD, HudKit.RIGHT)
 	for i in IngotGame.LIVES:
-		HudKit.gem(self, Vector2(vp.x - 320 + i * 22, 58), 7.0, HudKit.BAD if i < game.lives else Color(1, 1, 1, 0.15))
+		HudKit.gem(self, Vector2(vp.x - 322 + i * 20, 40), 7.0, HudKit.BAD if i < game.lives else Color(1, 1, 1, 0.15))
 	if _banner != "" and _t < _len:
 		var a := clampf(minf(_t * 5.0, (_len - _t) * 4.0), 0.0, 1.0)
 		HudKit.banner(self, vp, vp.y * 0.42, _banner, _sub, _col, a, 1.0 + 0.25 * exp(-_t * 8.0))

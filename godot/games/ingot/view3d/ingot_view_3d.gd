@@ -26,11 +26,13 @@ var _cam := Vector3.ZERO
 var _was: Array = []
 var _finale: IngotFinale
 var key: DirectionalLight3D
+var _full := 1.0
 var _near := false     ## --near: the camera keeps close to the runner (for pictures)
 
 
 func _ready() -> void:
 	_env = Photo.environment(IngotPhoto.T + "vault.hdr", 0.55, 0.30, 90.0)
+	_full = _env.background_energy_multiplier
 	_env.background_mode = Environment.BG_COLOR
 	_env.background_color = Color(0.012, 0.018, 0.034)
 	_env.tonemap_exposure = 1.15
@@ -44,7 +46,7 @@ func _ready() -> void:
 	key = DirectionalLight3D.new()       # the light of the open side: it only lifts the brickwork out of the dark
 	key.rotation_degrees = Vector3(-38, 28, 0)
 	key.light_color = Color(1.0, 0.86, 0.72)
-	key.light_energy = 0.55
+	key.light_energy = 0.42
 	key.light_angular_distance = 1.5
 	key.shadow_enabled = true
 	key.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
@@ -80,7 +82,8 @@ func _on_level(e: IngotEngine) -> void:
 	_finale = null
 	camera.fov = 34
 	camera.attributes = null
-	key.light_energy = 0.55
+	key.light_energy = 0.42
+	_env.background_energy_multiplier = _full
 	e.event.connect(_on_event)
 	var lv := e.level
 	_walls = IngotWalls.new()
@@ -125,12 +128,12 @@ func _person(model: String, tint: Color) -> Dictionary:
 		lamp.add_child(l)
 	else:                        # and a little of the lamps' light keeps to the runner, so that the eye finds them
 		l.light_color = Color(1.0, 0.86, 0.70)
-		l.light_energy = 2.4
+		l.light_energy = 2.8
 		l.omni_range = 2.4
 		l.position = Vector3(0, 1.25, 1.0)
 		n.add_child(l)
 		v["glow"] = l
-	n.add_child(IngotPhoto.contact(0.62, 0.42, 0.8))
+	n.add_child(IngotPhoto.contact(0.72, 0.50, 0.9))
 	return v
 
 
@@ -217,7 +220,7 @@ func _update_actor(v: Dictionary, a: Dictionary, e: IngotEngine, delta: float, i
 		if _finale == null:
 			_finale = IngotFinale.new()
 			_board.add_child(_finale)
-			_finale.begin(v, camera, e.level, key)
+			_finale.begin(v, camera, e.level, key, _env)
 		var act := _finale.step(delta, v, camera)
 		if act != v["last"]:
 			v["last"] = act

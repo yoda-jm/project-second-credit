@@ -36,7 +36,7 @@ void fragment() {
 	float cl = texture(t_clouds, r.xy * 1.3 + r.z).r;
 	float cf = texture(t_clouds, r.xy * 4.1 + r.z * 2.0 + 0.3).r;
 	vec3 col = t / mean * LIN(tint);
-	vec2 h = vec2(rn.z * rn.z > rn.x * rn.x ? r.x : r.z, r.y) * 46.0;      // chevrons, 11 mm wide
+	vec2 h = vec2(rn.z * rn.z > rn.x * rn.x ? r.x : r.z, r.y) * 88.0;      // chevrons, 11 mm wide
 	float z = abs(fract(h.x) - 0.5) * 2.0;
 	float line = smoothstep(0.25, 0.75, abs(fract(h.y * 3.0 + z * 1.6) - 0.5) * 2.0);
 	float seen = 1.0 - smoothstep(0.15, 0.6, fwidth(h.y * 3.0));

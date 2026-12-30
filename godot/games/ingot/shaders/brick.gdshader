@@ -14,6 +14,7 @@ uniform sampler2D t_col : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D t_nrm : hint_default_white, filter_linear_mipmap_anisotropic;
 uniform sampler2D t_rgh : hint_default_white, filter_linear_mipmap_anisotropic;
 uniform sampler2D t_clouds : filter_linear_mipmap, repeat_enable;      // grain, middling, large
+uniform float depth = 13.0;         // how far down the building goes
 varying flat vec4 pick;
 varying vec3 wp;
 varying vec3 wn;
@@ -32,9 +33,11 @@ void fragment() {
 	vec3 c = LIN(texture(t_col, at).rgb);
 	vec3 t = (texture(t_nrm, at).rgb * 2.0 - 1.0) * vec3(mx, my, 1.0);
 	float r = texture(t_rgh, at).r;
-	vec3 big = texture(t_clouds, wp.xy * 0.055 + wp.z * 0.1).rgb;
-	vec3 mid = texture(t_clouds, wp.xy * 0.31 + wp.z * 0.3).rgb;
-	vec3 fine = texture(t_clouds, wp.xy * 1.3 + wp.zz * 1.1).rgb;
+	vec3 an = abs(wn);
+	vec2 q = an.z > 0.6 ? wp.xy : an.y > 0.6 ? wp.xz + 0.31 : wp.zy + 0.57;        // the stains lie on the face they are seen on
+	vec3 big = texture(t_clouds, q * 0.05).rgb;
+	vec3 mid = texture(t_clouds, q * 0.23).rgb;
+	vec3 fine = texture(t_clouds, q * 1.3).rgb;
 	c *= 1.5 * pick.y;
 	c = mix(vec3(dot(c, vec3(0.35, 0.45, 0.2))), c, 0.86) * vec3(1.0, 0.93, 0.80);
 	vec2 rim = min(u, 1.0 - u) * vec2(2.0, 1.0);
@@ -42,11 +45,23 @@ void fragment() {
 	// lime left at the edges by the mortar, soot in broad patches, damp salts
 	c = mix(c, vec3(0.30, 0.265, 0.22) * (0.6 + fine.r * 0.7), edge * smoothstep(0.35, 0.75, mid.g) * 0.7);
 	c *= mix(1.0, 0.55, edge * smoothstep(0.55, 0.25, mid.g));
-	c = mix(c, c * vec3(0.30, 0.28, 0.27), smoothstep(0.42, 0.85, big.b * 0.75 + mid.b * 0.35) * 0.85);
-	c = mix(c, vec3(0.36, 0.33, 0.30), smoothstep(0.66, 0.95, fine.g * 0.45 + mid.r * 0.2 + (1.0 - big.g) * 0.45) * 0.4);
+	c = mix(c, c * vec3(0.42, 0.40, 0.39), smoothstep(0.30, 0.90, big.b * 0.9 + mid.b * 0.2) * 0.75);
+	float run = texture(t_clouds, vec2(q.x * 0.42, q.y * 0.03)).g * 0.55 + texture(t_clouds, vec2(q.x * 1.5, q.y * 0.06)).g * 0.45;      // rain and rust ran here
+	float front = smoothstep(0.7, 0.95, wn.z);
+	c *= mix(1.0, 0.5, front * smoothstep(0.52, 0.78, run) * 0.8);
+	c = mix(c, vec3(0.27, 0.25, 0.225), front * smoothstep(0.62, 0.95, (1.0 - big.g) * 0.75 + fine.g * 0.35) * smoothstep(0.4, 0.7, run) * 0.3);
+	float low = wp.y + depth;          // damp drawn up from the ground
+	c *= mix(1.0, 0.45, smoothstep(2.6, 0.2, low + mid.g * 1.5));
+	float down = smoothstep(0.6, 0.95, -wn.y);        // the vaults over the lamps: smoked grey
+	c = mix(c, vec3(dot(c, vec3(0.35, 0.45, 0.2))) * vec3(1.0, 0.93, 0.86), down * 0.55) * mix(1.0, 0.42, down);
+	float side = smoothstep(0.6, 0.95, an.x);
+	c = mix(c, vec3(dot(c, vec3(0.35, 0.45, 0.2))) * vec3(1.05, 0.95, 0.86), side * 0.35) * mix(1.0, 0.72, side);
 	// what is walked on: grey with dust, polished in the middle
 	float up = smoothstep(0.75, 0.95, wn.y);
-	c = mix(c, vec3(0.155, 0.135, 0.115) * (0.7 + 0.6 * mid.g), up * 0.55);
+	float grit = smoothstep(0.24, 0.0, min(rim.x, rim.y) + (fine.r - 0.5) * 0.16);
+	c = mix(c, c * 0.72 + vec3(0.045, 0.040, 0.034) * (0.7 + 0.6 * mid.g), up * 0.8);
+	c = mix(c, vec3(0.085, 0.072, 0.058) * (0.6 + 0.8 * fine.g), up * grit * 0.8);           // sand swept into the joints
+	c *= mix(1.0, 0.72 + 0.4 * smoothstep(0.35, 0.65, mid.r), up);
 	vec3 n = normalize(NORMAL);
 	vec3 px = dFdx(VERTEX), py = dFdy(VERTEX);
 	vec2 ux = dFdx(UV), uy = dFdy(UV);

@@ -29,6 +29,12 @@ def cut_threads(o):
     w = [sum(g.weight for g in v.groups if g.group in arm) for v in o.data.vertices]
     bm = bmesh.new(); bm.from_mesh(o.data)
     web = [f for f in bm.faces if max(v.co.z for v in f.verts) < 1.22 and max(w[v.index] for v in f.verts) - min(w[v.index] for v in f.verts) > 0.45]
+    cloth = {i for i, m in enumerate(o.data.materials) if m and m.name.split(".")[0] == "shirt"}
+    if cloth:         # under the waistcoat there is nothing to see; and what hangs between sleeve and trunk goes
+        def gone(f):
+            c = f.calc_center_median(); k = sum(w[v.index] for v in f.verts) / len(f.verts)
+            return (k < 0.5 and c.z < 1.17) or (c.z < 1.25 and abs(c.x) > 0.13 and 0.10 < k < 0.90) or (c.z < 1.21 and k < 0.10 and abs(c.x) > 0.165)
+        web = list(set(web) | {f for f in bm.faces if f.material_index in cloth and gone(f)})
     print("threads", len(web)); bmesh.ops.delete(bm, geom=web, context="FACES"); bm.to_mesh(o.data); bm.free()
 
 
@@ -301,7 +307,7 @@ def runner():
         front = p.y < 0.0
         vee = abs(p.x) - 0.30 * max(p.z - 1.20, 0.0) if front and p.z > 1.20 else 1.0
         hem = p.z - (0.985 - 0.045 * K(0.075, 0.03, abs(abs(p.x) - 0.045)) * front)
-        side = 0.150 + 0.05 * K(1.27, 1.19, p.z) ** 2 - abs(p.x) if p.z > 1.17 else 1.0
+        side = 0.150 + 0.05 * K(1.30, 1.225, p.z) ** 2 - abs(p.x) if p.z > 1.17 else 1.0
         return min(hem, vee, side, math.hypot(p.x, p.y - 0.005) - 0.088)
     D._cut(w, lambda p: -1.0 if arm(p) or (p.z > 1.2 and abs(p.x) > 0.185) else 1.0)
     w = tailored(w, bpy.data.objects["trousers"], wc, cut, t.f)
@@ -320,6 +326,19 @@ def runner():
         z = 1.165 - 0.04 * i
         hit = tree.ray_cast(Vector((0.004, -0.6, z)), Vector((0, 1, 0)))
         if hit[0]: sphere(0.0085, (0.004, hit[0].y - 0.002, z), "~body", horn, (1, 0.4, 1), 12, 8)
+    for sg in (-1, 1):         # welted pockets
+        pts = []
+        for i in range(9):
+            x = sg * (0.055 + 0.062 * i / 8); z = 1.035 + 0.012 * i / 8
+            hit = tree.ray_cast(Vector((x, -0.6, z)), Vector((0, 1, 0)))
+            if hit[0]: pts.append((x, hit[0].y - 0.001, z, 0.006))
+        if len(pts) > 3: tube(pts, "~body", wc, 6, 0.01, ell=(1.3, 0.5), lateral=(0, 0, 1))
+    pts = []                   # a watch chain from the third button to the pocket
+    for i in range(25):
+        q = i / 24; x = 0.006 - 0.078 * q; z = 1.085 - 0.045 * q - 0.034 * math.sin(math.pi * q)
+        hit = tree.ray_cast(Vector((x, -0.6, z)), Vector((0, 1, 0)))
+        if hit[0]: pts.append((x, hit[0].y - 0.004, z, 0.0024 + 0.0012 * (i % 2)))
+    if len(pts) > 3: tube(pts, "~body", brass, 6, 0.002)
     leather = mat("leather", (0.2, 0.12, 0.07), 0.6)
     tt = BVHTree.FromObject(bpy.data.objects["trousers"], dg)
     t.around(tt, 1.025, 0.014, leather, 0.004)
@@ -339,7 +358,7 @@ def runner():
             o = Vector((x, -0.7 if front else 0.7, z)); d = Vector((0, 1 if front else -1, 0))
             hs = [h[0].y for h in (q.ray_cast(o, d) for q in both) if h[0]]
             if hs: pts.append((x, (min(hs) - 0.006) if front else (max(hs) + 0.006), z, 0.016))
-        for _ in range(6):         # drawn tight: no wobble
+        for _ in range(60):         # drawn tight: no wobble
             ys = [q[1] for q in pts]
             pts = [pts[0]] + [(pts[i][0], min(pts[i][1], (ys[i - 1] + ys[i + 1]) / 2) if front else max(pts[i][1], (ys[i - 1] + ys[i + 1]) / 2), pts[i][2], pts[i][3]) for i in range(1, len(pts) - 1)] + [pts[-1]]
         pts = [(-0.105, 0.0, 1.527, 0.016)] + pts + [(0.24, -0.06 if front else 0.12, 0.985, 0.014)]
@@ -359,7 +378,7 @@ def runner():
         a = [((0.094 - 0.004 * q) * math.sin(u), 0.004 - (0.106 - 0.004 * q) * math.cos(u), 1.492 + up + 0.036 * (0.5 - 0.5 * math.cos(u)) + 0.004 * math.sin(u * 5 + q), r * (1 + 0.12 * math.sin(u * 7 + q))) for u in np.linspace(0, math.tau, 41)]
         tube(a, "~body", scarf, 12, 0.01, ell=(0.7, 1.15), lateral=(0, 0, 1))
     tube([(-0.020, -0.120, 1.497, 0.012), (-0.010, -0.130, 1.496, 0.019), (0.004, -0.132, 1.494, 0.020), (0.018, -0.122, 1.490, 0.012)], "chest", scarf, 14, 0.006, ell=(1.05, 0.8), lateral=(0, 0, 1))
-    for sg, L in ((1, 0.115), (-1, 0.095)):
+    for sg, L in ((1, 0.092), (-1, 0.076)):
         pts = []
         for i in range(9):
             q = i / 8; x = sg * (0.006 + 0.034 * q); z = 1.485 - L * q

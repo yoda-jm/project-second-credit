@@ -23,6 +23,7 @@ var hatch := {}             ## columns where the way out goes through the roof
 
 
 func build(lv: IngotLevel) -> void:
+	IngotPhoto.brick().set_shader_parameter("depth", float(lv.h))
 	level = lv
 	_rng.seed = lv.w * 97 + lv.gold.size() * 13 + 5
 	for n in ["brick_0", "brick_1", "brick_2", "half_0", "half_1", "plain", "plain_half"]:
@@ -145,8 +146,8 @@ func dig(c: Vector2i, from: float) -> void:
 		var away := at - Vector3(c.x + from * 0.3, -c.y + 0.6, -0.4)
 		var speed := Vector3(away.x * 1.6 + _rng.randf_range(-0.5, 0.5), _rng.randf_range(0.2, 1.9), 1.5 + _rng.randf_range(0.0, 1.8))
 		var bit: Transform3D = b[2]
-		if b[0] != "plain" or _rng.randf() < 0.5:       # most of them break: halves and bats
-			bit.basis = bit.basis * Basis.from_scale(Vector3(_rng.randf_range(0.35, 1.0), _rng.randf_range(0.6, 1.0), _rng.randf_range(0.5, 1.0)))
+		if true:       # they break: halves, bats and corners
+			bit.basis = bit.basis * Basis.from_scale(Vector3(_rng.randf_range(0.3, 0.8), _rng.randf_range(0.45, 0.95), _rng.randf_range(0.35, 0.8)))
 		_falling.append([b[0], b[1], bit, speed, Vector3(_rng.randf_range(-7, 7), _rng.randf_range(-4, 4), _rng.randf_range(-7, 7)), -0.2 * (0.5 - (at.y + c.y))])
 
 

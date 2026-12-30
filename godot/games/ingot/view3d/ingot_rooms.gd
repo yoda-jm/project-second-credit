@@ -76,6 +76,23 @@ func _wall() -> void:
 		w.position = Vector3(level.w * 0.5 - 0.5, 1.5 + 0.31 + part[1], BACK - 0.12)
 		w.material_override = IngotPhoto.masonry() if part[1] == 0.0 else IngotPhoto.worn("granite")
 		add_child(w)
+	# the neighbours, lower and in the dark, their coping and their few lit windows
+	for side in [-1, 1]:
+		var tall := 2.9 if side < 0 else 2.3
+		for part in [[Vector3(16, level.h, 0.4), -tall], [Vector3(16.3, 0.16, 0.62), -tall + 0.08]]:
+			var w := MeshInstance3D.new()
+			var bx := BoxMesh.new()
+			bx.size = part[0]
+			w.mesh = bx
+			w.position = Vector3(level.w * 0.5 - 0.5 + side * (level.w * 0.5 + 9.4), part[1] - (level.h * 0.5 if part[0].y > 1.0 else 0.0), -2.6)
+			w.material_override = IngotPhoto.masonry() if part[0].y > 1.0 else IngotPhoto.worn("granite")
+			add_child(w)
+		var o := OmniLight3D.new()           # a street lamp down there
+		o.position = Vector3(level.w * 0.5 - 0.5 + side * (level.w * 0.5 + 2.6), -level.h + 3.4, -0.9)
+		o.light_color = Color(1.0, 0.72, 0.42)
+		o.light_energy = 0.7
+		o.omni_range = 7.0
+		add_child(o)
 	# the evening over the town, seen past the walls and from the roof
 	var sky := MeshInstance3D.new()
 	var s := QuadMesh.new()
