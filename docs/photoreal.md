@@ -1,7 +1,7 @@
 # The photographic look
 
-Thirteen games are rebuilt this way: Glimmerdeep, Bastion Coast, Brassflow, Crate Keeper, Relic Run, Lantern Links, Tinplate Turbo,
-Whisker Alley, Frostpeak Games, Marble Drift, Nightbite, Prism Breaker and Slipfloe. The rules, levels
+Fourteen games are rebuilt this way: Glimmerdeep, Bastion Coast, Brassflow, Crate Keeper, Relic Run, Lantern Links, Tinplate Turbo,
+Whisker Alley, Frostpeak Games, Marble Drift, Nightbite, Prism Breaker, Slipfloe and Ingot Run. The rules, levels
 and controls did not change; only what you see did.
 
 ## How it is made
@@ -132,3 +132,11 @@ On the capture scene, `--from=N` saves only the end of a demo, `--jpg=1` writes 
   `tools/blender/slipfloe_animals.py`). A bent head gave a third ear and eyes that looked two ways.
 - Keep the belly off the leg bones when an animal sits up, and relax the weights a dozen times: folds and flaps go away.
 - For a close-up of a hero, let the code pick the seat of the camera: nothing in the way, and the sun behind it.
+- Lay a brick wall brick by brick (one MultiMesh, about forty triangles for those behind) and let plain boxes behind them throw the shadows:
+  real joints, real holes when it is dug, and twice as many bricks cost nothing more. Small bricks matter: big ones turn a house into a toy.
+- Read stains in the plane of the face they lie on. Sampled across it they smear into streaks, and every critic calls it "stretched texture".
+- A light that helps a character stand out must light only them (`light_cull_mask`), or it washes their own shadow off the floor.
+- A shade under someone's feet (`Decal`) must skip people (`cull_mask`): it painted a dark band on their shins.
+- Cut a garment from new, even cloth thrown over the simulated one (`tailored()` in `tools/blender/ingot_people.py`), then bind the edge.
+  Cutting the simulated mesh itself leaves a saw for a hem.
+- A rim (fresnel) on cloth reads as a glowing outline. Outdoors at dusk, blue ambient and one warm lamp to the side did far more.

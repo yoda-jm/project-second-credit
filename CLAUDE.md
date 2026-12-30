@@ -110,7 +110,10 @@ decisions below are settled unless the owner reopens them.
    solo stages, sudden death; arenas in `maps/*.blast`. Glimmerdeep has a two-player race (F2); Bastion Coast versus is
    done (F2).
 13. Game 10, **Ingot Run** (Lode Runner-like, `godot/games/ingot/`): five levels in the free remakes' text format
-   (`levels/*.lvl`, `--level=N`); guards hunt by shortest path; the bot proves every level clearable. Game 11,
+   (`levels/*.lvl`, `--level=N`); guards hunt by shortest path; the bot proves every level clearable. Photographic look: an old
+   strongroom at night, laid brick by brick (`view3d/ingot_walls.gd`), `ingot_photo.gd`, `ingot_rooms.gd`, `ingot_finale.gd` (out over the roof),
+   `tools/blender/ingot_{vault,people,scans}.py` (the people need `MH_SRC`), `tools/art_ingot_textures.py`; `--last=N` leaves N gold, `--exit`
+   starts at the finale, `--near` keeps the camera close. Game 11,
    **Crate Keeper** (Sokoban-like, `godot/games/crates/`): reads standard `.xsb` collections; our puzzles carry par and a
    solution (made by a solver script in the scratchpad history), undo/redo, stars. Characters on the new
    `humanoid.py` rig (26 bones, smooth skin) and `creature_kit.py` (animals).
@@ -227,5 +230,5 @@ decisions below are settled unless the owner reopens them.
    The web build (`tools/build-web.sh`, `play/` on the site) downloads the games of `tools/web-games.txt` the same way;
    check new ones with `tools/test-web.sh <id>` before adding them. `--library-preview` fakes a channel for captures.
 42. **Photographic look** ([docs/photoreal.md](docs/photoreal.md)): Glimmerdeep, Bastion Coast, Brassflow, Crate Keeper, Relic Run, Lantern Links,
-   Tinplate Turbo, Whisker Alley, Frostpeak Games, Marble Drift, Nightbite, Prism Breaker and Slipfloe are rebuilt with CC0 scans, baked wear masks and a shared material (`core/art/photo.gd`), with a close-up
+   Tinplate Turbo, Whisker Alley, Frostpeak Games, Marble Drift, Nightbite, Prism Breaker, Slipfloe and Ingot Run are rebuilt with CC0 scans, baked wear masks and a shared material (`core/art/photo.gd`), with a close-up
    camera at the end of a level. Read that page before giving another game the look. Weakest so far: people and plants.

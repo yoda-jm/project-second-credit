@@ -114,8 +114,10 @@ Second Credit stands on the work of many people. Everything below is free and op
 - Inspired by *Lode Runner* (Brøderbund, 1983). None of its code, graphics, sounds or levels are in this repo; our
   levels are our own. The game reads the plain-text tile format used by the free remakes, so players can load level
   sets they have, locally.
-- The runner and the guards are built on the shared humanoid rig by `tools/blender/ingot_characters.py`, the temple
-  mine by `tools/blender/ingot_models.py`; sound effects and the theme are synthesised by `tools/audio/`.
+- The runner and the guards are MakeHuman bodies (CC0) dressed by `tools/blender/ingot_people.py` and moved by
+  `tools/blender/ingot_characters.py`. Bricks, gold, safes and the vault door are built by `tools/blender/ingot_vault.py`.
+- Walls, furniture, lamps and the harbour town come from Poly Haven scans and photographs (CC0 1.0); the full list is in
+  `godot/games/ingot/art/textures/README.md`. Sound effects and the theme are synthesised by `tools/audio/`.
 
 ## Game 11 (Crate Keeper, working title)
 

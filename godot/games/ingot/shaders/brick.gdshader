@@ -38,6 +38,7 @@ void fragment() {
 	vec3 big = texture(t_clouds, q * 0.05).rgb;
 	vec3 mid = texture(t_clouds, q * 0.23).rgb;
 	vec3 fine = texture(t_clouds, q * 1.3).rgb;
+	c = mix(c, LIN(textureLod(t_col, vec2(0.5), 9.0).rgb), 0.42);        // cousins, not strangers
 	c *= 1.5 * pick.y;
 	c = mix(vec3(dot(c, vec3(0.35, 0.45, 0.2))), c, 0.86) * vec3(1.0, 0.93, 0.80);
 	vec2 rim = min(u, 1.0 - u) * vec2(2.0, 1.0);
@@ -53,7 +54,7 @@ void fragment() {
 	float low = wp.y + depth;          // damp drawn up from the ground
 	c *= mix(1.0, 0.45, smoothstep(2.6, 0.2, low + mid.g * 1.5));
 	float down = smoothstep(0.6, 0.95, -wn.y);        // the vaults over the lamps: smoked grey
-	c = mix(c, vec3(dot(c, vec3(0.35, 0.45, 0.2))) * vec3(1.0, 0.93, 0.86), down * 0.55) * mix(1.0, 0.42, down);
+	c = mix(c, vec3(dot(c, vec3(0.35, 0.45, 0.2))) * vec3(1.0, 0.95, 0.90), down * 0.85) * mix(1.0, 0.34, down);
 	float side = smoothstep(0.6, 0.95, an.x);
 	c = mix(c, vec3(dot(c, vec3(0.35, 0.45, 0.2))) * vec3(1.05, 0.95, 0.86), side * 0.35) * mix(1.0, 0.72, side);
 	// what is walked on: grey with dust, polished in the middle

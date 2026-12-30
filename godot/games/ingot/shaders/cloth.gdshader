@@ -52,7 +52,7 @@ void fragment() {
 	ALBEDO = OUT(col);
 	vec2 cu = r.xy * vec2(0.62, 0.40) + r.z * 0.35;
 	float cx = texture(t_clouds, cu).g, dx = texture(t_clouds, cu + vec2(0.006, 0.0)).g, dy = texture(t_clouds, cu + vec2(0.0, 0.006)).g;
-	n.xy += vec2(cx - dx, cx - dy) * (0.35 + 0.7 * fold) * (0.4 + tweed);            // creases pressed in by wear
+	n.xy += vec2(cx - dx, cx - dy) * (0.16 + 0.45 * fold) * (0.4 + tweed);            // creases pressed in by wear
 	vec3 N = normalize(NORMAL);
 	NORMAL = normalize(N + (vec3(1.0, 0.0, 0.0) * n.x + vec3(0.0, 1.0, 0.0) * n.y) * bump * 0.6);
 	ROUGHNESS = mix(rough, 1.0, dirt);

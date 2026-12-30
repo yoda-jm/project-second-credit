@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bfw0fs6k4su3t"
-path="res://.godot/imported/scan_lamp_0_arm.jpg-df350871cf160627635ac70d211ad161.ctex"
+path.s3tc="res://.godot/imported/scan_lamp_0_arm.jpg-df350871cf160627635ac70d211ad161.s3tc.ctex"
+path.etc2="res://.godot/imported/scan_lamp_0_arm.jpg-df350871cf160627635ac70d211ad161.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://games/ingot/art/textures/scan_lamp_0_arm.jpg"
-dest_files=["res://.godot/imported/scan_lamp_0_arm.jpg-df350871cf160627635ac70d211ad161.ctex"]
+dest_files=["res://.godot/imported/scan_lamp_0_arm.jpg-df350871cf160627635ac70d211ad161.s3tc.ctex", "res://.godot/imported/scan_lamp_0_arm.jpg-df350871cf160627635ac70d211ad161.etc2.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.85
 compress/uastc_level=0
@@ -37,4 +39,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=512
-detect_3d/compress_to=1
+detect_3d/compress_to=0

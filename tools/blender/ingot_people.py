@@ -246,7 +246,7 @@ class Tailor:
         for o in bpy.context.scene.objects:       # what was made of tubes and shells gets its resting place as well
             if o.type == "MESH" and o.name.split(".")[0] not in ("skin", "eyes", "shirt", "tunic", "trousers", "slacks", "waistcoat"):
                 m = o.data.materials[0].name.split(".")[0] if o.data.materials else ""
-                if m in ("leather", "black", "sole", "lace", "scarf", "cap", "bag", "shirt", "tunic", "trousers", "slacks", "waistcoat"):
+                if m in ("leather", "black", "sole", "lace", "scarf", "lining", "cap", "bag", "shirt", "tunic", "trousers", "slacks", "waistcoat"):
                     o.data.transform(o.matrix_world); o.matrix_world.identity()
                     D._rest_uv(o, lambda p: 0.2)
         print("PEOPLE", self.kind, sum(len(p.vertices) - 2 for o in bpy.context.scene.objects if o.type == "MESH" for p in o.data.polygons), "triangles")
@@ -394,6 +394,8 @@ def runner():
             pts = [pts[0]] + [(pts[i][0], min(pts[i][1], (ys[i - 1] + ys[i + 1]) / 2) if front else max(pts[i][1], (ys[i - 1] + ys[i + 1]) / 2), pts[i][2], pts[i][3]) for i in range(1, len(pts) - 1)] + [pts[-1]]
         pts = [(-0.105, 0.0, 1.527, 0.016)] + pts + [(0.24, -0.06 if front else 0.12, 0.985, 0.014)]
         tube(pts, "~body", leather, 8, 0.02, ell=(1.2, 0.2))
+    # a lining under the shirt: the body itself, in the shirt's colour, for where the sleeves part from the trunk
+    V = t.V; t.b.mesh("lining", np.isin(t.bone, ["arm.L", "arm.R", "clavicle.L", "clavicle.R", "chest", "spine"]) & (V[:, 2] > t.elbow + 0.05) & (V[:, 2] < 1.43), mat("lining", (0.5, 0.46, 0.4), 0.9))
     hair = mat("hair", (0.12, 0.07, 0.04), 0.9)
     t.face(hair)
     # the flat cap, pulled forward

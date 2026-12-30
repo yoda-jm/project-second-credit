@@ -48,7 +48,7 @@ func begin(runner: Dictionary, camera: Camera3D, lv: IngotLevel, key: Directiona
 	lens.dof_blur_amount = 0.07
 	camera.attributes = lens
 	_light(Vector3(at.x + side * 3.4, 2.75, 1.7), Color(1.0, 0.74, 0.48), 5.5, 6.0)      # a street lamp ahead: one warm side, one in the shade
-	_light(Vector3(at.x - side * 0.4, 3.9, -1.5), Color(0.62, 0.74, 1.0), 3.0, 5.0)      # the last of the day behind
+	_light(Vector3(at.x - side * 0.4, 3.9, -1.5), Color(0.62, 0.74, 1.0), 2.0, 5.0)      # the last of the day behind
 
 
 func _light(p: Vector3, c: Color, e: float, r: float) -> void:
@@ -58,7 +58,7 @@ func _light(p: Vector3, c: Color, e: float, r: float) -> void:
 	l.light_energy = 0.0
 	l.omni_range = r
 	l.light_size = 0.2
-	l.light_specular = 0.8
+	l.light_specular = 0.3
 	l.shadow_enabled = _lights.size() < 2
 	l.set_meta("full", e)
 	add_child(l)

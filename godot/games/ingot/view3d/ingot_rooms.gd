@@ -26,6 +26,7 @@ func build(lv: IngotLevel, chimneys: Array[int]) -> void:
 	_vault_door()
 	_windows()
 	_lamps()
+	_steel()
 	_furnish()
 	_drains()
 	for x in chimneys:
@@ -90,7 +91,7 @@ func _wall() -> void:
 		var o := OmniLight3D.new()           # a street lamp down there
 		o.position = Vector3(level.w * 0.5 - 0.5 + side * (level.w * 0.5 + 2.6), -level.h + 3.4, -0.9)
 		o.light_color = Color(1.0, 0.72, 0.42)
-		o.light_energy = 0.7
+		o.light_energy = 0.3
 		o.omni_range = 7.0
 		add_child(o)
 	# the evening over the town, seen past the walls and from the roof
@@ -283,6 +284,34 @@ func _lamp(c: Vector2i) -> void:
 
 
 ## The rooms' furniture, along each stretch of floor.
+## What carries the floors: an angle iron under each front edge, joists going back from it to the wall.
+func _steel() -> void:
+	var bars: Array[Transform3D] = []
+	for y in range(-1, level.h - 1):
+		var x := 0
+		while x < level.w:
+			var n := 0
+			while x + n < level.w and solid(x + n, y) and at(x + n, y) != T.SOLID and not solid(x + n, y + 1):
+				n += 1
+			if n > 1:
+				var mid := Vector3(x + n * 0.5 - 0.5, -y - 0.5, 0)
+				bars.append(Transform3D(Basis.from_scale(Vector3(n - 0.02, 0.018, 0.16)), mid + Vector3(0, -0.010, 0.445)))
+				bars.append(Transform3D(Basis.from_scale(Vector3(n - 0.02, 0.075, 0.016)), mid + Vector3(0, 0.018, 0.522)))
+				for i in range(1, n, 2):
+					bars.append(Transform3D(Basis.from_scale(Vector3(0.075, 0.07, 1.95)), Vector3(x + i - 0.5, mid.y - 0.034, -0.55)))
+			x += maxi(n, 1)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = BoxMesh.new()
+	mm.instance_count = bars.size()
+	for i in bars.size():
+		mm.set_instance_transform(i, bars[i])
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	mi.material_override = IngotPhoto.worn("beam")
+	add_child(mi)
+
+
 func _furnish() -> void:
 	var deck: Array = []         # dealt from a shuffled deck, so that nothing comes back too soon
 	for y in level.h:
@@ -342,7 +371,7 @@ func _stand(it: String, p: Vector3) -> void:
 			_put("set_case", p + Vector3(0, 0.03, 0.12), K * 0.5, yaw + 0.3)
 		"bucket":
 			_put("set_bucket", p, K, yaw * 9.0)
-			_put("set_" + ("pick" if _rng.randf() < 0.5 else "sledge"), p + Vector3(0.3, 0.0, -0.18), K, yaw * 3.0)
+			_put("set_pick", p + Vector3(0.3, 0.0, -0.18), K, yaw * 3.0)
 		_:
 			_put("set_" + it, p, K, yaw)
 

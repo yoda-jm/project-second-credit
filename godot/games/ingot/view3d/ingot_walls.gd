@@ -119,7 +119,7 @@ func _lay(c: Vector2i) -> void:
 					continue           # only the ends of these show
 				var turn := Basis.from_euler(Vector3(_rng.randf_range(-0.012, 0.012), _rng.randf_range(-0.022, 0.022), _rng.randf_range(-0.018, 0.018)))
 				turn = turn.scaled_local(Vector3(_rng.randf_range(0.93, 1.0), _rng.randf_range(0.90, 1.0), 1.0) * SIZE)
-				var out := _rng.randf_range(-0.010, 0.010) + (0.014 if _rng.randf() < 0.05 else -0.035 if _rng.randf() < 0.025 and row == 0 and rows == 1 else 0.0)
+				var out := _rng.randf_range(-0.010, 0.010) + (0.014 if _rng.randf() < 0.05 else -0.018 if _rng.randf() < 0.04 and row == 0 and rows == 1 else 0.0)
 				var sag := 0.007 * sin((c.x + a[0]) * 1.3 + c.y * 2.1) + 0.004 * sin((c.x + a[0]) * 3.7 + k)      # no course runs dead straight
 				var t := Transform3D(turn, Vector3(c.x + a[0] + _rng.randf_range(-0.003, 0.003), y + sag + _rng.randf_range(-0.002, 0.002), z + (out if row == 0 else 0.0)))
 				if trap:
@@ -127,7 +127,7 @@ func _lay(c: Vector2i) -> void:
 				var name: String = "brick_%d" % _rng.randi_range(0, 2) if a[1] else "half_%d" % _rng.randi_range(0, 1)
 				if row > 0:
 					name = "plain" if a[1] else "plain_half"
-				var tone := _rng.randf_range(0.80, 1.12) * (0.66 if _rng.randf() < 0.06 else 1.0)
+				var tone := _rng.randf_range(0.86, 1.10) * (0.66 if _rng.randf() < 0.06 else 1.0)
 				if row < 7:
 					own.append([name, _multi[name]["list"].size(), t])
 				_multi[name]["list"].append([t, Color(_rng.randi_range(0, 31), tone, _rng.randi_range(0, 3), 1.0 if trap else 0.0)])

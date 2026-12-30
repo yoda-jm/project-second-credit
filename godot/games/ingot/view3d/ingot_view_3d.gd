@@ -152,6 +152,15 @@ func _pile(c: Vector2i) -> void:
 	g.transform = Transform3D(Basis(Vector3.UP, sin(c.x * 3.7 + c.y * 1.9) * 0.35).scaled(Vector3.ONE * 1.35), Vector3(c.x, -c.y - 0.5, 0.08))
 	g.add_child(IngotPhoto.contact(0.66, 0.62))
 	_board.add_child(g)
+	if not _rooms.solid(c.x, c.y + 1) and not _rooms.at(c.x, c.y + 1) in [IngotLevel.T.LADDER, IngotLevel.T.HIDDEN_LADDER]:
+		for part in [[Vector3(0.86, 0.035, 1.75), Vector3(0, -0.018, -0.62)], [Vector3(0.05, 0.09, 1.6), Vector3(-0.3, -0.08, -0.7)], [Vector3(0.05, 0.09, 1.6), Vector3(0.3, -0.08, -0.7)]]:
+			var b := MeshInstance3D.new()        # nothing under it: a shelf let into the wall
+			var box := BoxMesh.new()
+			box.size = part[0]
+			b.mesh = box
+			b.position = Vector3(c.x, -c.y - 0.5, 0) + part[1]
+			b.material_override = IngotPhoto.worn("beam")
+			_board.add_child(b)
 	_gold[c] = g
 
 
