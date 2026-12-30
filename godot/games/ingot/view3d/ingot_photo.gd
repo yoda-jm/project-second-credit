@@ -62,6 +62,8 @@ static func photo() -> Photo:
 
 static func worn(kind: String) -> ShaderMaterial:
 	var m := photo().material(kind)
+	if kind == "gold" and RenderingServer.get_current_rendering_method() == "gl_compatibility":
+		m.set_shader_parameter("metallic", 0.45)           # the browser's reflections are too dark for gold to live on them alone
 	m.set_shader_parameter("by_place", not kind in ["granite", "beam"])
 	return m
 

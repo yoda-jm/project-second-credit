@@ -89,7 +89,7 @@ func step(delta: float, runner: Dictionary, camera: Camera3D) -> String:
 	for l in _lights:
 		l.light_energy = l.get_meta("full") * smoothstep(0.5, 2.2, t)
 	_key.light_energy = lerpf(0.34, 0.04, smoothstep(0.4, 2.0, t))
-	_glow.light_energy = lerpf(2.8, 0.0, smoothstep(0.4, 1.8, t))
+	_glow.light_energy = lerpf(5.0, 0.0, smoothstep(0.4, 1.8, t))
 	var dusk := smoothstep(0.4, 2.0, t)          # out there the shade is blue
 	_env.ambient_light_sky_contribution = lerpf(_was[0], 0.25, dusk)
 	_env.ambient_light_color = (_was[1] as Color).lerp(Color(0.34, 0.47, 0.80), dusk)

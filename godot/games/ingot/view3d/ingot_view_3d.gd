@@ -136,7 +136,7 @@ func _person(model: String, tint: Color) -> Dictionary:
 		lamp.add_child(l)
 	else:                        # and a little of the lamps' light keeps to the runner, so that the eye finds them
 		l.light_color = Color(1.0, 0.86, 0.70)
-		l.light_energy = 2.8
+		l.light_energy = 5.0
 		l.omni_range = 2.4
 		l.position = Vector3(0, 1.25, 1.0)
 		n.add_child(l)
