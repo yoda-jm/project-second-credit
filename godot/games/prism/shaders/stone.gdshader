@@ -15,12 +15,21 @@ void fragment() {
 	vec3 fine = texture(t_detail, wpos.zx * 0.43 + 0.2).rgb;
 	float wear = smoothstep(0.55, 0.85, det.b * 0.7 + fine.b * 0.4);
 	col *= 1.0 - 0.10 * wear;
-	v_sun = through(wpos);
+	v_sun = through(wpos) * window(wpos);
 	float ao = nook(wpos);
 	for (int i = 0; i < 6; i++) {
 		if (beads[i].w > 0.0) {
 			vec2 o = wpos.xz - beads[i].xz;
 			ao *= 1.0 - 0.85 * exp(-dot(o, o) * 65.0) * beads[i].w;
+		}
+	}
+	for (int i = 0; i < 6; i++) {                     // the shadow of a ball, softer the farther it falls
+		if (beads[i].w > 0.0) {
+			vec3 c = beads[i].xyz - wpos;
+			float t = dot(c, sun_dir);
+			float off = length(c - sun_dir * t);
+			float soft = 0.012 + max(t, 0.0) * 0.045;
+			v_sun *= mix(1.0, smoothstep(0.18 - soft, 0.18 + soft, off), step(0.0, t));
 		}
 	}
 	vec3 v = normalize(wpos - CAMERA_POSITION_WORLD);

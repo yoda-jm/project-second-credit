@@ -13,7 +13,7 @@ void fragment() {
 	col *= 0.7 + 0.5 * det.b;
 	col = mix(col, vec3(0.30, 0.27, 0.23), smoothstep(0.55, 0.95, texture(t_detail, wpos.zx * 0.021).b) * 0.22);      // dust
 	vec3 n = texture(t_wood_nrm, uv).rgb * 2.0 - 1.0;
-	v_sun = through(wpos);
+	v_sun = through(wpos) * window(wpos);
 	ALBEDO = OUT(col * 0.9);
 	AO = nook(wpos);
 	ROUGHNESS = clamp(texture(t_wood_rgh, uv).r * 0.8 + 0.1, 0.0, 1.0);

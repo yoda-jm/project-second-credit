@@ -20,21 +20,21 @@ void fragment() {
 	float wide = texture(t_detail, q * vec2(0.03, 0.7) + 0.3).b - 0.5;
 	float stain = texture(t_detail, q * 0.16 + 0.1).b;
 	vec3 metal = mix(vec3(0.52, 0.335, 0.115), vec3(0.30, 0.18, 0.07), smoothstep(0.5, 0.9, stain) * 0.6);
-	metal *= 1.0 + fine * 0.5 + wide * 0.35;
+	metal *= 1.0 + fine * 0.5 + wide * 0.2;
 	float joint = smoothstep(0.0, 0.09, wpos.y);                            // old polish in the corner
 	metal *= mix(0.25, 1.0, joint);
 	vec3 o = wpos + n * 0.004;
 	vec3 sum = vec3(0.0);
 	for (int i = 0; i < 4; i++) {
-		float k = (float(i) - 1.5) * 0.11 + fine * 0.22;
+		float k = (float(i) - 1.5) * 0.035 + fine * 0.10;
 		vec3 m = normalize(n + across * (k + wide * 0.05) + along * fine * 0.02);
 		vec3 r = reflect(v, m);
 		if (dot(r, n) < 0.02) { r = normalize(r - n * (dot(r, n) - 0.03)); }
 		sum += trace(o, r, 2.5, 8);
 	}
 	v_sun = through(o);
-	EMISSION = OUT(metal * sum * 0.25);
-	ALBEDO = OUT(metal * 0.12);
+	EMISSION = OUT(metal * 1.5 * sum * 0.25);
+	ALBEDO = vec3(0.0);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(n + across * fine * 0.25), 0.0)).xyz);

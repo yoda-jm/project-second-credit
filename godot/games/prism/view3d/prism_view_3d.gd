@@ -30,6 +30,7 @@ var _lens: CameraAttributesPractical
 var _env: Environment
 var _was := []
 var _sun: DirectionalLight3D
+var _sun_flat: DirectionalLight3D
 var _bars: Node3D
 var _spares: Node3D
 var _board: Node3D
@@ -78,7 +79,7 @@ func _ready() -> void:
 	_env = Photo.environment(PrismPhoto.T + "room.hdr", 1.0, 1.0)
 	_env.background_mode = Environment.BG_COLOR
 	_env.background_color = Color(0.03, 0.025, 0.02)
-	_env.tonemap_exposure = 0.95
+	_env.tonemap_exposure = 0.88
 	_env.adjustment_enabled = true
 	_env.adjustment_saturation = 1.16
 	_env.adjustment_contrast = 1.08
@@ -90,14 +91,9 @@ func _ready() -> void:
 	var we := WorldEnvironment.new()
 	we.environment = _env
 	add_child(we)
-	_sun = DirectionalLight3D.new()
-	_sun.shadow_enabled = true
-	_sun.light_angular_distance = 0.6
-	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	_sun.directional_shadow_fade_start = 1.0
-	_sun.shadow_bias = 0.05
-	_sun.shadow_normal_bias = 1.5
-	add_child(_sun)
+	_sun = _daylight(1)
+	_sun_flat = _daylight(2)                          # the stone and the bench work out the window's bars themselves
+	_sun_flat.shadow_caster_mask = 0xFFFFFFFF & ~4
 	camera = Camera3D.new()
 	camera.fov = 30
 	camera.near = 0.2
@@ -120,7 +116,7 @@ func _ready() -> void:
 	_map = Image.create(MAP, MAP, false, Image.FORMAT_RGBA8)
 	_map_tex = ImageTexture.create_from_image(_map)
 	_chips = PrismChips.new()
-	_shared.append(_chips.glass)
+	_shared.append_array(_chips.glass)
 	_shared.append(_chips.light)
 	add_child(_chips)
 	for k in PrismPhoto.GLASS:
@@ -135,6 +131,20 @@ func _ready() -> void:
 	game.stage_started.connect(_on_stage)
 	if game.engine:
 		_on_stage(game.engine)
+
+
+func _daylight(layer: int) -> DirectionalLight3D:
+	var s := DirectionalLight3D.new()
+	s.shadow_enabled = true
+	s.light_angular_distance = 0.6
+	s.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	s.directional_shadow_fade_start = 1.0
+	s.shadow_bias = 0.05
+	s.shadow_normal_bias = 1.5
+	s.light_cull_mask = layer
+	add_child(s)
+	return s
+
 
 
 func _exit_tree() -> void:
@@ -173,13 +183,13 @@ func _build_table() -> void:
 	var slab := PlaneMesh.new()
 	slab.size = Vector2(E.W + 0.02, E.H + 0.14)
 	_stone = _surface("stone")
-	_put(slab, _stone, Vector3(0, 0, 0.06))
+	_put(slab, _stone, Vector3(0, 0, 0.06)).layers = 2
 	var top := PlaneMesh.new()
 	top.size = Vector2(90, 60)
 	var bench := _surface("bench")
 	bench.set_shader_parameter("t_wood_nrm", PrismPhoto.tex("bench_nrm.jpg"))
 	bench.set_shader_parameter("t_wood_rgh", PrismPhoto.tex("bench_rgh.jpg"))
-	_put(top, bench, Vector3(0, -0.6, 0))
+	_put(top, bench, Vector3(0, -0.6, 0)).layers = 2
 	var tray := _scene("frame", "frame")
 	add_child(tray)
 	var brass := _surface("brass")
@@ -267,11 +277,12 @@ func _light(stage: int) -> void:
 	var az := deg_to_rad(_hour[1])
 	var el := deg_to_rad(_hour[2])
 	_to_sun = Vector3(sin(az) * cos(el), sin(el), -cos(az) * cos(el))
-	_sun.look_at_from_position(_to_sun * 20.0, Vector3.ZERO, Vector3.UP)
 	var c: Vector3 = _hour[3]
 	var top := maxf(c.x, maxf(c.y, c.z))
-	_sun.light_energy = top
-	_sun.light_color = Color(c.x / top, c.y / top, c.z / top).linear_to_srgb()
+	for s: DirectionalLight3D in [_sun, _sun_flat]:
+		s.look_at_from_position(_to_sun * 20.0, Vector3.ZERO, Vector3.UP)
+		s.light_energy = top
+		s.light_color = Color(c.x / top, c.y / top, c.z / top).linear_to_srgb()
 	var sky: Vector3 = _hour[4]
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	_env.ambient_light_color = Color(sky.x, sky.y, sky.z).linear_to_srgb()
@@ -300,6 +311,7 @@ func _light(stage: int) -> void:
 			var at := Vector3(bars.x + i * bars.z, 0, 0) if not flat else Vector3(0, 0, bars.y + i * bars.z)
 			var mi := _put(b, null, at + away + Vector3(0, up, 0), _bars)
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			mi.layers = 4
 
 
 func _cell_pos(c: Vector2i) -> Vector3:
@@ -439,6 +451,7 @@ func _update_balls(delta: float, e: PrismEngine) -> void:
 		var n := _scene("ball")
 		for mi in n.find_children("*", "MeshInstance3D", true, false):
 			(mi as MeshInstance3D).set_surface_override_material(0, _steel)
+			(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # the stone draws it
 		n.scale = Vector3.ONE * (BALL / 0.15)
 		_roll.append(Vector3.INF)
 		return n)
@@ -609,6 +622,7 @@ func _place_camera() -> void:
 		camera.global_transform = from.interpolate_with(to, near)
 	var sharp := near > 0.5 and not Look.compat()
 	_sun.directional_shadow_max_distance = lerpf(_dist + 14.0, 16.0, smoothstep(0.7, 1.0, near))
+	_sun_flat.directional_shadow_max_distance = _sun.directional_shadow_max_distance
 	_lens.dof_blur_far_enabled = sharp
 	_lens.dof_blur_near_enabled = sharp
 	if sharp:

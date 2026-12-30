@@ -64,22 +64,24 @@ def bearings(bowl):
     R = 0.15
     tree = BVHTree.FromPolygons([v.co.copy() for v in bowl.data.vertices], [tuple(p.vertices) for p in bowl.data.polygons])
     rnd = random.Random(2)
-    P = [Vector((rnd.uniform(-1.1, 1.1), rnd.uniform(-1.1, 1.1), 1.8 + 0.12 * i)) for i in range(64)]
-    for step in range(700):
+    size = [rnd.choice((0.15, 0.15, 0.12, 0.105)) for i in range(105)]
+    P = [Vector((rnd.uniform(-0.6, 0.6), rnd.uniform(-0.6, 0.6), 1.2 + 0.05 * i)) for i in range(105)]
+    for step in range(260):
         for p in P:
             p.z -= 0.03
-            p.x *= 0.999
-            p.y *= 0.999
+            p.x *= 0.985
+            p.y *= 0.985
         for it in range(3):
             for i in range(len(P)):
                 for j in range(i):
                     d = P[i] - P[j]
                     l = d.length
-                    if 1e-6 < l < 2 * R:
-                        d *= (2 * R - l) / l / 2
+                    w = size[i] + size[j]
+                    if 1e-6 < l < w:
+                        d *= (w - l) / l / 2
                         P[i] += d
                         P[j] -= d
-            for p in P:
+            for p, R in zip(P, size):
                 q, n, _, l = tree.find_nearest(p)
                 hit = tree.ray_cast(Vector((p.x, p.y, 5)), Vector((0, 0, -1)))[0]
                 if hit and p.z < hit.z + R * 0.6:
@@ -88,12 +90,12 @@ def bearings(bowl):
                     up = (p - q).normalized()
                     p += up * (R - l)
     me = bpy.data.meshes.new("bearings")
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=14, radius=R)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=12, radius=1)
     ball = bpy.context.view_layer.objects.active
     vs, fs = [], []
-    for p in P:
+    for p, R in zip(P, size):
         k = len(vs)
-        vs += [tuple(v.co + p) for v in ball.data.vertices]
+        vs += [tuple(v.co * R + p) for v in ball.data.vertices]
         fs += [tuple(i + k for i in f.vertices) for f in ball.data.polygons]
     me.from_pydata(vs, [], fs)
     for f in me.polygons:

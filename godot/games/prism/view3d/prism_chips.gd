@@ -11,20 +11,28 @@ const HIDDEN := Transform3D(Basis(Vector3(0.0001, 0, 0), Vector3(0, 0.0001, 0), 
 var rate := 1.0
 var sun := Vector3(-0.4, 0.55, -0.7)
 var beads: Array[Vector3] = []       ## balls that push them about
-var glass: ShaderMaterial
+var glass: Array[ShaderMaterial] = []      ## one a shape: each knows its own
 var light: ShaderMaterial
 var _mm: Array[MultiMesh] = []
 var _spots: Array[MultiMesh] = []
 var _bits: Array = []                ## per shape: Array of {p, v, q (turn), w (spin), s, life, floor}
-## each shape's own flat faces, on which it comes to rest
-const FACES := [[Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, 0, 1)], [Vector3(0, 1, 0), Vector3(-1, 0, 0)], [Vector3(0, 1, 0), Vector3(0, -1, 0)], [Vector3(0, 0.98, -0.2)]]
 var _far: Array[PackedVector3Array] = []     ## per shape: the points that stick out most, any way it is turned
 var _next := [0, 0, 0, 0]
 var _rng := RandomNumberGenerator.new()
 
 
 func _init() -> void:
-	glass = PrismPhoto.shader("chip")
+	for k in SHAPES:
+		var m := PrismPhoto.shader("chip")
+		var planes := PackedVector4Array(PrismShapes.PLANES[k])
+		var balls := PackedVector4Array(PrismShapes.BALLS[k])
+		m.set_shader_parameter("plane_n", planes.size())
+		m.set_shader_parameter("ball_n", balls.size())
+		planes.resize(7)
+		balls.resize(2)
+		m.set_shader_parameter("planes", planes)
+		m.set_shader_parameter("balls", balls)
+		glass.append(m)
 	light = PrismPhoto.shader("spot")
 
 
@@ -36,7 +44,7 @@ func _ready() -> void:
 		var n: Node3D = (load(M % k) as PackedScene).instantiate()
 		var mesh: Mesh = (n.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
 		_far.append(_outmost(mesh))
-		_mm.append(_many(mesh, glass))
+		_mm.append(_many(mesh, glass[k]))
 		_spots.append(_many(flat, light))
 		n.free()
 		var a: Array[Dictionary] = []
@@ -72,13 +80,13 @@ func _foot(k: int, q: Quaternion, s: float) -> float:
 func _lying(k: int, q: Quaternion) -> Quaternion:
 	var best := Vector3.UP
 	var most := -2.0
-	for n: Vector3 in FACES[k]:
-		var w := q * n
+	for f: Vector4 in PrismShapes.PLANES[k]:
+		if k > 1 and absf(f.y) < 0.4:
+			continue                                # a flake does not stand on its edge
+		var w := q * Vector3(f.x, f.y, f.z)
 		if -w.y > most:
 			most = -w.y
 			best = w
-	if most < -0.98:
-		return Quaternion(Vector3.RIGHT, PI) * q
 	return Quaternion(best.normalized(), Vector3.DOWN) * q
 
 
@@ -179,5 +187,5 @@ func _process(delta: float) -> void:
 			_mm[k].set_instance_transform(i, Transform3D(basis.scaled(Vector3.ONE * size), p))
 			var on := p.z < 8.6 and p.y < 2.5
 			var foot := p - sun * (p.y / sun.y)
-			var turn := Basis(Vector3.UP, atan2(sun.x, sun.z)) * Basis.from_scale(Vector3(size * 1.05, 1, size * (1.2 + 0.35 / sun.y)))
+			var turn := Basis(Vector3.UP, atan2(sun.x, sun.z)) * Basis.from_scale(Vector3(size * 1.0, 1.0 + minf(p.y, 1.0), size * (0.9 + 0.3 / sun.y)))
 			_spots[k].set_instance_transform(i, Transform3D(turn, Vector3(foot.x, 0.004 + 0.0004 * (i % 9), foot.z)) if on and absf(foot.x) < 6.4 else HIDDEN)

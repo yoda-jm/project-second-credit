@@ -55,7 +55,8 @@ void fragment() {
 	vec3 o = wpos - org;
 	vec3 wob = textureLod(t_detail, (abs(n.y) > 0.7 ? o.xz : o.xy + o.zz) * 0.6 + seed * 0.37, 4.0).rgb;
 	vec3 wob2 = textureLod(t_detail, (abs(n.y) > 0.7 ? o.zx : o.yx + o.zz) * 0.6 + seed * 0.61, 4.0).rgb;
-	n = normalize(n + vec3(wob.b - 0.5, 0.0, wob2.b - 0.5) * 0.09);                    // the mould's skin
+	vec2 own = hash2(vec2(seed * 91.0, seed * 37.0)) - 0.5;                             // cast by hand: no face quite true
+	n = normalize(n + vec3(own.x, 0.0, own.y) * 0.07 * (abs(n.y) > 0.5 ? 1.0 : 0.3) + vec3(wob.b - 0.5, 0.0, wob2.b - 0.5) * 0.09);                    // the mould's skin
 	float ndv = clamp(-dot(v, n), 0.0, 1.0);
 	float f = 0.04 + 0.96 * pow(1.0 - ndv, 5.0);
 	vec3 r = reflect(v, n);
@@ -64,7 +65,7 @@ void fragment() {
 	col += sun_col * lit * (smoothstep(0.996, 0.9985, dot(r, sun_dir)) * 5.0 + pow(max(dot(r, sun_dir), 0.0), 90.0) * 0.12);
 	vec3 d = refract(v, n, 1.0 / 1.52);
 	vec3 left = vec3(1.0 - f);
-	vec3 absorb = -log(max(tint, vec3(0.004))) * (1.0 + 0.45 * (fract(seed * 7.31) - 0.5));        // no two melts alike
+	vec3 absorb = -log(max(tint, vec3(0.004))) * (1.35 + 0.5 * (fract(seed * 7.31) - 0.5));        // no two melts alike
 	o = clamp(o, vec3(-HALF.x, 0.0, -HALF.y) + 0.0005, vec3(HALF.x, HIGH, HALF.y) - 0.0005);
 	float bub = bubbles(o, d, 0.0);
 	vec3 first = o;

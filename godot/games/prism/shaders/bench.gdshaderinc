@@ -32,7 +32,17 @@ vec2 hash2(vec2 p) {
 
 vec3 env(vec3 d, float lod) {
 	vec2 uv = vec2(atan(d.x, -d.z) / 6.2831853 + 0.5 + env_turn, acos(clamp(d.y, -1.0, 1.0)) / 3.14159265);
-	return min(textureLod(t_env, uv, lod).rgb, vec3(14.0)) * env_energy;
+	vec3 c = min(textureLod(t_env, uv, lod).rgb, vec3(14.0)) * env_energy;
+	float k = dot(d, sun_dir);                       // the window the sun comes in by
+	if (k > 0.5) {
+		vec3 side = normalize(vec3(-sun_dir.z, 0.0, sun_dir.x));
+		vec2 q = vec2(dot(d, side), dot(d, cross(side, sun_dir))) / k;
+		float s = 0.012 + lod * 0.02;
+		vec2 a = smoothstep(vec2(0.52, 0.40) + s, vec2(0.52, 0.40) - s, abs(q));
+		vec2 b = smoothstep(0.018 - s, 0.018 + s, abs(fract(q / vec2(0.35, 0.40) + vec2(0.5, 0.0)) - 0.5) * vec2(0.35, 0.40));
+		c = mix(c, vec3(1.9, 2.3, 2.8), a.x * a.y * b.x * b.y);
+	}
+	return c;
 }
 
 vec4 brick_at(ivec2 c) {
@@ -100,11 +110,9 @@ vec3 through(vec3 p) {
 				float g2 = h.x <= 0.0 ? 1.0 : top ? 0.55 : 1.45;
 				vec2 u = (e.xz + e.yy * vec2(0.7, 0.3)) * vec2(1.3, 1.9);
 				float wave = texture(t_detail, u * 0.21 + vec2(c) * 0.37).b + texture(t_detail, u * 0.53 + 0.4).b * 0.6;
-				float lens = 1.0 + (wave - 0.75) * 1.5;                           // cast glass is never even
-				float rim = smoothstep(0.0, 0.16, len);
-				float edge = min(HALF.x - abs(e.x - centre(c).x), foot + HIGH - e.y);
-				float line = top ? 0.0 : exp(-pow((edge - 0.05) / 0.022, 2.0)) * 1.3;
-				tr *= pow(max(m.rgb, vec3(0.004)), vec3((0.35 + len * 0.9) * weigh)) * mix(1.0, (g2 * clamp(lens, 0.45, 1.9) + line) * mix(0.35, 1.0, rim), weigh);
+				float lens = 1.0 + (wave - 0.75) * 2.4;                           // cast glass is never even
+				float rim = smoothstep(0.0, 0.30, len);
+				tr *= pow(max(m.rgb, vec3(0.004)), vec3((0.35 + len * 0.9) * weigh)) * mix(1.0, (g2 * clamp(lens, 0.45, 1.9)) * mix(0.35, 1.0, rim), weigh);
 				weigh *= 0.22;
 			}
 		}
@@ -129,12 +137,19 @@ float nook(vec3 p) {
 	return a;
 }
 
-vec3 stone(vec2 p) { return LIN(texture(t_stone, p * stone_scale + 0.31).rgb); }
+vec3 stone(vec2 p) {
+	vec3 c = LIN(texture(t_stone, p * stone_scale + 0.31).rgb);
+	return c * pow(clamp(dot(c, vec3(0.4)), 0.05, 1.0), 0.3);             // its veins a little deeper
+}
 
 vec3 floor_light(vec3 p) { return sun_col * sun_dir.y * through(p) * window(p) + sky_col * nook(p); }
 
 vec3 boards(vec2 p) {
-	vec3 c = LIN(texture(t_bench, p * 0.085 + vec2(0.17, 0.02)).rgb);
+	float b = p.y / 4.6 + 0.37;                                          // boards, side by side
+	float k = floor(b);
+	vec3 c = LIN(texture(t_bench, p * 0.085 + vec2(0.17 + k * 0.383, 0.02 + k * 0.61)).rgb) * (0.86 + 0.28 * fract(k * 0.618));
+	float gap = abs(b - k - 0.5) * 4.6;
+	c *= mix(0.12, 1.0, smoothstep(2.292, 2.262, gap)) * mix(0.7, 1.0, smoothstep(2.27, 2.1, gap));
 	return mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.62) * 0.95;
 }
 
@@ -143,7 +158,7 @@ vec3 floor_at(vec3 p) {
 		p.y = -0.6;
 		return boards(p.xz) * floor_light(p);
 	}
-	if (abs(p.x) > 6.5 || p.z < -8.5) { return vec3(0.10, 0.045, 0.018) * (sun_col * sun_dir.y * 0.7 + sky_col); }
+	if (abs(p.x) > 6.5 || p.z < -8.5) { return vec3(0.075, 0.042, 0.022) * (sun_col * sun_dir.y * 0.7 + sky_col); }
 	return stone(p.xz) * floor_light(p);
 }
 
@@ -185,7 +200,7 @@ vec3 trace(vec3 o, vec3 d, float blur, int reach) {
 	if (far == t_wall && o.y + d.y * t_wall < 0.62) {                       // the tray's brass lining
 		vec3 q = o + d * t_wall;
 		vec3 n = abs(q.x) > 6.49 ? vec3(-sign(q.x), 0.0, 0.0) : vec3(0.0, 0.0, 1.0);
-		vec3 metal = q.y < 0.37 ? vec3(0.62, 0.42, 0.17) : vec3(0.10, 0.045, 0.02);
+		vec3 metal = q.y < 0.37 ? vec3(0.62, 0.42, 0.17) : vec3(0.075, 0.042, 0.022);
 		return metal * (sky_col * 0.7 + sun_col * max(dot(n, sun_dir), 0.0) * 0.5 * window(q));
 	}
 	return env(d, blur);

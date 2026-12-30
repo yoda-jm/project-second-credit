@@ -51,60 +51,56 @@ def metal_brick(name, material):
 
 
 def chips():
-    """Pieces of cast glass: what is left between the block's own polished faces (flat) and the hollows of the break (balls pressed
-    into it, with the ripples a break leaves). Each is seen from its middle, so its skin is a distance in every direction."""
-    #        polished faces: normal, distance        hollows: how many, radius, how deep      stretched
-    kinds = [([((0, 0, 1), 0.30), ((1, 0, 0), 0.42), ((0, -1, 0), 0.36)], 6, (0.8, 1.6), (0.24, 0.40), (1, 1, 1), 4),
-             ([((0, 0, 1), 0.34), ((-1, 0, 0), 0.40)], 7, (0.7, 1.8), (0.22, 0.42), (1.15, 0.9, 0.9), 4),
-             ([((0, 0, 1), 0.10), ((0, 0, -1), 0.10)], 6, (0.9, 2.4), (0.26, 0.52), (1.2, 0.9, 1), 4),
-             ([((0, 0.2, 1), 0.12)], 6, (0.8, 2.0), (0.12, 0.22), (2.3, 0.8, 0.7), 4)]
-    for k, (flats, n, rad, deep, st, sub) in enumerate(kinds):
-        rnd = random.Random(70 + k)
-        hollows = []
-        for i in range(n):
-            d = Vector((rnd.gauss(0, 1), rnd.gauss(0, 1), rnd.gauss(0, 1))).normalized()
-            r = rnd.uniform(*rad)
-            hollows.append((d * (r + rnd.uniform(*deep)), r, rnd.uniform(16, 26)))
-        for i in range(6):                                  # plain breaks all round, where nothing else has cut it
-            h = 1 - (i + 0.5) / 3
-            a = i * 2.4 + k
-            flats = flats + [((math.sqrt(1 - h * h) * math.cos(a), math.sqrt(1 - h * h) * math.sin(a), h), rnd.uniform(0.50, 0.66))]
-        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=sub, radius=1)
+    """Pieces of cast glass, each the space inside a few planes (the block's own polished faces, and flat breaks) and outside a
+    few balls (the hollows a break leaves). The same numbers go to view3d/chip_shapes.gd, so the shader follows light through
+    the very shape we see. Everything is written the game's way: y up."""
+    def unit(v):
+        return tuple(Vector(v).normalized())
+    #      planes: outward normal, distance              balls: middle, radius
+    kinds = [([((0, 1, 0), .34), ((1, 0, 0), .40), ((-.5, -.75, .3), .34), ((-.8, .3, -.4), .42), ((.2, -.4, -.9), .33), ((.3, -.85, .4), .36), ((-.2, .1, 1), .38)],
+              [((-.75, .95, .85), 1.0), ((.95, -.95, -.45), 1.05)]),
+             ([((0, 0, 1), .30), ((0, 1, 0), .30), ((.75, -.5, .1), .44), ((-.7, -.6, -.2), .40), ((-.3, .2, -.95), .30), ((.5, .2, -.8), .40), ((0, -1, .1), .36)],
+              [((1.05, .75, .35), .98), ((-1.1, .45, .55), .90)]),
+             ([((0, 1, 0), .10), ((.12, -1, .06), .09), ((.8, .1, .5), .46), ((-.3, 0, .95), .36), ((-.95, .1, -.1), .44), ((.1, .05, -1), .30), ((.75, 0, -.65), .40)],
+              [((-.1, -1.75, .3), 1.68), ((1.0, .2, .95), .92)]),
+             ([((0, 1, .15), .13), ((.05, -.6, .8), .12), ((.1, -.5, -.85), .13), ((.96, .2, .15), .80), ((-.9, -.35, .2), .74), ((-.55, .1, .85), .44)],
+              [((.4, .25, -1.55), 1.46)])]
+    out = ["class_name PrismShapes", "extends RefCounted", "## The pieces of a broken brick (tools/blender/prism_bench.py): planes (outward normal, distance) and the balls their hollows are cut with.", "",
+           "const PLANES := ["]
+    for flats, _ in kinds:
+        out.append("\t[" + ", ".join("Vector4(%.4f, %.4f, %.4f, %.3f)" % (*unit(q), h) for q, h in flats) + "],")
+    out += ["]", "const BALLS := ["]
+    for _, balls in kinds:
+        out.append("\t[" + ", ".join("Vector4(%.3f, %.3f, %.3f, %.3f)" % (*c, r) for c, r in balls) + "],")
+    out += ["]", ""]
+    open(os.path.join(os.path.dirname(ART), "view3d", "chip_shapes.gd"), "w").write("\n".join(out))
+    for k, (flats, balls) in enumerate(kinds):
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=6, radius=1)
         o = K.active()
         me = o.data
-
-        def skin(d):
-            best, nrm = 1.2, d
-            for q, h in flats:
-                q = Vector(q).normalized()
+        F = [(Vector(q).normalized(), h) for q, h in flats]
+        B = [(Vector(c), r) for c, r in balls]
+        for v in me.vertices:
+            d = Vector((v.co.x, v.co.z, -v.co.y)).normalized()              # Blender's way to the game's
+            best = 1.2
+            for q, h in F:
                 c = q.dot(d)
-                if c > 1e-3 and h / c < best:
-                    best, nrm = h / c, q
-            for c, r, w in hollows:
+                if c > 1e-3:
+                    best = min(best, h / c)
+            for c, r in B:
                 b = c.dot(d)
                 disc = b * b - c.length_squared + r * r
-                if b > 0 and disc > 0 and b - math.sqrt(disc) < best:
-                    best = b - math.sqrt(disc)
-                    p = d * best
-                    side = p - c.normalized() * p.dot(c.normalized())
-                    ripple = 0.10 * math.sin(side.length * w * 2.2) * min(1.0, side.length * 4)
-                    nrm = ((c - p).normalized() + side.normalized() * ripple).normalized()
-            return best, nrm
-        dirs = [v.co.normalized() for v in me.vertices]
-        for v, d in zip(me.vertices, dirs):
-            p = d * skin(d)[0]
-            v.co = Vector((p.x * st[0], p.y * st[1], p.z * st[2]))
-        nr = []
-        for p in me.polygons:                                # one surface a face: the edges between them stay sharp
-            mid = sum((dirs[v] for v in p.vertices), Vector()).normalized()
-            near = [skin((dirs[me.loops[l].vertex_index] * 0.97 + mid * 0.03).normalized())[1] for l in p.loop_indices]
-            m = skin(mid)[1]
-            nr += [tuple(Vector((q.x / st[0], q.y / st[1], q.z / st[2])).normalized()) for q in (x if x.dot(m) > 0.9 else m for x in near)]
-        for p in me.polygons:
-            p.use_smooth = True
+                if b > 0 and disc > 0:
+                    best = min(best, b - math.sqrt(disc))
+            p = d * best
+            v.co = Vector((p.x, -p.z, p.y))
+        o.modifiers.new("d", "DECIMATE").ratio = 0.016
+        bpy.ops.object.modifier_apply(modifier="d")
+        me = o.data
         me.materials.clear()
         me.materials.append(M("chip_glass"))
-        me.normals_split_custom_set(nr)
+        for p in me.polygons:
+            p.use_smooth = False
         P.export_glb(o, "chip_%d" % k)
 
 
