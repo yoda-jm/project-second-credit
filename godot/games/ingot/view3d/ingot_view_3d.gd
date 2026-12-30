@@ -109,7 +109,7 @@ func _on_level(e: IngotEngine) -> void:
 
 func _person(model: String, tint: Color) -> Dictionary:
 	var n := (load(M + model + ".glb") as PackedScene).instantiate() as Node3D
-	IngotPhoto.dress(n, tint)
+	IngotPhoto.dress(n, "", tint)
 	n.scale = Vector3.ONE * 1.28
 	for m in n.find_children("*", "MeshInstance3D", true, false):
 		(m as MeshInstance3D).layers = 2 if model == "guard" else 6

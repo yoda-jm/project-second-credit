@@ -58,7 +58,7 @@ func _light(p: Vector3, c: Color, e: float, r: float) -> void:
 	l.light_energy = 0.0
 	l.omni_range = r
 	l.light_size = 0.2
-	l.light_specular = 0.3
+	l.light_specular = 0.09
 	l.shadow_enabled = _lights.size() < 2
 	l.set_meta("full", e)
 	add_child(l)

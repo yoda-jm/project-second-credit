@@ -117,7 +117,7 @@ static func plain(key: String, col: Color, rough: float, metal := 0.0) -> Standa
 
 
 ## Clothes a model by the names of its materials. tint: the colour of a guard's tunic.
-static func dress(root: Node, tint := Color(0, 0, 0, 0)) -> void:
+static func dress(root: Node, _name := "", tint := Color(0, 0, 0, 0)) -> void:
 	var list := root.find_children("*", "MeshInstance3D", true, false)
 	if root is MeshInstance3D:
 		list.append(root)
@@ -135,7 +135,7 @@ static func material_for(src: Material, tint := Color(0, 0, 0, 0)) -> Material:
 		var g := plain("glass", Color(1.0, 0.9, 0.7), 0.3)
 		g.emission_enabled = true
 		g.emission = Color(1.0, 0.72, 0.40)
-		g.emission_energy_multiplier = 5.0
+		g.emission_energy_multiplier = 2.6
 		return g
 	if n.begins_with("scan_"):
 		return scan(n.trim_prefix("scan_"))

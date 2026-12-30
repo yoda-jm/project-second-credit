@@ -147,7 +147,7 @@ const GAMES: Array[Dictionary] = [
 		"accent": Color(1.0, 0.78, 0.3),
 		"dress": "res://games/ingot/view3d/ingot_photo.gd",
 		"props": [["res://games/ingot/art/models/stack.glb", "model", 0.4],
-			["res://games/ingot/art/models/safe.glb", "model", 0.4],
+			["res://games/ingot/art/models/set_till.glb", "model", 0.36],
 			["res://games/ingot/art/models/set_lantern.glb", "model", 0.32]],
 	},
 	{
