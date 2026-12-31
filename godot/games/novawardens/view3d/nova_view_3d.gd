@@ -1,9 +1,9 @@
 class_name NovaView3D
 extends Node3D
-## Nova Wardens in 3D: a bay by night, the gate standing in it, the fleet that came through (nova_fleet.gd), shields of solid light
-## and the cannon on its rail over the water. Metal and light come from nova_look.gd, what is behind from nova_bay.gd, what flies
-## apart from nova_sparks.gd. The colours of the night change with the wave; the city turns red as the fleet comes down; the last
-## machine of a wave is shot from close by, in slow motion. World = arcade pixels x 0.05, y up.
+## Nova Wardens in 3D: a tray of black glass high over a city by night (nova_arena.gd), the fleet hovering over it (nova_fleet.gd),
+## shields of solid light and the cannon on the near rail. Metal and light come from nova_look.gd, what flies apart from
+## nova_sparks.gd. The colours of the night change with the wave; the net and the city turn red as the fleet comes down; the last
+## machine of a wave is shot from close by, in slow motion. World = arcade pixels x 0.05, y up the field, z towards us.
 
 const N = preload("res://games/novawardens/engine/nova_engine.gd")
 const M := "res://games/novawardens/art/models/"
@@ -11,6 +11,7 @@ const PX := 0.05
 const COLORS := {"squid": Color(1.0, 0.45, 0.85), "crab": Color(0.45, 0.88, 1.0), "octopus": Color(0.65, 1.0, 0.40)}
 const BOMBS := {"rolling": Vector3(1.0, 0.36, 0.04), "plunger": Vector3(1.0, 0.05, 0.05), "squiggly": Vector3(1.0, 0.80, 0.12)}
 const GREEN := Vector3(0.10, 1.0, 0.55)
+const WHITE := Vector3(0.70, 0.92, 1.0)
 ## the two neon colours of the city, wave after wave (linear)
 const NIGHTS := [[Vector3(0.03, 0.42, 1.0), Vector3(1.0, 0.06, 0.50)], [Vector3(0.45, 0.08, 1.0), Vector3(1.0, 0.36, 0.04)], [Vector3(0.0, 0.70, 0.60), Vector3(0.42, 0.10, 1.0)],
 	[Vector3(1.0, 0.25, 0.03), Vector3(0.03, 0.38, 1.0)]]
@@ -19,7 +20,10 @@ const NIGHTS := [[Vector3(0.03, 0.42, 1.0), Vector3(1.0, 0.06, 0.50)], [Vector3(
 
 var camera: Camera3D
 var _env: Environment
-var _bay: NovaBay
+var _arena: NovaArena
+var _mirror: Node3D          ## what hovers over the glass, once more behind it
+var _twins: Array = []       ## [node, its image]
+var _waves: Array[Dictionary] = []
 var _fleet: NovaFleet
 var _sparks: NovaSparks
 var _cannon: Node3D
@@ -35,12 +39,13 @@ var _time := 0.0
 var _shake := 0.0
 var _recoil := 0.0
 var _alarm := 0.0
-var _arrive := 0.0           ## 1: the fleet is still in the gate
+var _arrive := 0.0           ## 1: the fleet is still to be set down
 var _near := 0.0             ## 1: the camera is beside the last machine
 var _spot := Vector3.ZERO    ## where it will be hit
 var _side := 1.0
-var _cam_pos := Vector3.INF
-var _cam_look := Vector3.ZERO
+var _dist := 30.0
+var _fit_aspect := 0.0
+var _lean := 0.0
 
 
 static func world(p: Vector2, z := 0.0) -> Vector3:
@@ -48,13 +53,17 @@ static func world(p: Vector2, z := 0.0) -> Vector3:
 
 
 func _ready() -> void:
-	_bay = NovaBay.new()
-	add_child(_bay)
+	_arena = NovaArena.new()
+	add_child(_arena)
+	_mirror = Node3D.new()
+	_mirror.scale = Vector3(1, 1, -1)
+	_mirror.position.z = NovaArena.PANE * 2.0
+	add_child(_mirror)
 	_env = Environment.new()
 	_env.background_mode = Environment.BG_SKY
 	_env.sky = Sky.new()
 	_env.sky.radiance_size = Sky.RADIANCE_SIZE_32
-	_env.sky.sky_material = _bay.sky
+	_env.sky.sky_material = _arena.sky
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
 	_env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
@@ -69,20 +78,22 @@ func _ready() -> void:
 	we.environment = _env
 	add_child(we)
 	camera = Camera3D.new()
-	camera.fov = 36
+	camera.fov = 30
 	camera.near = 0.1
-	camera.far = 1500.0
+	camera.far = 1900.0
 	camera.current = true
 	add_child(camera)
-	_fleet = NovaFleet.new()
+	_fleet = NovaFleet.new(_mirror)
 	add_child(_fleet)
 	_sparks = NovaSparks.new()
 	add_child(_sparks)
 	_cannon = _model("cannon")
+	_twin(_cannon)
 	_gun = _cannon.find_child("gun", true, false)
-	_halo(_cannon, GREEN, 0.7, 0.30)
+	_halo(_cannon, WHITE, 0.9, 0.30)
 	_shot = _model("shot")
-	_halo(_shot, GREEN, 0.55, 0.9)
+	_twin(_shot)
+	_halo(_shot, WHITE, 0.6, 0.9)
 	_shot.visible = false
 	for s in 4:
 		var stand := _model("projector")
@@ -93,7 +104,7 @@ func _ready() -> void:
 		_wounds.append(w)
 	_field = Image.create(56, 64, false, Image.FORMAT_RGB8)
 	_field_tex = ImageTexture.create_from_image(_field)
-	_bay.water.set_shader_parameter("field", _field_tex)
+	_arena.pane.set_shader_parameter("field", _field_tex)
 	_warm()
 	game.game_started.connect(_on_game)
 	if game.engine:
@@ -105,6 +116,13 @@ func _model(name: String) -> Node3D:
 	NovaLook.dress(n, name)
 	add_child(n)
 	return n
+
+
+## Its image in the glass.
+func _twin(n: Node3D) -> void:
+	var t := n.duplicate() as Node3D
+	_mirror.add_child(t)
+	_twins.append([n, t])
 
 
 ## A glow in the air round a thing.
@@ -132,6 +150,7 @@ func _shield() -> MultiMesh:
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.custom_aabb = AABB(Vector3(0, 0, -1), Vector3(12, 5, 2))
 	add_child(n)
+	_mirror.add_child(n.duplicate())
 	return mm
 
 
@@ -151,20 +170,20 @@ func _begin(e: NovaEngine) -> void:
 	_fleet.settle()
 	_arrive = 1.0
 	_near = 0.0
-	_bay.surge()
+	_waves.clear()
 	for s in 4:
 		_wounds[s].fill(0.0)
 		_draw_shield(e, s)
 	var night: Array = NIGHTS[e.wave % NIGHTS.size()]
-	_bay.sky.set_shader_parameter("neon_a", night[0])
-	_bay.sky.set_shader_parameter("neon_b", night[1])
+	_arena.sky.set_shader_parameter("neon_a", night[0])
+	_arena.sky.set_shader_parameter("neon_b", night[1])
 	for m in _all():
 		m.set_shader_parameter("neon_a", night[0])
 		m.set_shader_parameter("neon_b", night[1])
 
 
 func _all() -> Array[ShaderMaterial]:
-	var out: Array[ShaderMaterial] = _bay.materials().duplicate()
+	var out: Array[ShaderMaterial] = _arena.materials().duplicate()
 	for m in NovaLook.all():
 		if m is ShaderMaterial:
 			out.append(m)
@@ -205,8 +224,9 @@ func _on_event(kind: String, d: Dictionary) -> void:
 	var e := game.engine
 	match kind:
 		"hit":
-			var col: Vector3 = NovaLook.HEARTS[d["kind"]]
+			var col: Vector3 = NovaLook.ROWS[d["index"] / N.COLS]
 			var p := world(d["pos"], 0.0)
+			_wave(p, 0.8)
 			_sparks.plates(p, col, 34 if _near > 0.1 else 11, 3.0, 0.48 if _near > 0.1 else 0.9)
 			_sparks.sparks(p, col, 34, 7.0, 0.55, 1.0)
 			_sparks.sparks(p, Vector3(1.0, 0.75, 0.45), 14, 4.0, 0.9, 0.7, Vector3(0, 0.4, 0))
@@ -216,13 +236,13 @@ func _on_event(kind: String, d: Dictionary) -> void:
 			_shake = maxf(_shake, 0.16)
 		"ufo_hit":
 			var p := world(d["pos"], 0.0)
+			_wave(p, 1.6)
 			_sparks.plates(p, Vector3(1.0, 0.2, 0.06), 34, 4.5, 1.5)
 			_sparks.sparks(p, Vector3(1.0, 0.25, 0.08), 90, 9.0, 0.9, 1.4)
 			_sparks.sparks(p, Vector3(1.0, 0.8, 0.5), 40, 5.0, 1.3, 1.0)
 			_sparks.ring(p, Vector3(1.0, 0.5, 0.2), 3.0, 0.7, 1.8)
 			_sparks.ring(p, Vector3(1.0, 0.15, 0.08), 1.7, 0.5, 1.6)
 			_sparks.flash(p, Vector3(1.0, 0.6, 0.35), 7.0, 0.7)
-			_bay.surge()
 			_shake = 0.45
 		"shield":
 			_wound(d["index"], d["pos"])
@@ -237,28 +257,36 @@ func _on_event(kind: String, d: Dictionary) -> void:
 			_shake = maxf(_shake, 0.15)
 		"bomb_ground":
 			var p := world(d["pos"], 0.15)
-			p.y = 1.60
+			p.y = 1.78
+			_wave(p, 0.35)
 			_sparks.sparks(p, Vector3(1.0, 0.55, 0.2), 14, 3.2, 0.5, 0.8, Vector3(0, 0.8, 0))
 			_sparks.flash(p, Vector3(1.0, 0.5, 0.2), 0.8, 0.2)
 		"miss":
-			_sparks.sparks(world(d["pos"]), GREEN, 6, 1.5, 0.3, 0.6)
+			_sparks.sparks(world(d["pos"]), WHITE, 6, 1.5, 0.3, 0.6)
 		"shot":
 			_recoil = 1.0
-			_sparks.flash(world(Vector2(e.cannon_x + N.CANNON_W * 0.5, N.CANNON_Y - 4)), GREEN, 0.9, 0.16)
+			_sparks.flash(world(Vector2(e.cannon_x + N.CANNON_W * 0.5, N.CANNON_Y - 4)), WHITE, 0.9, 0.16)
 		"die":
 			var p := world(d["pos"], 0.0)
+			_wave(p, 1.8)
 			_sparks.plates(p, GREEN, 40, 5.0, 1.4, Vector3(0, 1.6, 0.4))
 			_sparks.sparks(p, Vector3(1.0, 0.5, 0.15), 120, 9.0, 1.0, 1.4, Vector3(0, 0.5, 0))
 			_sparks.sparks(p, GREEN, 50, 6.0, 0.8, 1.2)
 			_sparks.ring(p, Vector3(1.0, 0.7, 0.4), 4.5, 0.8, 2.0)
 			_sparks.ring(p, GREEN, 2.4, 0.5, 1.6)
-			_sparks.ring(Vector3(p.x, NovaBay.LEVEL + 0.02, 0.6), Vector3(0.6, 0.8, 1.0), 5.0, 1.4, 0.6, true)
 			_sparks.flash(p, Vector3(1.0, 0.65, 0.35), 9.0, 0.9)
 			_shake = 1.0
 		"cleared":
 			_shake = 0.0
 		"wave":
 			_begin(e)
+
+
+## A wave that runs out over the net.
+func _wave(p: Vector3, power: float) -> void:
+	_waves.append({"at": p, "age": 0.0, "power": power})
+	if _waves.size() > 6:
+		_waves.pop_front()
 
 
 func _process(real: float) -> void:
@@ -274,7 +302,12 @@ func _process(real: float) -> void:
 		if e.alive[i] == 1:
 			lowest = maxf(lowest, e.invader_pos(i).y)
 	_alarm = move_toward(_alarm, clampf((lowest - 125.0) / 60.0, 0.0, 1.0), real * 0.6)
-	_bay.tick(delta, _alarm)
+	for t in _twins:
+		t[1].visible = t[0].visible
+		t[1].transform = t[0].transform
+	for w in _waves:
+		w["age"] += delta
+	_waves = _waves.filter(func(w): return w["age"] < 1.3)
 	# the cannon
 	_recoil = maxf(0.0, _recoil - delta * 6.0)
 	_cannon.visible = e.phase != N.Phase.DYING and not (e.phase == N.Phase.OVER)
@@ -357,11 +390,13 @@ func _show_bombs(e: NovaEngine) -> void:
 func _show_ufo(e: NovaEngine) -> void:
 	if e.ufo.is_empty():
 		if _ufo:
+			_twins.pop_back()[1].queue_free()
 			_ufo.queue_free()
 			_ufo = null
 		return
 	if _ufo == null:
 		_ufo = _make_ufo()
+		_twin(_ufo)
 	_ufo.position = world(game.seen("ufo", Vector2(e.ufo["x"] + 8.0, N.UFO_Y + 4)))
 	_ufo.rotation = Vector3(0.22, 0, -0.10 * e.ufo["dir"] + sin(_time * 3.0) * 0.04)
 	(_ufo.find_child("lights", true, false) as Node3D).rotation.y = _time * 4.0
@@ -374,7 +409,7 @@ func _light(e: NovaEngine) -> void:
 	if _shot.visible:
 		var p := _shot.position
 		at.append(Vector4(p.x, p.y, p.z, 0.40))
-		cols.append(GREEN)
+		cols.append(WHITE)
 	for l in _sparks.lamps:
 		var k: float = 1.0 - l["age"] / l["life"]
 		var p: Vector3 = l["pos"]
@@ -386,17 +421,23 @@ func _light(e: NovaEngine) -> void:
 		cols.append(BOMBS[e.bombs[i]["kind"]])
 	at.resize(6)
 	cols.resize(6)
-	_bay.sky.set_shader_parameter("alarm", _alarm)
+	_arena.sky.set_shader_parameter("alarm", _alarm)
 	for m in _all():
 		m.set_shader_parameter("lamps", at)
 		m.set_shader_parameter("lamp_cols", cols)
 		m.set_shader_parameter("alarm", _alarm)
 		m.set_shader_parameter("close", _near)
+	var ws := PackedVector4Array()
+	for w in _waves:
+		var p: Vector3 = w["at"]
+		ws.append(Vector4(p.x, p.y, w["age"] * 6.5, w["power"] * pow(1.0 - w["age"] / 1.3, 2.0)))
+	ws.resize(6)
+	_arena.pane.set_shader_parameter("waves", ws)
 	_field.fill(Color.BLACK)
 	for i in N.COLS * N.ROWS:
 		if e.alive[i] == 1 and _fleet.at[i] != Vector3.INF:
 			var p := _fleet.at[i]
-			_dab(p, 3, 2, NovaLook.HEARTS[NovaFleet.kind_of(i)] * 0.6)
+			_dab(p, 3, 2, NovaLook.ROWS[i / N.COLS] * 0.8)
 	for s in 4:
 		var bmp: PackedByteArray = e.shields[s]
 		for y in range(0, N.SHIELD_H, 4):
@@ -404,7 +445,7 @@ func _light(e: NovaEngine) -> void:
 				if bmp[(y + 1) * N.SHIELD_W + x] == 1:
 					_dab(world(Vector2(N.shield_x(s) + x, N.SHIELD_Y + y + 2)), 1, 1, GREEN * 0.55)
 	if _cannon.visible:
-		_dab(_cannon.position, 3, 2, GREEN * 0.7)
+		_dab(_cannon.position, 3, 2, WHITE * 0.7)
 	if _shot.visible:
 		_dab(_shot.position, 1, 2, Vector3.ONE)
 	_field_tex.update(_field)
@@ -414,30 +455,60 @@ func _dab(p: Vector3, w: int, h: int, c: Vector3) -> void:
 	_field.fill_rect(Rect2i(int(p.x / PX / 4.0) - w / 2, int((N.H - p.y / PX) / 4.0) - h / 2, w, h).intersection(Rect2i(0, 0, 56, 64)), Color(c.x, c.y, c.z))
 
 
-func _place_camera(real: float, delta: float, lowest: float) -> void:
+func _aim(dist: float, yaw: float, pitch: float) -> void:
+	var target := Vector3(5.6, 6.35, 0.0)
+	var dir := Vector3(0, -(0.36 + pitch), 1.0).normalized().rotated(Vector3.BACK, yaw)
+	camera.position = target + dir * dist
+	camera.look_at(target, Vector3.UP.rotated(Vector3.BACK, yaw))
+
+
+## The distance at which the arena fills the screen, bisected.
+func _fit(aspect: float) -> void:
+	var lo := 10.0
+	var hi := 110.0
+	var vp := get_viewport().get_visible_rect().size
+	for i in 22:
+		var mid := (lo + hi) * 0.5
+		_aim(mid, 0.0, 0.0)
+		var ok := true
+		for x in [-1.3, 12.5]:
+			for y in [0.65, 12.75]:
+				var s := camera.unproject_position(Vector3(x, y, 0.1))
+				ok = ok and not camera.is_position_behind(Vector3(x, y, 0.1)) and s.x > vp.x * 0.015 and s.x < vp.x * 0.985 and s.y > vp.y * 0.01 and s.y < vp.y * 0.99
+		if ok:
+			hi = mid
+		else:
+			lo = mid
+	_dist = hi
+	_fit_aspect = aspect
+
+
+func _last_machine(otherwise: Vector3) -> Vector3:
+	for i in N.COLS * N.ROWS:
+		if game.engine.alive[i] == 1 and _fleet.at[i] != Vector3.INF:
+			return _fleet.at[i]
+	return otherwise
+
+
+func _place_camera(real: float, delta: float, _lowest: float) -> void:
 	var e := game.engine
 	var aspect := get_viewport().get_visible_rect().size.aspect()
-	var dist := maxf(6.15, 6.7 / aspect) / tan(deg_to_rad(camera.fov * 0.5))
-	var off := (e.cannon_x + N.CANNON_W * 0.5) * PX - 5.6
-	var pos := Vector3(5.6 + off * 0.16 + sin(_time * 0.13) * 0.35, NovaBay.EYE - _alarm * 0.7 + sin(_time * 0.1) * 0.15, dist)
-	var look := Vector3(5.6 + off * 0.05, 6.15, 0.0)
-	if _arrive > 0.0:
-		pos += Vector3(0.0, -1.6, 2.5) * _arrive * _arrive
-	var k := 1.0 - exp(-real * 3.0)
-	if _cam_pos == Vector3.INF:
-		k = 1.0
-		_cam_pos = pos
-	_cam_pos = _cam_pos.lerp(pos, k)
-	_cam_look = _cam_look.lerp(look, k)
+	if absf(aspect - _fit_aspect) > 0.001:
+		_fit(aspect)
+	# a slow drift, a little lean towards the cannon, a low way in while the fleet is set down
+	_lean = lerpf(_lean, (e.cannon_x + N.CANNON_W * 0.5) * PX - 5.6, 1.0 - exp(-real * 3.0))
+	var intro := smoothstep(0.0, 1.0, _arrive)
+	_aim(_dist * (1.0 - intro * 0.22), sin(_time * 0.21) * 0.012 + _lean * 0.004 + intro * 0.30, sin(_time * 0.17) * 0.012 + _alarm * 0.05 + intro * 0.45)
 	# beside the last machine as the shot comes up
 	if game.closing() and _near == 0.0:
-		_spot = world(game.doom_pos)
+		_spot = _last_machine(world(game.doom_pos))
 		_side = 1.0 if _spot.x < 5.6 else -1.0
 	_near = move_toward(_near, 1.0 if game.closing() else 0.0, real / (0.45 if game.closing() else 1.3))
-	var n := smoothstep(0.0, 1.0, _near)
-	var turn := _time * 0.35
-	var eye := _spot + Vector3(_side * (0.95 + sin(turn) * 0.1), -0.55, 1.55)
-	var j := Vector3(sin(_time * 47.0), cos(_time * 41.0), 0) * _shake * _shake * (0.28 if Settings.camera_shake else 0.0)
+	if game.closing():
+		_spot = _spot.lerp(_last_machine(world(game.doom_pos)), 1.0 - exp(-real * 9.0))       # it marches on to where the shot will find it
+	if _near > 0.0:
+		var eye := _spot + Vector3(_side * (0.95 + sin(_time * 0.35) * 0.1), -0.95, 1.45)
+		var to := Transform3D(Basis(), eye).looking_at(_spot + Vector3(0, -0.08, 0), Vector3.UP)
+		camera.global_transform = camera.global_transform.interpolate_with(to, smoothstep(0.0, 1.0, _near))
+	camera.position += Vector3(sin(_time * 47.0), cos(_time * 41.0), 0) * _shake * _shake * (0.28 if Settings.camera_shake else 0.0)
 	_shake = maxf(0.0, _shake - delta * 1.6)
-	camera.position = _cam_pos.lerp(eye, n) + j
-	camera.look_at(_cam_look.lerp(_spot + Vector3(0, -0.10, 0), n), Vector3.UP)

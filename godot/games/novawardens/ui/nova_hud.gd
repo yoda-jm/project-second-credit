@@ -66,7 +66,7 @@ func _draw() -> void:
 		var col: Color = p["col"]
 		HudKit.text(self, sp, p["text"], p["size"], Color(col, a), HudKit.font(true), HudKit.CENTER)
 	if e.phase == NovaEngine.Phase.READY and e.lives > 0:
-		HudKit.banner(self, vp, vp.y * 0.42, "WAVE %d" % (e.wave + 1), "DEFEND THE COAST", ACCENT, clampf(e.phase_t * 2.0, 0.0, 1.0))
+		HudKit.banner(self, vp, vp.y * 0.42, "WAVE %d" % (e.wave + 1), "DEFEND THE CITY", ACCENT, clampf(e.phase_t * 2.0, 0.0, 1.0))
 	elif e.phase == NovaEngine.Phase.CLEARED:
 		HudKit.banner(self, vp, vp.y * 0.42, "WAVE CLEAR", "THE NEXT FLEET COMES LOWER", HudKit.GOLD, clampf((2.5 - e.phase_t) * 3.0, 0.0, 1.0))
 	if _landed > 0.0:
@@ -74,4 +74,7 @@ func _draw() -> void:
 	elif game.over or e.phase == NovaEngine.Phase.OVER:
 		HudKit.banner(self, vp, vp.y * 0.42, "GAME OVER", "PRESS ENTER" if not game.demo else "", HudKit.BAD, 1.0)
 	if game.demo:
-		HudKit.text(self, Vector2(vp.x * 0.5, vp.y - 30), "DEMO  -  PRESS ANY KEY TO PLAY", 20, HudKit.INK, HudKit.label_font(), HudKit.CENTER)
+		var msg := "DEMO  -  PRESS ANY KEY TO PLAY"
+		var wd := HudKit.width(msg, 22, HudKit.label_font()) + 60.0
+		HudKit.panel(self, Rect2(vp.x * 0.5 - wd * 0.5, vp.y - 56, wd, 44), Color(0, 0, 0, 0), 22, 0.9)
+		HudKit.text(self, Vector2(vp.x * 0.5, vp.y - 26), msg, 22, HudKit.INK, HudKit.label_font(), HudKit.CENTER)

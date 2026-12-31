@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://beyfqgab7b6s4"
-path="res://.godot/imported/rail.glb-8d44e95a80196260def6541f3257c707.scn"
+uid="uid://b6lsf0njkh0wq"
+path="res://.godot/imported/arena.glb-b68f17b276885f2184435eabd062b644.scn"
 
 [deps]
 
-source_file="res://games/novawardens/art/models/rail.glb"
-dest_files=["res://.godot/imported/rail.glb-8d44e95a80196260def6541f3257c707.scn"]
+source_file="res://games/novawardens/art/models/arena.glb"
+dest_files=["res://.godot/imported/arena.glb-b68f17b276885f2184435eabd062b644.scn"]
 
 [params]
 

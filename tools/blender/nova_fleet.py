@@ -1,12 +1,12 @@
-"""Nova Wardens (game 25) models: a fleet of machines with neon hearts, the cannon on its rail over the bay, the gate they came
-through. Our own designs. Materials are only names (view3d/nova_look.gd gives them metal and light); helpers from
+"""Nova Wardens (game 25) models: a fleet of machines with neon hearts, the cannon on its rail, the frame of the glass they fight
+over. Our own designs. Materials are only names (view3d/nova_look.gd gives them metal and light); helpers from
 prism_arena.py.      Deterministic; output CC BY-SA 4.0.
 Run: blender -b --factory-startup -P tools/blender/nova_fleet.py -- godot/games/novawardens/art/models [name ...]
 
 Blender X right, Y away from the player, Z up. The invaders are drawn at twice their size (12 pixels = 1.2), the rest at 1 = 20 pixels.
 squid, crab, octopus.glb   nodes "body", "left", "right" (limbs, turning about their own origin)
-mothership.glb  "hull", "lights" (spins about Z)     cannon.glb  "base", "gun"     rail.glb  the field's whole width, z = the world's y
-bomb_*.glb  shot.glb     chunk_0..3.glb  what is left of an invader     gate.glb  radius 1, a ring facing -Y
+mothership.glb  "hull", "lights" (spins about Z)     cannon.glb  "base", "gun"     arena.glb  the frame, in the world's own place
+bomb_*.glb  shot.glb     chunk_0..3.glb  what is left of an invader
 """
 import math, os, random, sys
 import bpy
@@ -162,44 +162,42 @@ def cannon():
     out("cannon", [named(join(base), "base"), named(join(gun), "gun", (0, 0, 0.0))])
 
 
-def rail():
-    """The track the cannon rides, on legs in the water, between two masts. x 0..11.2 is the field; top at 1.56."""
+def arena():
+    """The frame about the field, a tray of black glass seen from above: made lying down as prism_arena.py makes its own, then set
+    up so that its floor faces us. x 0..11.2, height 1.2..11.8; the glass is 0.6 behind the plane of play."""
     o = []
-    lo, hi = -0.10, 11.30
-    x = lo
-    while x < hi - 0.01:
-        n = min(hi, x + 1.14)
-        o.append(solid([(-0.26, 1.50), (-0.20, 1.56), (0.20, 1.56), (0.26, 1.50), (0.26, 1.30), (0.12, 1.16), (-0.12, 1.16), (-0.26, 1.30)], x + 0.008, n - 0.008, "x", "hull_dark", 0.012))
-        o.append(bar((0.50, 0.05, 0.10), ((x + n) / 2, -0.262, 1.40), "hull_light", 0.012))
-        for k in (-0.4, 0.4):
-            o.append(turned([(0, 0.012), (0.018, 0.010), (0.022, 0.0), (0.022, -0.01)], "hull_plate", 10))
-            o[-1].data.transform(Matrix.Translation(((x + n) / 2 + k, -0.262, 1.40)) @ Matrix.Rotation(math.pi / 2, 4, "X"))
-        x = n
-    o.append(bar((hi - lo, 0.02, 0.028), ((lo + hi) / 2, -0.262, 1.505), "glow_c", 0.0))
-    o.append(bar((hi - lo, 0.012, 0.016), ((lo + hi) / 2, -0.20, 1.235), "glow_a", 0.0))
-    for y in (-0.10, 0.10):
-        o.append(bar((hi - lo, 0.03, 0.03), ((lo + hi) / 2, y, 1.572), "hull_plate", 0.006))
-    for x in (1.6, 4.27, 6.93, 9.6):
-        o.append(solid([(x - 0.18, 1.2), (x + 0.18, 1.2), (x + 0.10, 0.9), (x + 0.10, -1.2), (x - 0.10, -1.2), (x - 0.10, 0.9)], -0.10, 0.10, "y", "hull_dark"))
-        o.append(bar((0.03, 0.02, 0.30), (x, -0.108, 0.72), "glow_b", 0.003))
-    for s, x in ((-1, -0.42), (1, 11.62)):
-        o.append(solid([(x - 0.30, 2.1), (x - 0.12 * s - 0.0, 3.1), (x + 0.12, 3.1) if s < 0 else (x + 0.12, 3.1), (x + 0.30, 2.1), (x + 0.34, 1.0), (x + 0.26, -1.2), (x - 0.26, -1.2), (x - 0.34, 1.0)]
-                       if s < 0 else [(x - 0.30, 2.1), (x - 0.12, 3.1), (x + 0.12, 3.1), (x + 0.30, 2.1), (x + 0.34, 1.0), (x + 0.26, -1.2), (x - 0.26, -1.2), (x - 0.34, 1.0)], -0.28, 0.28, "y", "hull_dark", 0.02))
-        o.append(solid([(x - 0.17, 2.05), (x - 0.06, 2.85), (x + 0.06, 2.85), (x + 0.17, 2.05), (x + 0.20, 1.2), (x - 0.20, 1.2)], -0.34, -0.27, "y", "hull", 0.014))
-        o.append(bar((0.05, 0.02, 1.1), (x, -0.347, 2.0), "glow_c", 0.004))
-        o.append(bar((0.03, 0.03, 0.9), (x, 0, 3.5), "hull_light", 0.006))
-        o.append(turned([(0, 0.05), (0.035, 0.035), (0.05, 0), (0.035, -0.035), (0, -0.05)], "glow_r", 14, (x, 0, 3.98)))
-        for z in (1.0, 0.6):
-            o.append(bar((0.62, 0.62, 0.07), (x, 0, z), "hull_light", 0.02))
-    out("rail", [named(join(o), "rail")])
+    for side in (-1, 1):
+        r = join(A.rail(-5.3, 5.3, side))
+        r.data.transform(Matrix.Translation((-side * 0.6, 0, 0)))
+        o.append(r)
+    r = join(A.rail(-5.9, 5.9, 1))
+    r.data.transform(Matrix.Translation((0, -1.2, 0)) @ Matrix.Rotation(math.pi / 2, 4, "Z"))
+    o.append(r)
+    for sx in (-1, 1):
+        for y in (5.72, -5.3):
+            c, r = (sx * 6.32, y, 0), 0.62
+            o.append(turned([(0, 0.72), (r * .62, 0.72), (r * .72, 0.66), (r * .72, 0.60), (r, 0.52), (r, -0.5), (r * .7, -1.0), (0, -1.0)], "hull_dark", 8, c))
+            o.append(turned([(r * .50, 0.722), (r * .50, 0.75), (r * .42, 0.75), (r * .42, 0.722)], "glow_w", 32, c))
+            o.append(turned([(0, 0.76), (r * .2, 0.76), (r * .26, 0.73), (r * .26, 0.70)], "hull_light", 24, c))
+            o.append(turned([(r * 1.02, 0.30), (r * 1.02, 0.36), (r * .9, 0.36)], "glow_b", 8, c))
+    # the near side: the track the cannon rides
+    o.append(solid([(-5.02, -1.0), (-5.02, 0.36), (-5.09, 0.43), (-5.40, 0.43), (-5.52, 0.30), (-5.52, -1.0)], -5.75, 5.75, "x", "hull_dark", 0.012))
+    for k in range(10):
+        x = -5.2 + k * 11.5 / 10 + 0.02
+        o.append(bar((1.02, 0.26, 0.05), (x, -5.25, 0.435), "hull_light", 0.014))
+        for q in (-0.42, 0.42):
+            o.append(turned([(0, 0.475), (0.03, 0.475), (0.038, 0.468), (0.038, 0.45)], "hull_plate", 12, (x + q, -5.25, 0)))
+    o.append(bar((11.5, 0.03, 0.05), (0, -5.012, 0.22), "glow_c", 0.0))
+    o.append(bar((11.5, 0.03, 0.03), (0, -5.53, 0.24), "glow_b", 0.0))
+    f = join(o)
+    f.data.transform(Matrix.Translation((5.6, 0.60, 6.5)) @ Matrix.Rotation(math.pi / 2, 4, "X"))
+    out("arena", [named(f, "arena")])
 
 
 def projector():
-    """What a shield stands on: a slab let into the rail, 22 pixels wide."""
+    """What a shield stands on: a slab that floats over the glass, 22 pixels wide."""
     o = [solid(sym([(0.52, 0.0), (0.60, -0.05), (0.60, -0.10), (0.0, -0.10)]), -0.16, 0.16, "y", "hull"),
          bar((0.98, 0.20, 0.012), (0, 0, 0.004), "glow_c", 0.002)]
-    for s in (-1, 1):
-        o.append(solid([(s * 0.40, -0.09), (s * 0.54, -0.09), (s * 0.50, -0.62), (s * 0.43, -0.62)], -0.07, 0.07, "y", "hull_dark"))
     out("projector", [named(join(o), "projector")])
 
 
@@ -247,53 +245,7 @@ def chunks():
         out("chunk_%d" % k, [named(join(o), "chunk")])
 
 
-def gate():
-    """The ring they come through: radius 1, twenty-four blocks of armour on a round spine, light within and without."""
-    o = []
-    n = 24
-    prof = [(0.985, -0.05), (1.02, -0.07), (1.09, -0.055), (1.12, -0.02), (1.12, 0.04), (1.08, 0.07), (1.0, 0.07), (0.985, 0.05)]
-    for k in range(n):                                             # blocks: the profile carried along a short arc
-        a0, a1 = TAU * (k + 0.03) / n, TAU * (k + 0.97) / n
-        tall = 1.0 if k % 3 else 1.35
-        vs, fs = [], []
-        steps = 6
-        for i in range(steps + 1):
-            a = a0 + (a1 - a0) * i / steps
-            for r, y in prof:
-                q = 1.0 + (r - 1.0) * tall if r > 1 else r
-                vs.append((q * math.sin(a), y * tall, q * math.cos(a)))
-        m = len(prof)
-        for i in range(steps):
-            for j in range(m):
-                fs.append((i * m + j, i * m + (j + 1) % m, (i + 1) * m + (j + 1) % m, (i + 1) * m + j))
-        fs += [tuple(range(m)), tuple(range(steps * m, steps * m + m))]
-        me = bpy.data.meshes.new("b")
-        me.from_pydata(vs, [], fs)
-        b = bpy.data.objects.new("b", me)
-        bpy.context.collection.objects.link(b)
-        me.materials.append(M("hull_dark" if k % 3 else "hull"))
-        bpy.context.view_layer.objects.active = b
-        b.select_set(True)
-        bpy.ops.object.mode_set(mode="EDIT")
-        bpy.ops.mesh.select_all(action="SELECT")
-        bpy.ops.mesh.normals_make_consistent(inside=False)
-        bpy.ops.object.mode_set(mode="OBJECT")
-        b.select_set(False)
-        o.append(A.finish(b, 0.004, 1))
-        am = (a0 + a1) / 2
-        turn = Matrix.Rotation(am, 4, "Y")
-        for size, at, mt in (((0.10, 0.012, 0.014), (0, -0.075 * tall, 1.055), "glow_a" if k % 3 else "glow_b"), ((0.05, 0.02, 0.05), (0, -0.07, 1.03), "hull_light"),
-                             ((0.012, 0.02, 0.07), (0.08, -0.07, 1.055), "hull_plate"), ((0.012, 0.02, 0.07), (-0.08, -0.07, 1.055), "hull_plate")):
-            c = bar(size, (0, 0, 0), mt, 0.002)
-            c.data.transform(turn @ Matrix.Translation(at))
-            o.append(c)
-    r = ring(0.975, 0.008, "glow_a", 0.0, 96)
-    r.data.transform(Matrix.Rotation(math.pi / 2, 4, "X"))
-    o.append(r)
-    out("gate", [named(join(o), "gate")])
-
-
-ALL = {"squid": squid, "crab": crab, "octopus": octopus, "mothership": mothership, "cannon": cannon, "rail": rail, "projector": projector, "shots": shots, "chunks": chunks, "gate": gate}
+ALL = {"squid": squid, "crab": crab, "octopus": octopus, "mothership": mothership, "cannon": cannon, "arena": arena, "projector": projector, "shots": shots, "chunks": chunks}
 
 if __name__ == "__main__":
     argv = sys.argv[sys.argv.index("--") + 1:]

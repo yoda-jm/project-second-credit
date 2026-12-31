@@ -4,7 +4,7 @@ extends Node3D
 ## as each machine takes its step; a blast nearby leaves it glowing for a while.
 
 const N = preload("res://games/novawardens/engine/nova_engine.gd")
-const SIZE := 0.5                         ## the models are drawn at twice their size
+const SIZE := 0.56                         ## the models are drawn at twice their size, and shown a little larger
 ## how far the limbs turn in the two poses (left limb; the right one mirrors it)
 const POSES := {"squid": [-0.05, 0.42], "crab": [0.38, -0.55], "octopus": [0.16, -0.22]}
 
@@ -17,7 +17,8 @@ var _time := 0.0
 var _air: MultiMesh                       ## the glow about each
 
 
-func _init() -> void:
+## mirror: where all of it is drawn once more, as the glass shows it.
+func _init(mirror: Node3D = null) -> void:
 	var counts := {"squid": 11, "crab": 22, "octopus": 22}
 	for kind in counts:
 		_parts[kind] = []
@@ -32,6 +33,8 @@ func _init() -> void:
 			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			n.custom_aabb = AABB(Vector3(-2, -2, -2), Vector3(16, 17, 4))
 			add_child(n)
+			if mirror:
+				mirror.add_child(n.duplicate())
 			_parts[kind].append(mm)
 	var used := {}
 	for i in N.COLS * N.ROWS:
@@ -101,12 +104,12 @@ func show_all(game: NovaGame, delta: float, arrive: float) -> void:
 		var lean := clampf((p.x - was.x) * 6.0, -0.25, 0.25) if was != Vector3.INF else 0.0
 		var b := Basis.from_euler(Vector3(0.10 + sin(_time * 1.1 + i) * 0.05, sin(_time * 0.9 + i * 0.7) * 0.16 + lean, -lean * 0.5))
 		var seen := at[i] + Vector3(0, sin(_time * 2.4 + i * 0.7) * 0.012, 0)
-		if arrive > 0.0:                                           # out of the gate, a column at a time
+		if arrive > 0.0:                                           # set down over the glass, a column at a time
 			var k := smoothstep(0.0, 1.0, clampf(arrive * 1.7 - (i % N.COLS) * 0.035 - (N.ROWS - 1 - i / N.COLS) * 0.06, 0.0, 1.0))
-			seen = seen.lerp(NovaBay._behind(5.6, 7.0, NovaBay.GATE_Z), k * k)
-			b = b * Basis(Vector3.BACK, k * 3.0)
+			seen += Vector3(0, 2.5, 9.0) * k * k
+			b = b * Basis(Vector3.RIGHT, k * 2.0)
 		var t := Transform3D(b * SIZE, seen)
-		var heart: Vector3 = NovaLook.HEARTS[kind]
+		var heart: Vector3 = NovaLook.ROWS[i / N.COLS]
 		var c := Color(heart.x, heart.y, heart.z, _heat[i])
 		_air.set_instance_transform(i, Transform3D(Basis(), seen - Vector3(0, 0, 0.2)))
 		_air.set_instance_custom_data(i, Color(heart.x, heart.y, heart.z, 0.55 + _heat[i]))

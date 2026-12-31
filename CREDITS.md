@@ -249,8 +249,8 @@ Second Credit stands on the work of many people. Everything below is free and op
 ## Game 25 (Nova Wardens, working title)
 
 - Inspired by *Space Invaders* (Taito, 1978). None of its code, graphics or sounds are in this repo: the three aliens,
-  the cannon, the mothership, the bay and the march beat are our own designs.
-- Models by `tools/blender/nova_fleet.py`; the gate's light, the city and the water are shaders (`godot/games/novawardens/shaders/`); sound effects and music by `tools/audio/novawardens_sfx.py` and
+  the cannon, the mothership, the arena and the march beat are our own designs.
+- Models by `tools/blender/nova_fleet.py`; the glass, the light and the city are shaders (`godot/games/novawardens/shaders/`); sound effects and music by `tools/audio/novawardens_sfx.py` and
   `novawardens_music.py`.
 
 ## Game 26 (Lantern Links, working title)

@@ -171,7 +171,7 @@ decisions below are settled unless the owner reopens them.
    F2 or `--versus` for two players; the beach diorama (`view3d/spike_beach.gd`) cycles noon, sunset and night.
 28. Game 25, **Nova Wardens** (Space Invaders-like, `godot/games/novawardens/`): the classic rules in the arcade's
    224 x 256 pixel space (ripple march, bombs, the mothership's 23rd shot, pixel shields shown as voxels); an
-   autopilot that leads its targets; neon and metal look: a gate of light in a bay (`view3d/nova_bay.gd`,
+   autopilot that leads its targets; neon and metal look, close to Prism Breaker's: a tray of black glass over a night city (`view3d/nova_arena.gd`,
    `nova_fleet.gd`, `nova_look.gd`, `tools/blender/nova_fleet.py`), red as the fleet descends; the last shot of a wave is seen in slow motion from
    close by (the game plays a copy of the rules ahead). `--last=N` leaves N invaders.
 29. Game 26, **Lantern Links** (mini-golf, after Mini-Putt and Zany Golf, `godot/games/lanternlinks/`): nine holes in

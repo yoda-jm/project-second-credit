@@ -342,7 +342,7 @@ const GAMES: Array[Dictionary] = [
 		"id": "novawardens",
 		"style": "Arcade",
 		"title": "Nova Wardens",
-		"tagline": "Hold the coast against the marching fleet, one shot at a time.",
+		"tagline": "Hold the city against the marching fleet, one shot at a time.",
 		"inspired_by": "Space Invaders (1978)",
 		"scene": "res://games/novawardens/scenes/novawardens_game.tscn",
 		"card": "res://core/ui/cards/novawardens.png",

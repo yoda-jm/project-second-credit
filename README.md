@@ -53,7 +53,7 @@ Games 1 to 8 are the ladder that built the stack; games 9 onwards follow the cat
 | 22 | Q*bert (1982): **Tumbletop** | A pyramid of cubes to recolour under four rules, bouncing balls, a chasing serpent, cloud-discs, a sky per level |
 | 23 | Pang (1989): **Pop Voyage** | A harpoon wire against bouncing, splitting balloons, blocks and items, eight landmark dioramas from a lighthouse to the aurora |
 | 24 | Blobby Volley (2000): **Jelly Spike** | Jelly-blob beach volleyball, a CPU that reads the ball, two players on one keyboard, a beach from noon to a moonlit luau |
-| 25 | Space Invaders (1978): **Nova Wardens** | The marching fleet (a ripple that quickens), eroding voxel shields, the mothership, a neon bay whose alarm rises as the fleet descends, the last shot in slow motion |
+| 25 | Space Invaders (1978): **Nova Wardens** | The marching fleet (a ripple that quickens), eroding voxel shields, the mothership, a black glass arena over a neon city that reddens as the fleet descends, the last shot in slow motion |
 | 26 | Mini-Putt (1987), Zany Golf (1988): **Lantern Links** | Nine holes of mini-golf in a lantern garden from golden hour into the night: a windmill, a loop, a jump, glass pipes, bumpers; 1-4 players with CPU seats |
 | 27 | Marble Madness (1984): **Marble Drift** | A glass marble racing the clock down six courses: inlaid wooden slopes, drops that shatter it, glass and cork floors, acid, a steelie and hoppers, a real place round each course |
 | 28 | Bomb Jack (1984): **Fuseflight** | Leap and glide over five festival stages at night collecting fireworks, the lit fuse in order for double, walkers that take wing, the power star |

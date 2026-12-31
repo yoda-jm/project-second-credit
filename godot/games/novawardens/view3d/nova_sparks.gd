@@ -1,6 +1,6 @@
 class_name NovaSparks
 extends Node3D
-## What flies when something is hit: plates of armour that tumble, hot at first, and fall into the bay; sparks drawn out along
+## What flies when something is hit: plates of armour that tumble, hot at first, and fall on the glass; sparks drawn out along
 ## their way; rings; flashes that light the metal about them.
 
 const PLATES := 44                         ## of each of the four shapes
@@ -59,7 +59,7 @@ func _pool(mesh: Mesh, count: int, m: Material) -> MultiMesh:
 	return mm
 
 
-func plates(p: Vector3, col: Vector3, count: int, speed: float, size := 1.0, push := Vector3(0, 1.0, 0.3)) -> void:
+func plates(p: Vector3, col: Vector3, count: int, speed: float, size := 1.0, push := Vector3(0, 0.2, 1.0)) -> void:
 	for i in count:
 		var dir := Vector3(randf_range(-1, 1), randf_range(-0.8, 1), randf_range(-0.6, 0.9)).normalized()
 		_plate[_next_plate] = {"pos": p + dir * 0.10, "vel": (dir + push * 0.5) * randf_range(0.3, 1.0) * speed, "axis": Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)).normalized(),
@@ -103,16 +103,18 @@ func tick(delta: float, eye: Vector3) -> void:
 		s["age"] += delta
 		var mm := _plates[i % 4]
 		var pos: Vector3 = s["pos"]
-		if s["age"] >= s["life"] or pos.y < NovaBay.LEVEL:
+		if s["age"] >= s["life"]:
 			s["life"] = 0.0
 			mm.set_instance_transform(i / 4, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3(0, -60, 0)))
-			if pos.y < NovaBay.LEVEL + 0.1:                       # into the water
-				ring(Vector3(pos.x, NovaBay.LEVEL + 0.02, pos.z), Vector3(0.5, 0.7, 1.0), 0.5, 0.8, 0.35, true)
-				sparks(Vector3(pos.x, NovaBay.LEVEL + 0.05, pos.z), Vector3(0.5, 0.7, 1.0), 4, 1.6, 0.4, 0.6, Vector3(0, 1, 0))
 			continue
 		var v: Vector3 = s["vel"]
-		v.y -= 6.5 * delta
+		v.z -= 7.5 * delta
 		v *= exp(-delta * 0.7)
+		var floor_z: float = NovaArena.PANE + 0.05 * s["size"]
+		if pos.z < floor_z and v.z < 0.0 and pos.x > -0.3 and pos.x < 11.5 and pos.y > 1.2 and pos.y < 11.8:      # it bounces, and comes to rest
+			pos.z = floor_z
+			v = Vector3(v.x * 0.55, v.y * 0.55, -v.z * 0.35 if v.z < -0.6 else 0.0)
+			s["spin"] *= 0.45
 		s["vel"] = v
 		s["pos"] = pos + v * delta
 		s["turn"] += s["spin"] * delta
@@ -129,7 +131,7 @@ func tick(delta: float, eye: Vector3) -> void:
 			_spark_mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3(0, -60, 0)))
 			continue
 		var v: Vector3 = s["vel"]
-		v.y -= s["fall"] * delta
+		v.z -= s["fall"] * delta
 		v *= exp(-delta * 2.6)
 		s["vel"] = v
 		s["pos"] += v * delta

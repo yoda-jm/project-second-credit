@@ -1,4 +1,4 @@
-// Nova Wardens: the light over the bay, shared by all that is seen: the sky and city as metal mirrors them, and the lamps that
+// Nova Wardens: the light over the arena, shared by all that is seen: the night and the city as metal mirrors them, and the lamps that
 // pass (the shot, the bombs, what blows up).
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 #define OUT(c) pow(max(c, vec3(0.0)), vec3(0.4545))

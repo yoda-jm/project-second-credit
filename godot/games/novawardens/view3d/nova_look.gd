@@ -1,7 +1,7 @@
 class_name NovaLook
 extends RefCounted
 ## Nova Wardens' materials: machined metal and light, all from its own shaders (shaders/nova.gdshaderinc holds the light over the
-## bay that they share).
+## arena that they share).
 
 const SH := "res://games/novawardens/shaders/"
 const DETAIL := "res://games/novawardens/art/textures/detail.jpg"
@@ -11,6 +11,9 @@ const LIGHTS := {"glow_c": Vector3(0.10, 1.0, 0.55), "glow_w": Vector3(0.75, 0.9
 	"glow_m": Vector3(1.0, 0.10, 0.06), "glow_a": Vector3(1, 1, 1), "glow_b": Vector3(1, 1, 1)}
 ## what burns in each kind of invader (linear)
 const HEARTS := {"squid": Vector3(1.0, 0.07, 0.62), "crab": Vector3(0.04, 0.62, 1.0), "octopus": Vector3(0.30, 1.0, 0.06)}
+
+## the light of each of the five rows, from the top: cool colours, for the bombs are warm
+const ROWS := [Vector3(1.0, 0.05, 0.50), Vector3(0.50, 0.14, 1.0), Vector3(0.05, 0.30, 1.0), Vector3(0.02, 0.78, 0.95), Vector3(0.22, 1.0, 0.08)]
 
 static var _cache := {}
 static var glows: Array[ShaderMaterial] = []
@@ -24,8 +27,8 @@ static func shader(name: String) -> ShaderMaterial:
 
 
 ## The material of a name in the models. many: drawn many times, each with its own heart.
-static func of(id: String, many := false, haze := 0.0) -> ShaderMaterial:
-	var key := [id, many, haze]
+static func of(id: String, many := false, dim := 0.0) -> ShaderMaterial:
+	var key := [id, many, dim]
 	if _cache.has(key):
 		return _cache[key]
 	var m: ShaderMaterial
@@ -33,14 +36,13 @@ static func of(id: String, many := false, haze := 0.0) -> ShaderMaterial:
 		m = shader("hull")
 		m.set_shader_parameter("metal", METALS[id][0])
 		m.set_shader_parameter("rough", METALS[id][1])
-		m.set_shader_parameter("haze", haze)
+		m.set_shader_parameter("dim", dim)
 	else:
 		m = shader("light")
 		m.set_shader_parameter("col", LIGHTS.get(id, HEARTS["crab"]))
-		m.set_shader_parameter("power", (0.32 if id == "glow_dim" else 2.6) * (1.0 - haze))
+		m.set_shader_parameter("power", (0.32 if id == "glow_dim" else 2.6) * (1.0 - dim * 0.4))
 		m.set_shader_parameter("neon", {"glow_a": 1.0, "glow_b": 2.0}.get(id, 0.0))
 	m.set_shader_parameter("many", 1.0 if many else 0.0)
-	m.set_shader_parameter("stands", 1.0 if haze > 0.0 else 0.0)
 	_cache[key] = m
 	_cache[key] = m
 	return m
@@ -78,14 +80,14 @@ static func mesh(model: String, node: String, many := false) -> Mesh:
 
 
 ## Gives a model its materials by their names: in the game and in the menu.
-static func dress(root: Node, name := "", _tint := Color(0, 0, 0, 0), haze := 0.0) -> void:
+static func dress(root: Node, name := "", _tint := Color(0, 0, 0, 0), dim := 0.0) -> void:
 	for n in root.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for i in mi.mesh.get_surface_count():
 			var src := mi.mesh.surface_get_material(i)
 			var id := src.resource_name if src else "hull"
-			var m := of(id, false, haze)
+			var m := of(id, false, dim)
 			if id in ["glow_k", "glow_dim"] and HEARTS.has(name):
 				m = m.duplicate()
 				m.set_shader_parameter("col", HEARTS[name])
