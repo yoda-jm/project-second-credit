@@ -120,8 +120,19 @@ func test_rubble_clears_after_one_repair_phase() -> void:
 	assert_int(e.cells[i]).is_equal(BastionEngine.Cell.EMPTY)
 
 
+func after_test() -> void:
+	RenderingServer.render_loop_enabled = true
+
+
+## The scene, played without drawing it: one picture of a photographic scene takes a minute or more without a
+## graphics card, as on the CI machine, and these tests look at the game, not at its picture.
+func _undrawn(scene: String) -> GdUnitSceneRunner:
+	RenderingServer.render_loop_enabled = false
+	return scene_runner(scene)
+
+
 func test_game_scene_runs_the_demo() -> void:
-	var runner := scene_runner("res://games/bastion/scenes/bastion_game.tscn")
+	var runner := _undrawn("res://games/bastion/scenes/bastion_game.tscn")
 	var game: BastionGame = runner.find_child("Game")
 	game.demo = true
 	game.start(7)
