@@ -330,9 +330,9 @@ Second Credit stands on the work of many people. Everything below is free and op
 ## Game 34 (Biosurge, working title)
 
 - Inspired by *Xenon 2: Megablast* (The Bitmap Brothers, 1989). None of its code, graphics, sounds, music or levels
-  are in this repo: the ship, the creatures, the bosses, the caverns (generated) and the music are our own.
-- Models and the cavern kit by `tools/blender/biosurge_models.py` and `biosurge_world.py`; the caverns written as
-  shaders and code (`godot/games/biosurge/view3d/bio_world.gd`, `shaders/`); sound effects and music by
+  are in this repo: the ship, the machines, the bosses, the hive (generated) and the music are our own.
+- Models by `tools/blender/biosurge_machines.py`; the hive, the metal and the light written as shaders and code
+  (`godot/games/biosurge/view3d/bio_hive.gd`, `bio_look.gd`, `shaders/`); sound effects and music by
   `tools/audio/biosurge_sfx.py` and `biosurge_music.py`.
 
 ## Game 35 (Four Torches, working title)

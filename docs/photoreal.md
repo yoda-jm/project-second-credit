@@ -46,7 +46,7 @@ Its weakest part is people seen close up, then bare snow.
 
 ## Neon and metal instead
 
-Abstract arcade games get another look: Prism Breaker, Nova Wardens and Inkstorm. What they share:
+Abstract arcade games get another look: Prism Breaker, Nova Wardens and Biosurge. What they share:
 
 - Every shader is `unshaded` and works out its own light: a small painted room to mirror (`env()`), a handful of lamps passed as uniforms, one
   `.gdshaderinc` per game that all its materials read. It costs 4 to 6 ms at 1080p and looks the same in the browser (`OUT` and `ADD` turn linear

@@ -210,10 +210,11 @@ decisions below are settled unless the owner reopens them.
    them to bits, conjures rainbow ladders (up where there is none), picks flowers, collects E X T R A; six levels in `levels/garden.bloom` (made
    and checked by `tools/bloomwand_levels.py`), a backdrop per level (`view3d/bloom_backdrop.gd`), 1-2 players (F2), the
    autopilot plans on a graph of walks, drops, ladders and magic ladders (`demo/bloom_bot.gd`). `--level=N`, `--players=2`.
-37. Game 34, **Biosurge** (Xenon 2-like, `godot/games/biosurge/`): a vertical shooter through living caverns (wall profiles
-   and islands generated per level, drawn by `view3d/bio_world.gd`), enemy waves, wall turrets, worms, pods, a boss per
+37. Game 34, **Biosurge** (Xenon 2-like, `godot/games/biosurge/`): a vertical shooter through a neon hive of machines (wall
+   profiles and islands generated per level, drawn as columns by `view3d/bio_hive.gd`; metal and light in `bio_look.gd`,
+   `tools/blender/biosurge_machines.py`), enemy waves, wall turrets, worms, pods, a boss per
    level, credits and the trader's shop between levels (gun levels, side pods, rear gun, homing, laser, drone); the
-   autopilot dodges by predicting shots half a second ahead (`demo/bio_bot.gd`). `--level=N`.
+   autopilot dodges by predicting shots half a second ahead (`demo/bio_bot.gd`). `--level=N`, `--boss` starts at the boss, which ends on a close-up.
 38. Game 35, **Four Torches** (Gauntlet-like, `godot/games/fourtorches/`): a co-op dungeon crawl for 1-4 heroes (knight,
    shieldmaiden, mage, ranger; any seat the CPU, F2-F4), five authored crypts in `levels/crypts.torch` (our format, legend
    in the file) then generated dungeons; hordes from generators, monsters and generators ranked 1-3 (a hit takes a rank

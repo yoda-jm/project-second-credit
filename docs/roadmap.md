@@ -61,7 +61,7 @@ game, and to polish each one to the same standard (3D, lighting, camera, juice).
 | 31 | Super Sprint (1986) | *Tinplate Turbo* | Spline tracks with a bridge (cars follow their own road), drifting arcade cars, CPU drivers on a racing line, tilt-shift |
 | 32 | Dig Dug (1982) | *Tunnel Pop* | Grid digging carved as voxels, enemies on a tunnel graph that ghost through earth, falling rocks, generated levels |
 | 33 | Rod Land (1990) | *Bloomwand* | Ladder platforming without jumps, catch-and-slam, a level generator that checks reachability, a planning autopilot |
-| 34 | Xenon 2 (1989) | *Biosurge* | Scrolling world from generated wall profiles, batched bullets, a shop, a dodging autopilot that predicts shots |
+| 34 | Xenon 2 (1989) | *Biosurge* | A scrolling hive of columns from generated wall profiles, batched bullets, a shop, a dodging autopilot that predicts shots |
 | 35 | Gauntlet (1985) | *Four Torches* | Five authored crypts then generated dungeons, hordes on a shared distance map with ranks 1-3, 1-4 heroes with CPU companions that follow the players, many lights handed round |
 
 Photographic look (scanned materials, see [photoreal.md](photoreal.md)): games 1, 2, 4, 5, 11, 12, 13, 17, 19, 26, 27, 29 and 31 are done. Next: a

@@ -82,7 +82,7 @@ func _draw() -> void:
 		var a := 0.5 + 0.5 * sin(_t * 12.0)
 		HudKit.banner(self, vp, vp.y * 0.36, "WARNING", "SOMETHING HUGE IS COMING", HudKit.BAD, a)
 	elif e.phase == B.Phase.CLEARED:
-		HudKit.banner(self, vp, vp.y * 0.36, "LEVEL CLEAR", "+400 CREDITS", HudKit.GOLD, clampf((4.0 - e.phase_t) * 3.0, 0.0, 1.0))
+		HudKit.banner(self, vp, vp.y * 0.36, "LEVEL CLEAR", "+400 CREDITS", HudKit.GOLD, clampf((4.0 - BioView3D.BLAST - e.phase_t) * 3.0, 0.0, 1.0) * clampf((e.phase_t + 0.8) * 2.0, 0.0, 1.0))
 	if game.mode == BioGame.Mode.END:
 		HudKit.banner(self, vp, vp.y * 0.42, "THE HIVE IS BEATEN" if game.won else "GAME OVER", "PRESS ENTER" if not game.demo else "",
 			HudKit.GOLD if game.won else HudKit.BAD, 1.0)
