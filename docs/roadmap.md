@@ -41,7 +41,7 @@ game, and to polish each one to the same standard (3D, lighting, camera, juice).
 | 11 | Sokoban (1982) | *Crate Keeper* | Puzzle solver for our levels, undo/redo, the standard .xsb format |
 | 12 | Pac-Man (1980) | *Nightbite* | Maze chase with four spirit temperaments, on a neon sign bent round the maze at run time |
 | 13 | Arkanoid (1986) | *Prism Breaker* | Ball physics, capsules, a 3D neon arena; LBreakout2 level sets |
-| 14 | Qix (1981) | *Inkstorm* | Territory claiming with flood fill, a city of blocks raised by a shader as it is claimed |
+| 14 | Qix (1981) | *Inkstorm* | Territory claiming with flood fill, a map in relief raised by a shader as it is claimed |
 | 15 | Lemmings (1991) | *Mossfolk* | Destructible pixel terrain as 3D rock, eight skills, recorded solutions |
 | 16 | Frogger (1981) | *Hopline* | Lanes as functions of time (the autopilot plans through time), times of day |
 | 17 | Pengo (1982) | *Slipfloe* | Sliding and shattering blocks, generated mazes |

@@ -127,9 +127,9 @@ decisions below are settled unless the owner reopens them.
    ball's light goes through them (`shaders/arena.gdshaderinc`), `prism_look.gd`, `prism_city.gd`, `prism_chips.gd`,
    `tools/blender/prism_arena.py` (`prism_models.py` only stays for its helpers). `--level=N`, `--last=N` leaves N bricks.
 16. Game 14, **Inkstorm** (Qix-like, `godot/games/inkstorm/`): claim 75% of the map; one storm then two, sparks and
-   the fuse, slow lines score double. Neon and metal look: a pool of black ink; a city rises where it is claimed (`view3d/ink_city.gd`, a block per
-   cell, raised in `shaders/city.gdshader`; a new claim is worked out on a thread), `ink_look.gd`, `tools/blender/inkstorm_neon.py`; the camera ends
-   among the towers. `--stage=N`, `--last` starts with most of the map claimed.
+   the fuse, slow lines score double. Vintage photographic look (the owner did not want neon here): a cartographer's table; an old map in relief
+   rises from black ink (`view3d/ink_land.gd`, a tile per cell, raised in `shaders/land.gdshader`; a new claim is worked out on a thread) with carved
+   pieces set on it, `ink_photo.gd`, `tools/blender/inkstorm_table.py`, `tools/art_inkstorm_textures.py`; the camera ends among the hills. `--stage=N`, `--last` starts with most of the map claimed.
 17. Game 15, **Mossfolk** (Lemmings-like, `godot/games/mossfolk/`): pixel terrain, eight skills, five levels in
    `levels/*.moss` (our text format, each with a recorded solution the demo plays and a test checks); `--level=N`.
    Open item: an importer for the player's original level files (it needs their graphics sets, read locally).
@@ -235,5 +235,5 @@ decisions below are settled unless the owner reopens them.
    The web build (`tools/build-web.sh`, `play/` on the site) downloads the games of `tools/web-games.txt` the same way;
    check new ones with `tools/test-web.sh <id>` before adding them. `--library-preview` fakes a channel for captures.
 42. **Photographic look** ([docs/photoreal.md](docs/photoreal.md)): Glimmerdeep, Bastion Coast, Brassflow, Crate Keeper, Relic Run, Lantern Links,
-   Tinplate Turbo, Whisker Alley, Frostpeak Games, Marble Drift, Nightbite, Slipfloe and Ingot Run are rebuilt with CC0 scans, baked wear masks and a shared material (`core/art/photo.gd`), with a close-up
+   Tinplate Turbo, Whisker Alley, Frostpeak Games, Marble Drift, Nightbite, Slipfloe, Ingot Run and Inkstorm are rebuilt with CC0 scans, baked wear masks and a shared material (`core/art/photo.gd`), with a close-up
    camera at the end of a level. Read that page before giving another game the look. Weakest so far: people and plants.

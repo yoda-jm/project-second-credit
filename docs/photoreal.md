@@ -1,7 +1,7 @@
 # The photographic look
 
-Fourteen games are rebuilt this way: Glimmerdeep, Bastion Coast, Brassflow, Crate Keeper, Relic Run, Lantern Links, Tinplate Turbo,
-Whisker Alley, Frostpeak Games, Marble Drift, Nightbite, Slipfloe and Ingot Run. The rules, levels
+Fifteen games are rebuilt this way: Glimmerdeep, Bastion Coast, Brassflow, Crate Keeper, Relic Run, Lantern Links, Tinplate Turbo,
+Whisker Alley, Frostpeak Games, Marble Drift, Nightbite, Slipfloe, Ingot Run and Inkstorm. The rules, levels
 and controls did not change; only what you see did.
 
 ## How it is made

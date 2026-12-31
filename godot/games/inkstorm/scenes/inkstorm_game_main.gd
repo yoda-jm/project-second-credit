@@ -1,5 +1,5 @@
 extends Node
-## Game 14 main scene: the pool of ink in 3D, the HUD, sound and the pause menu. "--demo" (user argument) lets the
+## Game 14 main scene: the map table in 3D, the HUD, sound and the pause menu. "--demo" (user argument) lets the
 ## autopilot play, which is what the captures record; any key takes over. "--stage=N" starts at a later stage, "--last"
 ## with most of the map claimed.
 

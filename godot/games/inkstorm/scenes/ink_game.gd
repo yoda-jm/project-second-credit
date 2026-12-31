@@ -10,7 +10,7 @@ signal game_over()
 
 const E = preload("res://games/inkstorm/engine/ink_engine.gd")
 
-const E_SHOWN := 3.5 - InkView3D.FINALE      ## the engine counts down from 3.5; the finished city is looked at for longer
+const E_SHOWN := 3.5 - InkView3D.FINALE      ## the engine counts down from 3.5; the finished map is looked at for longer
 
 var engine: InkEngine
 var nearly := false         ## "--last": the first stage starts with most of the map claimed (captures of the ending)

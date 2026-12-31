@@ -152,10 +152,13 @@ Second Credit stands on the work of many people. Everything below is free and op
 
 ## Game 14 (Inkstorm, working title)
 
-- Inspired by *Qix* (Taito, 1981). None of its code, graphics, sounds or music are in this repo: the pool of
-  ink and its cities, the storm, the sparks and the sounds are original.
-- The frame, the pen and the sparks are built by `tools/blender/inkstorm_neon.py`; the ink, the cities, the storm and the light are
-  shaders (`godot/games/inkstorm/shaders/`); sound effects and both music loops are synthesised by
+- Inspired by *Qix* (Taito, 1981). None of its code, graphics, sounds or music are in this repo: the maps
+  and their pieces, the storm, the sparks and the sounds are original.
+- The table, the frame, the instruments, the pen and the carved pieces are built by `tools/blender/inkstorm_table.py`; the maps, the ink
+  and the storm are shaders (`godot/games/inkstorm/shaders/`); the compass card and the wind rose are drawn by `tools/art_inkstorm_textures.py`.
+- Scans, all CC0 1.0: ambientCG Metal007, Metal009, Paper001, Scratches003 and 005, Fingerprints002, Smear002; Poly Haven `dark_wood` and
+  the `artist_workshop` HDRI (`godot/games/inkstorm/art/textures/README.md`).
+- Sound effects and both music loops are synthesised by
   `tools/audio/inkstorm_sfx.py` and `inkstorm_music.py`.
 
 ## Game 15 (Mossfolk, working title)

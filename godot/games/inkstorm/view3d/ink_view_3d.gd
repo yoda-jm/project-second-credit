@@ -1,24 +1,31 @@
 class_name InkView3D
 extends Node3D
-## Inkstorm in 3D: a pool of black ink in a frame of machined metal. The line is a thread of plasma drawn by a pen that spins; what
-## it fences off rises out of the ink as a city by night (ink_city.gd), its rim a bright rail that the sparks run on. The storm is
-## ink drawn up into quills, lightning about it. A gentle camera leans to the pen and punches in on claims; when enough is claimed
-## the storm goes out, the rest of the city comes up and the camera goes down among its towers.
+## Inkstorm in 3D: a cartographer's table by lamplight. A map lies in its frame of walnut and brass under black ink; the line is hot
+## gold drawn by a dip pen, and what it fences off rises out of the ink as a map in relief (ink_land.gd): first the engraving, then
+## the colours, then small carved pieces set down on it. The sparks run on its gilt rim. The storm is ink drawn up into quills,
+## lightning about it. A gentle camera leans to the pen and punches in on claims; when enough is claimed the storm goes out, the
+## rest of the map comes up and the camera goes down among its hills.
 ## Cell (x, y) is centred at world ((x + 0.5) * 0.1 - 6.4, 0, (y + 0.5) * 0.1 - 4.8).
 
 const E = preload("res://games/inkstorm/engine/ink_engine.gd")
 const M := "res://games/inkstorm/art/models/"
 const CELL := 0.1
 const BOARD := Vector2(12.8, 9.6)
-## the cities: their two neon colours and the storm's (linear)
+## the maps: their paper and washes
 const LANDS := [
-	{"name": "Neon Harbour", "a": Vector3(0.02, 0.40, 1.0), "b": Vector3(1.0, 0.05, 0.48), "storm": Vector3(0.50, 0.10, 1.0)},
-	{"name": "Jade Circuit", "a": Vector3(0.0, 0.80, 0.42), "b": Vector3(0.05, 0.35, 1.0), "storm": Vector3(1.0, 0.10, 0.25)},
-	{"name": "Copper Heights", "a": Vector3(1.0, 0.30, 0.03), "b": Vector3(0.45, 0.08, 1.0), "storm": Vector3(0.05, 0.60, 1.0)},
-	{"name": "White Sector", "a": Vector3(0.45, 0.75, 1.0), "b": Vector3(0.04, 0.45, 1.0), "storm": Vector3(1.0, 0.08, 0.40)},
-	{"name": "Ember Works", "a": Vector3(1.0, 0.08, 0.03), "b": Vector3(1.0, 0.42, 0.04), "storm": Vector3(0.20, 0.90, 0.60)},
+	{"name": "Spring Meadows", "sea": 0.43, "paper_col": Color(0.90, 0.80, 0.60), "sea_col": Color(0.30, 0.56, 0.62), "low_col": Color(0.52, 0.68, 0.30), "high_col": Color(0.80, 0.58, 0.30), "peak_col": Color(0.97, 0.93, 0.84),
+		"woods": ["tree", "tree", "pine"]},
+	{"name": "Autumn Vale", "sea": 0.40, "paper_col": Color(0.90, 0.78, 0.57), "sea_col": Color(0.34, 0.48, 0.54), "low_col": Color(0.90, 0.68, 0.34), "high_col": Color(0.78, 0.42, 0.24), "peak_col": Color(0.95, 0.88, 0.76),
+		"woods": ["tree", "pine"]},
+	{"name": "Sun Dunes", "sea": 0.45, "paper_col": Color(0.93, 0.83, 0.62), "sea_col": Color(0.20, 0.60, 0.62), "low_col": Color(0.98, 0.84, 0.52), "high_col": Color(0.90, 0.58, 0.34), "peak_col": Color(0.86, 0.50, 0.36),
+		"woods": ["tree"]},
+	{"name": "Winter March", "sea": 0.42, "paper_col": Color(0.90, 0.85, 0.74), "sea_col": Color(0.34, 0.50, 0.68), "low_col": Color(0.86, 0.90, 0.88), "high_col": Color(0.66, 0.72, 0.78), "peak_col": Color(1.0, 0.99, 0.97),
+		"woods": ["pine"]},
+	{"name": "Ember Isles", "sea": 0.48, "paper_col": Color(0.88, 0.74, 0.54), "sea_col": Color(0.24, 0.40, 0.50), "low_col": Color(0.72, 0.62, 0.46), "high_col": Color(0.70, 0.38, 0.26), "peak_col": Color(0.92, 0.50, 0.28),
+		"woods": ["pine", "tree"]},
 ]
-const FINALE := 6.2                    ## seconds the finished city is shown
+const VIOLET := Color(0.70, 0.36, 1.0)
+const FINALE := 6.2                    ## seconds the finished map is shown
 
 const GLOW := preload("res://games/inkstorm/shaders/ink_glow.gdshader")
 const TUBE_R := 0.045
@@ -30,11 +37,12 @@ const INTERIOR := (E.W - 2) * (E.H - 2)
 
 var camera: Camera3D
 var _env: Environment
-var _city: InkCity
-var _pool: ShaderMaterial
-var _hall: ShaderMaterial
-var _sky: ShaderMaterial
-var _drum: MeshInstance3D
+var _map: InkLand
+var _ink: ShaderMaterial
+var _sun: DirectionalLight3D
+var _lights: Array[OmniLight3D] = []     ## the pen's, the line's, the fuse's or a spark's, the storms' two
+var _lens: CameraAttributesPractical
+var _warming := 0
 var _stage_node: Node3D
 # the line
 var _trail_mesh: ImmediateMesh
@@ -70,7 +78,7 @@ var _lean := Vector3.ZERO
 var _punch := 0.0
 var _punch_at := Vector3.ZERO
 var _punch_tilt := 0.0
-var _done := -1.0                     ## seconds since the city was finished (-1: it is not)
+var _done := -1.0                     ## seconds since the map was finished (-1: it is not)
 
 
 static func world(c: Vector2, y := 0.0) -> Vector3:
@@ -83,17 +91,11 @@ static func spring(s: float) -> float:
 
 
 func _ready() -> void:
-	_env = Environment.new()
-	_env.background_mode = Environment.BG_COLOR
-	_env.background_color = Color(0.003, 0.004, 0.009)
-	_env.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
-	_env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
-	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	_env.tonemap_white = 5.0
+	_env = Photo.environment(InkPhoto.T + "workshop_env.hdr", 1.7 if Look.compat() else 0.85, 0.55 if Look.compat() else 0.30)      # the browser's renderer has deeper blacks
 	_env.glow_enabled = true
 	_env.glow_intensity = 0.5
 	_env.glow_bloom = 0.02
-	_env.glow_hdr_threshold = 0.95
+	_env.glow_hdr_threshold = 1.0
 	_env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
 	var we := WorldEnvironment.new()
 	we.environment = _env
@@ -102,9 +104,12 @@ func _ready() -> void:
 	camera.fov = 36
 	camera.current = true
 	add_child(camera)
+	_lens = CameraAttributesPractical.new()
+	_lens.dof_blur_amount = 0.08
+	camera.attributes = _lens
 	_fx = InkFx.new()
 	add_child(_fx)
-	_build_hall()
+	_build_table()
 	_build_board()
 	_warm()
 	game.stage_started.connect(_on_stage)
@@ -114,7 +119,7 @@ func _ready() -> void:
 
 func _scene(name: String) -> Node3D:
 	var n := (load(M + name + ".glb") as PackedScene).instantiate() as Node3D
-	InkLook.dress(n, name)
+	InkPhoto.dress(n, name)
 	return n
 
 
@@ -127,10 +132,12 @@ func _warm() -> void:
 		at.add_child(_scene(m))
 	for b in _bodies:
 		b.visible = true
-	_drum.visible = true
 	_fx.burst(Vector3(0, -3, 0), GOLD, 4, 0.1, 0.2, 0.01, 1.0, 0.0, 1.0, "glow")
 	_fx.star(Vector3(0, -3, 0), 0.01, 0.01, GOLD, 0.2, 1.0)
 	_fx.shard(Vector3(0, -3, 0), Vector3.ZERO, GOLD)
+	_lens.dof_blur_far_enabled = true                      # the ending's blur too: its first use costs a fifth of a second
+	_lens.dof_blur_near_enabled = true
+	_warming = 12
 	get_tree().create_timer(0.3).timeout.connect(at.queue_free)
 
 
@@ -180,38 +187,55 @@ func _particles(kind: String, col: Color, amount: int, life: float, size: float)
 	return p
 
 
-func _build_hall() -> void:
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(44, 40)
-	_hall = InkLook.shader("hall")
-	_show(plane, _hall, Vector3(0, -0.42, 0))
-	add_child(_scene("frame"))
-	var drum := CylinderMesh.new()
-	drum.top_radius = 17.0
-	drum.bottom_radius = 17.0
-	drum.height = 26.0
-	drum.cap_bottom = false
-	drum.radial_segments = 48
-	_sky = InkLook.shader("sky")
-	_drum = _show(drum, _sky)
-	_drum.visible = false                  # only seen once the camera is down
+func _build_table() -> void:
+	for m in ["table", "frame", "things"]:
+		add_child(_scene(m))
+	_sun = DirectionalLight3D.new()                       # the lamp over the desk, low on the left: the hills throw long shadows
+	_sun.rotation_degrees = Vector3(-42, -52, 0)
+	_sun.light_color = Color(1.0, 0.84, 0.62)
+	_sun.light_energy = 1.35
+	_sun.light_angular_distance = 1.4
+	_sun.shadow_enabled = true
+	_sun.shadow_bias = 0.03
+	_sun.shadow_normal_bias = 0.8
+	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	_sun.directional_shadow_max_distance = 26.0
+	add_child(_sun)
+	var pool := SpotLight3D.new()                         # its pool of light, that dies away towards the ends of the table
+	pool.look_at_from_position(Vector3(-2.5, 11.0, 3.0), Vector3(0.0, 0.0, 0.2))
+	pool.light_color = Color(1.0, 0.80, 0.56)
+	pool.light_energy = 3.2
+	pool.spot_range = 24.0
+	pool.spot_angle = 40.0
+	pool.spot_angle_attenuation = 0.8
+	pool.light_specular = 0.25
+	add_child(pool)
+	for i in 5:
+		var l := OmniLight3D.new()
+		l.omni_attenuation = 1.3
+		l.light_specular = 0.35
+		l.light_energy = 0.0
+		l.visible = false
+		add_child(l)
+		_lights.append(l)
 
 
 func _build_board() -> void:
-	_city = InkCity.new()
-	add_child(_city)
+	_map = InkLand.new()
+	add_child(_map)
 	var plane := PlaneMesh.new()
 	plane.size = BOARD
-	_pool = InkLook.shader("pool")
-	_city.tell(_pool)
-	_show(plane, _pool)
+	_ink = InkPhoto.shader("ink")
+	_map.tell(_ink)
+	_ink.set_shader_parameter("lift", 3.0 if Look.compat() else 1.0)
+	_show(plane, _ink)
 	# the line: a gold tube and a soft glow laid under it
 	_trail_mesh = ImmediateMesh.new()
 	var tm := MeshInstance3D.new()
 	tm.mesh = _trail_mesh
 	tm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_trail_mat = ShaderMaterial.new()
-	_trail_mat.shader = load(InkLook.SH + "ink_trail.gdshader")
+	_trail_mat.shader = load(InkPhoto.SH + "ink_trail.gdshader")
 	_under_mat = ShaderMaterial.new()
 	_under_mat.shader = GLOW
 	_under_mat.set_shader_parameter("mode", 0)
@@ -249,7 +273,7 @@ func _build_board() -> void:
 	ball.height = 2.0
 	ball.radial_segments = 96
 	ball.rings = 56
-	_storm_mat = InkLook.shader("storm")
+	_storm_mat = InkPhoto.shader("storm")
 	for k in 2:
 		var b := _show(ball, _storm_mat, Vector3(0, 0.22, 0))
 		b.custom_aabb = AABB(Vector3(-1, -1, -1), Vector3(2, 2, 2))
@@ -281,21 +305,15 @@ func _on_stage(e: InkEngine) -> void:
 	_done = -1.0
 	_storm_power = 1.0
 	_land = LANDS[e.stage % LANDS.size()]
-	_city.plan(7 + e.stage * 13)
-	_city.show_now(e)
-	for m in _all():
-		m.set_shader_parameter("neon_a", _land["a"])
-		m.set_shader_parameter("neon_b", _land["b"])
-		m.set_shader_parameter("storm_col", _land["storm"])
-	var sc: Vector3 = _land["storm"]
-	var glow := Color(sc.x, sc.y, sc.z).linear_to_srgb()
-	(_bolts_mat()).set_shader_parameter("color", glow.lerp(Color.WHITE, 0.25))
+	_map.plan(_seed(e.stage), _land)
+	_map.show_now(e)
+	_bolts_mat().set_shader_parameter("color", VIOLET.lerp(Color.WHITE, 0.25))
 	for i in 2:
 		_bodies[i].visible = i < e.storms.size()
 		_storm_glows[i].visible = i < e.storms.size()
-		(_storm_glows[i].material_override as ShaderMaterial).set_shader_parameter("color", glow)
+		(_storm_glows[i].material_override as ShaderMaterial).set_shader_parameter("color", VIOLET)
 	_marker = _scene("pen")
-	_marker.scale = Vector3.ONE * 1.5
+	_marker.scale = Vector3.ONE * 0.85
 	_stage_node.add_child(_marker)
 	_halo = _glow_quad(1.0, GOLD, 1.0, 1, true)
 	_halo_mat = _halo.material_override as ShaderMaterial
@@ -312,23 +330,16 @@ func _bolts_mat() -> ShaderMaterial:
 	return null
 
 
-func _all() -> Array[ShaderMaterial]:
-	var out: Array[ShaderMaterial] = [_city.material, _pool, _hall, _sky, _storm_mat]
-	for m in InkLook.all():
-		out.append(m)
-	return out
-
-
 ## Height of the land at a cell (as the shaders have it).
 func land_y(c: Vector2i, e: InkEngine) -> float:
-	return _city.height(c, e.time) if e.at(c) == E.CLAIMED else 0.0
+	return _map.height(c, e.time) if e.at(c) == E.CLAIMED else 0.0
 
 
 func _on_event(kind: String, d: Dictionary) -> void:
 	var e := game.engine
 	match kind:
 		"claim":
-			_city.grow(e, _last_trail, d["slow"], func(delays): _celebrate(e, d, delays))
+			_map.grow(e, _last_trail, d["slow"], func(delays): _celebrate(e, d, delays))
 		"die":
 			var at := world(Vector2(d["cell"]) + Vector2(0.5, 0.5), 0.2)
 			if e.drawing() and e.trail.size() > 1:
@@ -349,9 +360,8 @@ func _on_event(kind: String, d: Dictionary) -> void:
 			for i in 8:
 				var p := Vector3(randf_range(-5.0, 5.0), randf_range(1.2, 2.4), randf_range(-3.5, 3.5))
 				_fx.later(0.15 + i * 0.22, func():
-					_fx.burst(p, [GOLD, Color(1.0, 0.95, 0.8), Color(1.0, 0.55, 0.3)][i % 3], 40, 2.2, 1.1, 0.1, 1.0, -2.5, 0.0, "glow")
-					_fx.star(p, 0.3, 1.6, GOLD, 0.6, 2.5))
-			_fx.ring(Vector3(0, 0.5, 0), 0.5, 9.0, GOLD, 1.6, 2.5, 0.25)
+					_fx.burst(p, [GOLD, Color(1.0, 0.95, 0.8), Color(1.0, 0.55, 0.3)][i % 3], 30, 2.2, 1.1, 0.05, 1.0, -2.5, 0.0, "glow"))
+			_fx.ring(Vector3(0, 0.5, 0), 0.5, 9.0, GOLD, 1.6, 0.6, 0.12)
 
 
 func _death_burst(at: Vector3) -> void:
@@ -378,8 +388,8 @@ func _celebrate(e: InkEngine, d: Dictionary, delays: PackedFloat32Array) -> void
 	var centre := world(mid, 0.35)
 	var rw := reach * CELL
 	# a flash where the line closed, a ring of light spreading over the land
-	_fx.ring(centre, 0.2, maxf(0.8, rw * 1.1), col, 1.1, 1.5, 0.1)
-	_fx.star(world(Vector2(e.pos) + Vector2(0.5, 0.5), 0.35), 0.2, 1.4, col, 0.5, 3.0)
+	_fx.ring(centre, 0.2, maxf(0.8, rw * 1.1), col, 1.1, 0.45, 0.06)
+	_fx.star(world(Vector2(e.pos) + Vector2(0.5, 0.5), 0.35), 0.2, 0.9, col, 0.4, 1.4)
 	# sparkles as the wave passes
 	var rng := RandomNumberGenerator.new()
 	rng.seed = cells.size() * 31 + e.stage
@@ -391,13 +401,12 @@ func _celebrate(e: InkEngine, d: Dictionary, delays: PackedFloat32Array) -> void
 			_fx.burst(p, col, 8, 1.4, 0.8, 0.045, 1.0, -1.5, 1.0, "glow"))
 	if big:
 		# a grand claim: a second ring, a column of flares rising, fireworks over the land, a harder punch
-		_fx.later(0.35, func(): _fx.ring(centre, 0.3, rw * 1.2 + 0.6, Color(1.0, 0.85, 0.55), 1.3, 1.4, 0.14))
-		_fx.star(centre + Vector3(0, 0.4, 0), 0.4, 3.2, col, 0.9, 3.0, 1.5)
+		_fx.later(0.35, func(): _fx.ring(centre, 0.3, rw * 1.2 + 0.6, Color(1.0, 0.85, 0.55), 1.3, 0.5, 0.08))
+		_fx.star(centre + Vector3(0, 0.4, 0), 0.3, 1.5, col, 0.7, 1.2, 1.5)
 		for i in 5:
 			var p := centre + Vector3(rng.randf_range(-rw, rw) * 0.6, rng.randf_range(1.2, 2.2), rng.randf_range(-rw, rw) * 0.5)
 			_fx.later(0.25 + i * 0.18, func():
-				_fx.burst(p, [col, Color(1.0, 0.95, 0.8), Color(1.0, 0.6, 0.35)][i % 3], 36, 2.0, 1.0, 0.09, 1.0, -2.5, 0.0, "glow")
-				_fx.star(p, 0.2, 1.2, col, 0.5, 2.0))
+				_fx.burst(p, [col, Color(1.0, 0.85, 0.6), Color(1.0, 0.6, 0.35)][i % 3], 26, 2.0, 1.0, 0.045, 1.0, -2.5, 0.0, "glow"))
 	_punch = 1.0 if big else clampf(0.35 + pct * 0.06, 0.35, 0.8)
 	_punch_at = world(mid)
 	_punch_tilt = (0.025 if mid.x < E.W * 0.5 else -0.025) * _punch
@@ -416,7 +425,7 @@ func _process(delta: float) -> void:
 	var mp := world(Vector2(e.pos) + Vector2(0.5, 0.5), land_y(e.pos, e) + 0.02)
 	_marker.position = _marker.position.lerp(mp, minf(1.0, delta * 30.0))
 	_marker.visible = not (e.phase == E.Phase.DYING and fmod(_time, 0.2) < 0.1) and _done < 0.0
-	(_marker.find_child("spin", true, false) as Node3D).rotation.y += delta * (22.0 if drawing else 7.0)
+	_marker.rotation = Vector3(0, sin(_time * 1.7) * 0.12, sin(_time * 11.0) * 0.05 if drawing else 0.0)       # the hand that writes
 	var pen_down := drawing or game.pen or e.draw_fast or e.draw_slow
 	var slow := (drawing and e.trail_slow) or (not drawing and e.draw_slow and not e.draw_fast)
 	var pc := SILVER if slow else GOLD
@@ -463,47 +472,37 @@ func _process(delta: float) -> void:
 	_light(e)
 
 
-## Tells every material the time, the storms and the lamps that are about.
+## Tells the map and the ink the time, and puts the lights where something burns.
 func _light(e: InkEngine) -> void:
-	var at := PackedVector4Array()
-	var cols := PackedVector3Array()
-	var tone := func(c: Color) -> Vector3:
-		var l := c.srgb_to_linear()
-		return Vector3(l.r, l.g, l.b)
-	if _marker.visible:
-		var p := _marker.position
-		at.append(Vector4(p.x, p.y + 0.22, p.z, 0.55 if e.drawing() else 0.28))
-		cols.append(tone.call(SILVER if e.drawing() and e.trail_slow else GOLD))
-	else:
-		at.append(Vector4.ZERO)
-		cols.append(Vector3.ZERO)
+	_map.tick(e.time, _time)
+	_map.material.set_shader_parameter("now", e.time)
+	_ink.set_shader_parameter("now", _time)
+	_storm_mat.set_shader_parameter("now", _time)
+	var warm := GOLD if not (e.drawing() and e.trail_slow) else SILVER
+	_lamp(0, _marker.position + Vector3(0, 0.30, 0.05), warm, (1.8 if e.drawing() else 0.8) if _marker.visible else 0.0, 2.0)
+	var mid := _trail_pts.size() / 2
+	_lamp(1, _trail_pts[mid] + Vector3(0, 0.3, 0) if _trail_pts.size() > 6 else Vector3.ZERO, warm, 1.2 if _trail_pts.size() > 6 and e.drawing() else 0.0, 2.0)
 	if _fuse.visible:
-		at.append(Vector4(_fuse.position.x, 0.2, _fuse.position.z, 0.5 + 0.3 * randf()))
-		cols.append(Vector3(1.0, 0.35, 0.06))
-	elif _trail_pts.size() > 6 and (e.drawing() or not _break.is_empty()):
-		var p := _trail_pts[_trail_pts.size() / 2]
-		at.append(Vector4(p.x, 0.25, p.z, 0.35))
-		cols.append(tone.call(SILVER if _trail_slow else GOLD))
-	for i in _sparks.size():
-		if _sparks[i].visible and at.size() < 6:
-			var p := _sparks[i].position
-			at.append(Vector4(p.x, p.y + 0.1, p.z, 0.16))
-			cols.append(Vector3(1.0, 0.25, 0.04))
-	at.resize(6)
-	cols.resize(6)
+		_lamp(2, _fuse.position + Vector3(0, 0.2, 0), Color(1.0, 0.45, 0.12), 1.6 + randf(), 1.8)
+	else:
+		var on := not _sparks.is_empty() and _sparks[0].visible
+		_lamp(2, _sparks[0].position + Vector3(0, 0.15, 0) if on else Vector3.ZERO, Color(1.0, 0.40, 0.12), 0.8 if on else 0.0, 1.2)
 	var st := PackedVector4Array()
-	for s in e.storms:
-		var p := world(s["pos"])
-		st.append(Vector4(p.x, p.z, _storm_power * (1.0 + 0.15 * sin(_time * 9.0)), 0))
-	st.resize(2)
-	for m in _all():
-		m.set_shader_parameter("now", e.time)
-		m.set_shader_parameter("lamps", at)
-		m.set_shader_parameter("lamp_cols", cols)
-		m.set_shader_parameter("storms", st)
-	_drum.visible = _done > 0.5
-	_hall.set_shader_parameter("close", smoothstep(0.6, 2.2, _done))
-	_city.material.set_shader_parameter("close", smoothstep(0.6, 2.2, _done))
+	for i in 2:
+		var there := i < e.storms.size() and _storm_power > 0.01
+		var p := world(e.storms[i]["pos"], 0.55) if there else Vector3.ZERO
+		_lamp(3 + i, p, VIOLET, (2.6 + 0.5 * sin(_time * 9.0 + i)) * _storm_power if there else 0.0, 3.4)
+		st.append(Vector4(p.x, p.z, _storm_power if there else 0.0, 0))
+	_ink.set_shader_parameter("storms", st)
+
+
+func _lamp(i: int, at: Vector3, col: Color, energy: float, reach: float) -> void:
+	var l := _lights[i]
+	l.visible = energy > 0.0
+	l.position = at
+	l.light_color = col
+	l.light_energy = energy
+	l.omni_range = reach
 
 
 func _polyline(e: InkEngine) -> void:
@@ -720,20 +719,20 @@ func _draw_storms(e: InkEngine) -> void:
 	_bolts.surface_end()
 
 
-## Enough is claimed: the storm goes out and what is left of the ink gives up the rest of the city.
+## Enough is claimed: the storm goes out and what is left of the ink gives up the rest of the map.
 func _finish(e: InkEngine) -> void:
 	_done = 0.0
+	_map.prepare(_seed(e.stage + 1), LANDS[(e.stage + 1) % LANDS.size()])
 	var from := Vector2(e.pos)
 	for st in e.storms:
 		from = st["pos"]
-	_city.grow(e, [] as Array[Vector2i], false, Callable(), true, from)
+	_map.grow(e, [] as Array[Vector2i], false, Callable(), true, from)
 	for st in e.storms:
 		var p := world(st["pos"], 0.3)
-		var sc: Vector3 = _land["storm"]
-		var col := Color(sc.x, sc.y, sc.z).linear_to_srgb()
-		_fx.star(p, 0.4, 5.0, col, 0.9, 4.0, 1.5)
-		_fx.ring(p, 0.3, 7.0, col, 1.4, 3.0, 0.2)
-		_fx.burst(p, col, 80, 6.0, 1.1, 0.12, 1.0, -2.0, 1.0, "glow")
+		var col := VIOLET
+		_fx.star(p, 0.4, 2.6, col, 0.7, 1.8, 1.5)
+		_fx.ring(p, 0.3, 4.0, col, 1.2, 0.8, 0.12)
+		_fx.burst(p, col, 60, 5.0, 1.1, 0.06, 1.0, -2.0, 1.0, "glow")
 
 
 ## A gentle camera: the whole board in view, leaning a little towards the pen, swaying slowly, punching in and
@@ -755,12 +754,26 @@ func _place_camera(delta: float) -> void:
 	var j := Vector3(sin(_time * 50.0), 0, cos(_time * 43.0)) * _shake * _shake * (0.3 if Settings.camera_shake else 0.0)
 	var eye := target + dir * dist + j
 	var look := target + j
-	if _done >= 0.0:                                                   # down among the towers, round the middle of the city
+	if _done >= 0.0:                                                   # down among the hills, round the middle of the map
 		var k := smoothstep(0.7, 3.4, _done)
 		var a := 0.95 - _done * 0.16
 		var low := Vector3(sin(a) * 4.9, lerpf(2.3, 0.95, smoothstep(2.0, 6.0, _done)), cos(a) * 4.4)
 		eye = eye.lerp(low, k)
 		look = look.lerp(Vector3(0, 0.25, -0.3), k)
+	_warming = maxi(0, _warming - 1)
+	var sharp := (_done > 1.2 or _warming > 0) and not Look.compat()
+	_lens.dof_blur_far_enabled = sharp
+	_lens.dof_blur_near_enabled = sharp
+	if sharp:
+		var d := eye.distance_to(look)
+		_lens.dof_blur_far_distance = d + 1.5
+		_lens.dof_blur_far_transition = 6.0
+		_lens.dof_blur_near_distance = d - 2.2
+		_lens.dof_blur_near_transition = 2.0
 	camera.fov = lerpf(36.0, 46.0, smoothstep(0.7, 3.4, _done))
 	camera.position = eye
 	camera.look_at(look, Vector3.UP)
+
+
+static func _seed(stage: int) -> int:
+	return 7 + stage * 13
