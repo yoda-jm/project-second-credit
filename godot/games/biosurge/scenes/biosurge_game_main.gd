@@ -1,6 +1,7 @@
 extends Node
-## Game 34 main scene: the living caverns in 3D, the HUD, sound and the pause menu. "--demo" (user argument) lets the
-## autopilot fly, which is what the captures record; any key takes over. "--level=N" starts at a level.
+## Game 34 main scene: the hive in 3D, the HUD, sound and the pause menu. "--demo" (user argument) lets the
+## autopilot fly, which is what the captures record; any key takes over. "--level=N" starts at a level, "--boss" just before
+## its master.
 
 @onready var game: BioGame = $Game
 
@@ -13,6 +14,7 @@ func _ready() -> void:
 	for a in args:
 		if a.begins_with("--level="):
 			at = int(a.substr(8)) - 1
+	game.at_boss = args.has("--boss")
 	game.start(at)
 	var pause := PauseMenu.new()
 	add_child(pause)

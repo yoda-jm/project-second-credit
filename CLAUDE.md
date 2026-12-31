@@ -126,8 +126,10 @@ decisions below are settled unless the owner reopens them.
    want realism here): an arena of black glass over a city by night; crystal, splinters, metal and floor share one map of the bricks and the
    ball's light goes through them (`shaders/arena.gdshaderinc`), `prism_look.gd`, `prism_city.gd`, `prism_chips.gd`,
    `tools/blender/prism_arena.py` (`prism_models.py` only stays for its helpers). `--level=N`, `--last=N` leaves N bricks.
-16. Game 14, **Inkstorm** (Qix-like, `godot/games/inkstorm/`): claim 75% of the map; land rises as a painted relief
-   (`shaders/ink_board.gdshader`), one storm then two, sparks and the fuse, slow lines score double; `--stage=N`.
+16. Game 14, **Inkstorm** (Qix-like, `godot/games/inkstorm/`): claim 75% of the map; one storm then two, sparks and
+   the fuse, slow lines score double. Vintage photographic look (the owner did not want neon here): a cartographer's table; an old map in relief
+   rises from black ink (`view3d/ink_land.gd`, a tile per cell, raised in `shaders/land.gdshader`; a new claim is worked out on a thread) with carved
+   pieces set on it, `ink_photo.gd`, `tools/blender/inkstorm_table.py`, `tools/art_inkstorm_textures.py`; the camera ends among the hills. `--stage=N`, `--last` starts with most of the map claimed.
 17. Game 15, **Mossfolk** (Lemmings-like, `godot/games/mossfolk/`): pixel terrain, eight skills, five levels in
    `levels/*.moss` (our text format, each with a recorded solution the demo plays and a test checks); `--level=N`.
    Open item: an importer for the player's original level files (it needs their graphics sets, read locally).
@@ -169,7 +171,9 @@ decisions below are settled unless the owner reopens them.
    F2 or `--versus` for two players; the beach diorama (`view3d/spike_beach.gd`) cycles noon, sunset and night.
 28. Game 25, **Nova Wardens** (Space Invaders-like, `godot/games/novawardens/`): the classic rules in the arcade's
    224 x 256 pixel space (ripple march, bombs, the mothership's 23rd shot, pixel shields shown as voxels); an
-   autopilot that leads its targets; the night coast (`view3d/nova_backdrop.gd`) with `alarm()` as the fleet descends.
+   autopilot that leads its targets; neon and metal look, close to Prism Breaker's: a tray of black glass over a night city (`view3d/nova_arena.gd`,
+   `nova_fleet.gd`, `nova_look.gd`, `tools/blender/nova_fleet.py`), red as the fleet descends; the last shot of a wave is seen in slow motion from
+   close by (the game plays a copy of the rules ahead). `--last=N` leaves N invaders.
 29. Game 26, **Lantern Links** (mini-golf, after Mini-Putt and Zany Golf, `godot/games/lanternlinks/`): nine holes in
    `courses/lantern_garden.links` (our text format: cells, heights, ramps, bumps, gadgets; spec in
    `docs/games/lanternlinks.md`), arcade 2.5D ball physics (`engine/links_physics.gd`), windmill, loop, jump, pipes,
@@ -206,10 +210,11 @@ decisions below are settled unless the owner reopens them.
    them to bits, conjures rainbow ladders (up where there is none), picks flowers, collects E X T R A; six levels in `levels/garden.bloom` (made
    and checked by `tools/bloomwand_levels.py`), a backdrop per level (`view3d/bloom_backdrop.gd`), 1-2 players (F2), the
    autopilot plans on a graph of walks, drops, ladders and magic ladders (`demo/bloom_bot.gd`). `--level=N`, `--players=2`.
-37. Game 34, **Biosurge** (Xenon 2-like, `godot/games/biosurge/`): a vertical shooter through living caverns (wall profiles
-   and islands generated per level, drawn by `view3d/bio_world.gd`), enemy waves, wall turrets, worms, pods, a boss per
+37. Game 34, **Biosurge** (Xenon 2-like, `godot/games/biosurge/`): a vertical shooter through a neon hive of machines (wall
+   profiles and islands generated per level, drawn as columns by `view3d/bio_hive.gd`; metal and light in `bio_look.gd`,
+   `tools/blender/biosurge_machines.py`), enemy waves, wall turrets, worms, pods, a boss per
    level, credits and the trader's shop between levels (gun levels, side pods, rear gun, homing, laser, drone); the
-   autopilot dodges by predicting shots half a second ahead (`demo/bio_bot.gd`). `--level=N`.
+   autopilot dodges by predicting shots half a second ahead (`demo/bio_bot.gd`). `--level=N`, `--boss` starts at the boss, which ends on a close-up.
 38. Game 35, **Four Torches** (Gauntlet-like, `godot/games/fourtorches/`): a co-op dungeon crawl for 1-4 heroes (knight,
    shieldmaiden, mage, ranger; any seat the CPU, F2-F4), five authored crypts in `levels/crypts.torch` (our format, legend
    in the file) then generated dungeons; hordes from generators, monsters and generators ranked 1-3 (a hit takes a rank
@@ -230,5 +235,5 @@ decisions below are settled unless the owner reopens them.
    The web build (`tools/build-web.sh`, `play/` on the site) downloads the games of `tools/web-games.txt` the same way;
    check new ones with `tools/test-web.sh <id>` before adding them. `--library-preview` fakes a channel for captures.
 42. **Photographic look** ([docs/photoreal.md](docs/photoreal.md)): Glimmerdeep, Bastion Coast, Brassflow, Crate Keeper, Relic Run, Lantern Links,
-   Tinplate Turbo, Whisker Alley, Frostpeak Games, Marble Drift, Nightbite, Slipfloe and Ingot Run are rebuilt with CC0 scans, baked wear masks and a shared material (`core/art/photo.gd`), with a close-up
+   Tinplate Turbo, Whisker Alley, Frostpeak Games, Marble Drift, Nightbite, Slipfloe, Ingot Run and Inkstorm are rebuilt with CC0 scans, baked wear masks and a shared material (`core/art/photo.gd`), with a close-up
    camera at the end of a level. Read that page before giving another game the look. Weakest so far: people and plants.

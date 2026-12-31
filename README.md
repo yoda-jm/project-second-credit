@@ -42,7 +42,7 @@ Games 1 to 8 are the ladder that built the stack; games 9 onwards follow the cat
 | 11 | Sokoban (1982): **Crate Keeper** | Puzzle solver for our levels, undo/redo, the standard .xsb format |
 | 12 | Pac-Man (1980): **Nightbite** | Maze chase with four spirit temperaments, on a real neon sign: glass tubes on a brick wall, bulbs that go out as they are eaten |
 | 13 | Arkanoid (1986): **Prism Breaker** | Ball physics, capsules, crystal and light over a city by night; LBreakout2 level sets |
-| 14 | Qix (1981): **Inkstorm** | Territory claiming with flood fill, a relief shader rising as land is claimed |
+| 14 | Qix (1981): **Inkstorm** | Territory claiming with flood fill, an old map in relief that rises from black ink as it is claimed |
 | 15 | Lemmings (1991): **Mossfolk** | Destructible pixel terrain as 3D rock, eight skills, recorded solutions |
 | 16 | Frogger (1981): **Hopline** | Lanes as functions of time (the autopilot plans through time), times of day |
 | 17 | Pengo (1982): **Slipfloe** | Sliding and shattering blocks of clear ice followed ray by ray, generated mazes, a furry otter |
@@ -53,7 +53,7 @@ Games 1 to 8 are the ladder that built the stack; games 9 onwards follow the cat
 | 22 | Q*bert (1982): **Tumbletop** | A pyramid of cubes to recolour under four rules, bouncing balls, a chasing serpent, cloud-discs, a sky per level |
 | 23 | Pang (1989): **Pop Voyage** | A harpoon wire against bouncing, splitting balloons, blocks and items, eight landmark dioramas from a lighthouse to the aurora |
 | 24 | Blobby Volley (2000): **Jelly Spike** | Jelly-blob beach volleyball, a CPU that reads the ball, two players on one keyboard, a beach from noon to a moonlit luau |
-| 25 | Space Invaders (1978): **Nova Wardens** | The marching fleet (a ripple that quickens), eroding voxel shields, the mothership, a night coast whose alarm rises as the fleet descends |
+| 25 | Space Invaders (1978): **Nova Wardens** | The marching fleet (a ripple that quickens), eroding voxel shields, the mothership, a black glass arena over a neon city that reddens as the fleet descends, the last shot in slow motion |
 | 26 | Mini-Putt (1987), Zany Golf (1988): **Lantern Links** | Nine holes of mini-golf in a lantern garden from golden hour into the night: a windmill, a loop, a jump, glass pipes, bumpers; 1-4 players with CPU seats |
 | 27 | Marble Madness (1984): **Marble Drift** | A glass marble racing the clock down six courses: inlaid wooden slopes, drops that shatter it, glass and cork floors, acid, a steelie and hoppers, a real place round each course |
 | 28 | Bomb Jack (1984): **Fuseflight** | Leap and glide over five festival stages at night collecting fireworks, the lit fuse in order for double, walkers that take wing, the power star |
@@ -62,7 +62,7 @@ Games 1 to 8 are the ladder that built the stack; games 9 onwards follow the cat
 | 31 | Super Sprint (1986): **Tinplate Turbo** | Tin toy cars drifting round six tabletop tracks, a bridge, ramps, oil, wrenches for upgrades, a championship for 1-2 players |
 | 32 | Dig Dug (1982): **Tunnel Pop** | Dig a garden's earth in four layers and pump the burrow creatures till they pop, drop rocks on them, the vegetable bonus, eyes drifting through the earth |
 | 33 | Rod Land (1990): **Bloomwand** | A fairy's wand catches creatures and slams them to bits; rainbow ladders, flowers, E X T R A letters, six storybook levels, two players |
-| 34 | Xenon 2 (1989): **Biosurge** | A vertical shooter through living caverns: waves, wall turrets, worms, a boss per level, a trader's shop of weapons between levels |
+| 34 | Xenon 2 (1989): **Biosurge** | A vertical shooter through a neon hive of machines: waves, wall turrets, worms, a boss per level, a trader's shop of weapons between levels |
 | 35 | Gauntlet (1985): **Four Torches** | A dungeon crawl for one to four heroes, any of them CPU: five hand-built crypts, hordes from ranked generators, keys and doors, crumbling walls, food against the draining health (don't shoot it), potions |
 
 Each remake will get its own original name. The names above only refer to the inspiration.

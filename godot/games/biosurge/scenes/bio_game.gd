@@ -24,6 +24,8 @@ var mode_t := 0.0
 var _acc := 0.0
 var _bot: BioBot
 var _games := 0
+var _enough := false        ## a key was pressed: on to the shop
+var at_boss := false        ## "--boss": the first level starts just before its master, already weakened (captures)
 
 
 func start(at := 0) -> void:
@@ -35,6 +37,13 @@ func start(at := 0) -> void:
 
 func _load(carry: Dictionary) -> void:
 	engine = BioEngine.new(level, carry, _games * 7 + 3)
+	if at_boss:
+		at_boss = false
+		engine.scroll = engine.length - B.SCREEN - 4.0
+		engine.ship["pos"].y = engine.scroll + 3.0
+		engine.waves.clear()
+		engine.loadout.merge({"gun": 5, "side": true, "homing": true, "drone": true}, true)
+	_enough = false
 	_bot = BioBot.new()
 	mode = Mode.FLY
 	mode_t = 0.0
@@ -50,7 +59,7 @@ func _process(delta: float) -> void:
 			if engine.phase == B.Phase.OVER and engine.phase_t <= 0.0:
 				_end()
 				return
-			if engine.phase == B.Phase.CLEARED and engine.phase_t <= 0.0:
+			if engine.phase == B.Phase.CLEARED and engine.phase_t <= (0.0 if _enough else 4.0 - BioView3D.FINALE):
 				if level >= 4:
 					won = true
 					_end()
@@ -123,6 +132,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		return
 	match mode:
+		Mode.FLY:
+			if engine.phase == B.Phase.CLEARED and engine.phase_t < 2.0 and event.is_action_pressed("ui_accept"):
+				_enough = true
 		Mode.SHOP:
 			if event.is_action_pressed("ui_up"):
 				cursor = posmod(cursor - 1, B.SHOP.size() + 1)

@@ -152,10 +152,13 @@ Second Credit stands on the work of many people. Everything below is free and op
 
 ## Game 14 (Inkstorm, working title)
 
-- Inspired by *Qix* (Taito, 1981). None of its code, graphics, sounds or music are in this repo: the painted map,
-  the ink storm, the sparks and the sounds are original.
-- The marker, sparks, map props, frame and inkwell are built by `tools/blender/inkstorm_models.py`; the relief is a
-  shader (`godot/games/inkstorm/shaders/ink_board.gdshader`); sound effects and both music loops are synthesised by
+- Inspired by *Qix* (Taito, 1981). None of its code, graphics, sounds or music are in this repo: the maps
+  and their pieces, the storm, the sparks and the sounds are original.
+- The table, the frame, the instruments, the pen and the carved pieces are built by `tools/blender/inkstorm_table.py`; the maps, the ink
+  and the storm are shaders (`godot/games/inkstorm/shaders/`); the compass card and the wind rose are drawn by `tools/art_inkstorm_textures.py`.
+- Scans, all CC0 1.0: ambientCG Metal007, Metal009, Paper001, Scratches003 and 005, Fingerprints002, Smear002; Poly Haven `dark_wood` and
+  the `artist_workshop` HDRI (`godot/games/inkstorm/art/textures/README.md`).
+- Sound effects and both music loops are synthesised by
   `tools/audio/inkstorm_sfx.py` and `inkstorm_music.py`.
 
 ## Game 15 (Mossfolk, working title)
@@ -249,9 +252,8 @@ Second Credit stands on the work of many people. Everything below is free and op
 ## Game 25 (Nova Wardens, working title)
 
 - Inspired by *Space Invaders* (Taito, 1978). None of its code, graphics or sounds are in this repo: the three aliens,
-  the cannon, the mothership, the night coast and the march beat are our own designs.
-- Models by `tools/blender/novawardens_models.py`, the night coast by `tools/blender/novawardens_city.py` (with shaders
-  in `godot/games/novawardens/shaders/`); sound effects and music by `tools/audio/novawardens_sfx.py` and
+  the cannon, the mothership, the arena and the march beat are our own designs.
+- Models by `tools/blender/nova_fleet.py`; the glass, the light and the city are shaders (`godot/games/novawardens/shaders/`); sound effects and music by `tools/audio/novawardens_sfx.py` and
   `novawardens_music.py`.
 
 ## Game 26 (Lantern Links, working title)
@@ -331,9 +333,9 @@ Second Credit stands on the work of many people. Everything below is free and op
 ## Game 34 (Biosurge, working title)
 
 - Inspired by *Xenon 2: Megablast* (The Bitmap Brothers, 1989). None of its code, graphics, sounds, music or levels
-  are in this repo: the ship, the creatures, the bosses, the caverns (generated) and the music are our own.
-- Models and the cavern kit by `tools/blender/biosurge_models.py` and `biosurge_world.py`; the caverns written as
-  shaders and code (`godot/games/biosurge/view3d/bio_world.gd`, `shaders/`); sound effects and music by
+  are in this repo: the ship, the machines, the bosses, the hive (generated) and the music are our own.
+- Models by `tools/blender/biosurge_machines.py`; the hive, the metal and the light written as shaders and code
+  (`godot/games/biosurge/view3d/bio_hive.gd`, `bio_look.gd`, `shaders/`); sound effects and music by
   `tools/audio/biosurge_sfx.py` and `biosurge_music.py`.
 
 ## Game 35 (Four Torches, working title)

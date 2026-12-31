@@ -54,6 +54,7 @@ var _interior := 0
 var _next_spark := 0.0
 var _dist := {}           ## edge cell -> steps to the marker (for the sparks), refreshed often
 var _dist_t := 0.0
+var _edges := PackedByteArray()  ## is_edge() remembered per cell (0: not known, 1: no, 2: yes); the line changes none, new land does
 var _next_life := 50000
 
 
@@ -64,6 +65,7 @@ func _init(stage_ := 0, seed_ := 1, lives_ := 3, score_ := 0) -> void:
 	score = score_
 	_next_life = (score / 50000 + 1) * 50000
 	grid.resize(W * H)
+	_edges.resize(W * H)
 	claim_time.resize(W * H)
 	claim_time.fill(-1.0)
 	for y in H:
@@ -90,6 +92,8 @@ func at(c: Vector2i) -> int:
 
 
 func _put(c: Vector2i, v: int) -> void:
+	if v == CLAIMED:
+		_edges.fill(0)
 	grid[c.y * W + c.x] = v
 
 
@@ -97,12 +101,16 @@ func _put(c: Vector2i, v: int) -> void:
 func is_edge(c: Vector2i) -> bool:
 	if at(c) != CLAIMED:
 		return false
-	for dy in range(-1, 2):
-		for dx in range(-1, 2):
-			var v := at(c + Vector2i(dx, dy))
-			if v == FREE or v == TRAIL:
-				return true
-	return false
+	var i := c.y * W + c.x
+	if _edges[i] == 0:
+		_edges[i] = 1
+		for dy in range(-1, 2):
+			for dx in range(-1, 2):
+				var v := at(c + Vector2i(dx, dy))
+				if v == FREE or v == TRAIL:
+					_edges[i] = 2
+					return true
+	return _edges[i] == 2
 
 
 func drawing() -> bool:
@@ -245,28 +253,48 @@ func _close() -> void:
 		var sc := Vector2i(st["pos"].floor())
 		if at(sc) != FREE:
 			st["pos"] = Vector2(_nearest_free(sc)) + Vector2(0.5, 0.5)
-	var seen := PackedByteArray()
-	seen.resize(W * H)
-	var regions: Array = []
-	for y in range(1, H - 1):
-		for x in range(1, W - 1):
-			if grid[y * W + x] == FREE and seen[y * W + x] == 0:
-				regions.append(_flood(Vector2i(x, y), seen))
+	# the open cells, as runs along the rows, joined where they touch: which hang together with a storm, and which do not?
+	var first := PackedInt32Array()
+	var past := PackedInt32Array()
+	var root := PackedInt32Array()
+	var above := 0                                      # the runs of the row above start here
+	var row := -1
+	var row_at := 0
+	var i := grid.find(FREE)
+	while i >= 0:
+		var end := grid.find(CLAIMED, i)                # there always is one: the rim
+		var y := i / W
+		if y != row:
+			above = row_at if y == row + 1 else first.size()
+			row_at = first.size()
+			row = y
+		var me := first.size()
+		first.append(i)
+		past.append(end)
+		root.append(me)
+		for k in range(above, row_at):
+			if first[k] + W < end and past[k] + W > i:
+				var a := _root(root, k)
+				var b := _root(root, me)
+				root[maxi(a, b)] = mini(a, b)
+		i = grid.find(FREE, end)
 	var storm_regions := {}
+	for s in storms:
+		var c := Vector2i(s["pos"].floor())
+		var ci := c.y * W + c.x
+		for k in first.size():
+			if ci >= first[k] and ci < past[k] and c.x >= 0 and c.x < W:
+				storm_regions[_root(root, k)] = true
 	var claimed_cells: Array[Vector2i] = []
-	for ri in regions.size():
-		var r: Dictionary = regions[ri]
-		var has := false
-		for s in storms:
-			if r["set"].has(Vector2i(s["pos"].floor())):
-				has = true
-				storm_regions[ri] = true
-		if not has:
-			for c in r["cells"]:
-				_put(c, CLAIMED)
-				claim_time[c.y * W + c.x] = t0
-				claimed_cells.append(c)
-			cells += r["cells"].size()
+	for k in first.size():
+		if storm_regions.has(_root(root, k)):
+			continue
+		var y := first[k] / W
+		for c in range(first[k], past[k]):
+			grid[c] = CLAIMED
+			claim_time[c] = t0
+			claimed_cells.append(Vector2i(c - y * W, y))
+	cells += claimed_cells.size()
 	var mult := 2 if trail_slow else 1
 	score += cells * mult
 	trail.clear()
@@ -296,30 +324,15 @@ func _close() -> void:
 		event.emit("cleared", {"percent": claimed})
 
 
-func _flood(start: Vector2i, seen: PackedByteArray) -> Dictionary:
-	var cells: Array[Vector2i] = [start]
-	var set := {start: true}
-	seen[start.y * W + start.x] = 1
-	var head := 0
-	while head < cells.size():
-		var c := cells[head]
-		head += 1
-		for d in DIRS:
-			var n: Vector2i = c + d
-			if grid[n.y * W + n.x] == FREE and seen[n.y * W + n.x] == 0:
-				seen[n.y * W + n.x] = 1
-				cells.append(n)
-				set[n] = true
-	return {"cells": cells, "set": set}
+static func _root(of: PackedInt32Array, k: int) -> int:
+	while of[k] != k:
+		k = of[k]
+	return k
 
 
 func _count() -> void:
-	var n := 0
-	for y in range(1, H - 1):
-		for x in range(1, W - 1):
-			if grid[y * W + x] == CLAIMED:
-				n += 1
-	claimed = float(n) / _interior
+	claimed = float(grid.count(CLAIMED) - (W * H - _interior)) / _interior
+	_edges.fill(0)
 
 
 func _nearest_edge(from: Vector2i) -> Vector2i:

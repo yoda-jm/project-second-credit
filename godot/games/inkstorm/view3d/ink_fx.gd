@@ -30,12 +30,8 @@ func _ready() -> void:
 	_mm.instance_count = MAX_SHARDS
 	_mm.visible_instance_count = 0
 	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.vertex_color_use_as_albedo = true
-	mat.metallic = 1.0
-	mat.roughness = 0.18
-	mat.emission_enabled = true
-	mat.emission = Color(1.0, 0.75, 0.35)
-	mat.emission_energy_multiplier = 1.4
 	pm.material = mat
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = _mm
