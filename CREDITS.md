@@ -342,7 +342,8 @@ Second Credit stands on the work of many people. Everything below is free and op
 
 - Inspired by *Gauntlet* (Atari Games, 1985). None of its code, graphics, sounds, music, characters or mazes are in
   this repo: the four heroes, the monsters, the dungeons (generated) and the music are our own.
-- Models by `tools/blender/fourtorches_models.py`; floors and walls from the shared CC0 textures; sound effects and
+- Models by `tools/blender/fourtorches_models.py`, the stones of the walls and floors by `fourtorches_stone.py`; their surfaces
+  are CC0 scans from Poly Haven and ambientCG, listed in `godot/games/fourtorches/art/textures/README.md`. Sound effects and
   music by `tools/audio/fourtorches_sfx.py` and `fourtorches_music.py`.
 
 ## Textures and fonts

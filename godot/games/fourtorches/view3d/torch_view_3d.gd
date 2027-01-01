@@ -7,7 +7,6 @@ extends Node3D
 
 const T = preload("res://games/fourtorches/engine/torch_engine.gd")
 const M := "res://games/fourtorches/art/models/"
-const WALL_H := 1.5
 const TEAM := [Color(0.9, 0.2, 0.15), Color(0.2, 0.45, 0.95), Color(0.95, 0.8, 0.2), Color(0.25, 0.8, 0.3)]
 const GEN_MODEL := {"bones": "gen_bones", "hut": "gen_hut", "brazier": "gen_brazier"}
 const SHOT_MODEL := {"knight": "throw_axe", "shieldmaiden": "throw_sword", "mage": "fireball", "ranger": "arrow", "imp_fire": "imp_fire", "arrow": "arrow"}
@@ -37,28 +36,22 @@ var _cam_look := Vector3.ZERO
 
 
 func _ready() -> void:
-	_env = Environment.new()
+	_env = Photo.environment(TorchPhoto.T + "cellar.hdr", 1.0, 0.9 if Look.compat() else 0.34)
 	_env.background_mode = Environment.BG_COLOR
-	_env.background_color = Color(0.01, 0.01, 0.015)
-	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_env.ambient_light_color = Color(0.5, 0.45, 0.45)
-	_env.ambient_light_energy = 0.85
-	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	_env.background_color = Color(0.004, 0.004, 0.006)
 	_env.glow_enabled = true
-	_env.glow_intensity = 0.9
-	_env.glow_hdr_threshold = 0.9
-	_env.ssao_enabled = true
-	_env.fog_enabled = true
-	_env.fog_light_color = Color(0.1, 0.08, 0.07)
-	_env.fog_density = 0.02
+	_env.glow_intensity = 0.35
+	_env.glow_bloom = 0.0
+	_env.glow_hdr_threshold = 1.3
 	_env.adjustment_enabled = true
-	_env.adjustment_saturation = 1.1
+	_env.adjustment_saturation = 1.12
+	_env.adjustment_contrast = 1.06
 	_we = WorldEnvironment.new()
 	_we.environment = _env
 	add_child(_we)
 	_moon = DirectionalLight3D.new()
 	_moon.rotation_degrees = Vector3(-60, -30, 0)
-	_moon.light_color = Color(0.55, 0.6, 0.85)
+	_moon.light_color = Color(0.5, 0.62, 1.0)
 	_moon.light_energy = 0.55
 	_moon.shadow_enabled = true
 	add_child(_moon)
@@ -75,7 +68,11 @@ func _ready() -> void:
 		l.light_color = Color(1.0, 0.65, 0.3)
 		l.light_energy = 0.0
 		l.omni_range = 5.5
-		l.shadow_enabled = i < 3
+		l.shadow_enabled = false                # given to the four that matter (_place_lights)
+		if not Look.compat():                  # the browser's renderer only knows cubes
+			l.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID
+		l.shadow_blur = 1.5
+		l.light_size = 0.05
 		add_child(l)
 		_lights.append(l)
 	game.level_started.connect(_on_level)
@@ -86,7 +83,7 @@ func _ready() -> void:
 func _scene(name: String) -> Node3D:
 	var path := M + name + ".glb"
 	if ResourceLoader.exists(path):
-		return (load(path) as PackedScene).instantiate()
+		return TorchPhoto.dress((load(path) as PackedScene).instantiate())
 	return null
 
 
@@ -151,7 +148,7 @@ func _on_level(e: TorchEngine) -> void:
 		tm.inner_radius = 0.38
 		tm.outer_radius = 0.45
 		ring.mesh = tm
-		ring.material_override = _mat(TEAM[h["i"] % 4], 0.4, 0.0, 2.0)
+		ring.material_override = _mat(TEAM[h["i"] % 4], 0.4, 0.0, 0.8)
 		ring.position.y = 0.03
 		ring.scale = Vector3(1, 0.2, 1)
 		n.add_child(ring)
@@ -176,123 +173,94 @@ func _on_level(e: TorchEngine) -> void:
 		_gens.append(holder)
 	if _cam_pos == Vector3.ZERO:
 		_place_camera(e, 1.0, true)
+	_warm(e)
 
 
-## Floors, walls (only those beside a floor), doors, the exit, sconces on some walls.
+## The masonry (torch_stone.gd), then doors, weak walls, the stairs, sconces and banners, and what lies along the walls.
 func _build_dungeon(e: TorchEngine) -> void:
-	var floors: Array[Transform3D] = []
-	var walls: Array[Transform3D] = []
-	var caps: Array[Transform3D] = []
-	var caps_at := {}
+	var stone := TorchStone.new()
+	_stage.add_child(stone)
+	stone.build(e)
+	var busy := {}
+	for it in e.items:
+		busy[it["cell"]] = true
+	for g in e.gens:
+		busy[g["cell"]] = true
 	for y in T.H:
 		for x in T.W:
 			var c := Vector2i(x, y)
-			var t := e.tile(c)
-			var gen_here := false
-			for g in e.gens:
-				if g["cell"] == c:
-					gen_here = true
-			if t != 0 or gen_here:
-				floors.append(Transform3D(Basis(), wc(c)))
-			if t == 0 and not gen_here:
-				var beside := false
-				for dd in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1)]:
-					if e.tile(c + dd) != 0:
-						beside = true
-				if beside:
-					walls.append(Transform3D(Basis(), wc(c) + Vector3(0, WALL_H * 0.5, 0)))
-					caps.append(Transform3D(Basis(), wc(c) + Vector3(0, WALL_H + 0.01, 0)))
-					caps_at[c] = true
-					# a sconce on some walls facing a floor to the south (towards the camera)
-					if e.tile(c + Vector2i(0, 1)) == 1 and (x * 7 + y * 3) % 9 == 0:
-						_sconce(wc(c) + Vector3(0, 1.0, 0.52))
-			if t == 2:
-				var d := _scene("door")
-				if d == null:
-					d = MeshInstance3D.new()
-					var bm := BoxMesh.new()
-					bm.size = Vector3(1, 1.3, 1)
-					(d as MeshInstance3D).mesh = bm
-					(d as MeshInstance3D).material_override = _mat(Color(0.45, 0.3, 0.18), 0.7, 0.2)
-					d.position.y = 0.65
-				var hd := Node3D.new()
-				hd.position = wc(c)
-				hd.add_child(d)
-				_stage.add_child(hd)
-				_doors[c] = hd
-			elif t == 4:
-				_cracks[c] = _crack_block(c)
-			elif t == 3:
-				var skip: bool = e.exits.get(c, 1) > 1
-				var ex := _scene("exit")
-				if ex == null:
-					ex = MeshInstance3D.new()
-					var pm := PlaneMesh.new()
-					pm.size = Vector2(0.9, 0.9)
-					(ex as MeshInstance3D).mesh = pm
-					(ex as MeshInstance3D).material_override = _mat(Color(0.4, 0.8, 1.0), 0.3, 0.0, 3.0)
-					ex.position.y = 0.02
-				ex.position += wc(c)
-				_stage.add_child(ex)
-				var el := OmniLight3D.new()
-				el.light_color = Color(1.0, 0.75, 0.3) if skip else Color(0.45, 0.8, 1.0)   # a gold glow: the shortcut
-				el.light_energy = 2.6 if skip else 2.0
-				el.omni_range = 4.0
-				el.position = wc(c) + Vector3(0, 0.8, 0)
-				_stage.add_child(el)
-	_batch(PlaneMesh.new(), Pbr.material("stone_bricks", Color(0.55, 0.52, 0.5), 0.5), floors, Vector3(1, 1, 1))
-	_batch(BoxMesh.new(), Pbr.material("dark_rock", Color(0.75, 0.7, 0.68), 0.6), walls, Vector3(1, WALL_H, 1))
-	_batch(PlaneMesh.new(), _top_mat(), caps, Vector3(1, 1, 1))
-	# solid rock round and between the halls, level with the wall tops, so the screen never shows a void
-	var rock: Array[Transform3D] = []
-	for y in range(-12, T.H + 12):
-		for x in range(-16, T.W + 16):
-			var c := Vector2i(x, y)
-			if e.tile(c) == 0 and not caps_at.has(c) and not e.gens.any(func(g): return g["cell"] == c):
-				rock.append(Transform3D(Basis(), wc(c) + Vector3(0, WALL_H + 0.01, 0)))
-	_batch(PlaneMesh.new(), _top_mat(), rock, Vector3(1, 1, 1))
+			var h := absi(hash(c * 7 + Vector2i(e.level, 3)))
+			match e.tile(c):
+				0:
+					if e.tile(c + Vector2i(0, 1)) == 1 and not busy.has(c):   # a wall that faces the camera
+						if (x * 7 + y * 3) % 6 == 0:
+							_sconce(wc(c) + Vector3(0, 0.72, 0.54))
+						elif h % 9 == 0:
+							_decor("banner", wc(c) + Vector3(0, 1.3, 0.55), 0.0, 1.0)
+				1:
+					if busy.has(c):
+						continue
+					var side := Vector2.ZERO
+					for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, -1)]:
+						if e.tile(c + d) == 0:
+							side += Vector2(d)
+					if side.x != 0.0 and side.y != 0.0 and h % 2 == 0:
+						_decor(["rubble", "bones_decor"][h % 4 / 2], wc(c) + Vector3(side.x * 0.2, 0, side.y * 0.2), h % 7, 0.7)
+					elif side != Vector2.ZERO and h % 17 == 0:
+						_decor(["bones_decor", "rubble"][h % 2], wc(c) + Vector3(side.x * 0.27, 0, side.y * 0.27), h % 7, 0.5)
+				2:
+					var hd := Node3D.new()
+					hd.position = wc(c)
+					hd.add_child(_scene("door"))
+					_stage.add_child(hd)
+					_doors[c] = hd
+				3:
+					var glow := Color(1.0, 0.72, 0.25) if e.exits.get(c, 1) > 1 else Color(0.35, 0.75, 1.0)   # gold: the shortcut
+					var st := TorchStone.stairs(glow)
+					st.position = wc(c)
+					_stage.add_child(st)
+					for l: Array in [[Vector3(0, -0.35, -0.25), 1.8, 2.0], [Vector3(0, 0.9, 0), 1.6, 4.0]]:
+						var el := OmniLight3D.new()
+						el.light_color = glow
+						el.light_energy = l[1]
+						el.omni_range = l[2]
+						el.position = wc(c) + l[0]
+						_stage.add_child(el)
+				4:
+					var wk := TorchStone.weak()
+					wk.position = wc(c)
+					_stage.add_child(wk)
+					_cracks[c] = wk
 	for it in e.items:
 		_item(it)
 
 
-## A wall block that crumbles when shot: paler, cracked stone a little lower than the walls, so it reads as breakable.
-func _crack_block(c: Vector2i) -> Node3D:
-	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.96, WALL_H * 0.8, 0.96)
-	mi.mesh = bm
-	mi.material_override = Pbr.material("dark_rock", Color(0.95, 0.82, 0.62), 0.6)
-	mi.position = wc(c) + Vector3(0, WALL_H * 0.4, 0)
-	_stage.add_child(mi)
-	return mi
+## Whatever turns up later is shown once, tiny, while the level's title is up: no stop when the first one comes.
+func _warm(e: TorchEngine) -> void:
+	var box := Node3D.new()
+	_stage.add_child(box)
+	box.position = w(e.anchor()) + Vector3(0, 0.3, 0)
+	for m in ["ghost", "grunt", "imp", "skeleton", "sorcerer", "deathshade", "throw_axe", "throw_sword", "fireball", "arrow", "imp_fire", "gen_bones", "gen_hut", "gen_brazier"]:
+		var n := _scene(m)
+		if n:
+			n.scale = Vector3.ONE * 0.004
+			box.add_child(n)
+	for tex in ["glow", "smoke", ""]:
+		if tex == "":
+			_fx.burst(box.position, Color.BLACK, 1, 0.1, 0.1, 0.001, 0.0, 0.0, 1.0)
+		else:
+			_fx.burst(box.position, Color.BLACK, 1, 0.1, 0.1, 0.001, 0.0, 0.0, 1.0, tex)
+	get_tree().create_timer(0.5).timeout.connect(box.queue_free)
 
 
-## The wall tops: the rock texture with a faint warm glow of its own, so the maze's outline reads at a glance from above
-## (no torch reaches up there).
-func _top_mat() -> StandardMaterial3D:
-	var m := Pbr.material("dark_rock", Color(0.62, 0.56, 0.52), 0.6).duplicate() as StandardMaterial3D
-	m.emission_enabled = true
-	m.emission = Color(0.42, 0.33, 0.27)
-	m.emission_energy_multiplier = 0.35
-	m.emission_texture = m.albedo_texture
-	return m
-
-
-func _batch(mesh: Mesh, mat: Material, xs: Array[Transform3D], size: Vector3) -> void:
-	if mesh is PlaneMesh:
-		(mesh as PlaneMesh).size = Vector2(size.x, size.z)
-	elif mesh is BoxMesh:
-		(mesh as BoxMesh).size = size
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = mesh
-	mm.instance_count = xs.size()
-	for i in xs.size():
-		mm.set_instance_transform(i, xs[i])
-	var mmi := MultiMeshInstance3D.new()
-	mmi.multimesh = mm
-	mmi.material_override = mat
-	_stage.add_child(mmi)
+func _decor(name: String, at: Vector3, turn: float, size: float) -> void:
+	var n := _scene(name)
+	if n == null:
+		return
+	n.position = at
+	n.rotation.y = turn
+	n.scale = Vector3.ONE * size
+	_stage.add_child(n)
 
 
 func _sconce(at: Vector3) -> void:
@@ -535,25 +503,31 @@ func _place_lights(e: TorchEngine) -> void:
 		if h["dead"] or k >= _lights.size():
 			continue
 		var l := _lights[k]
-		l.position = w(h["pos"]) + Vector3(0, 1.2, 0.2)
+		l.visible = true
+		l.shadow_enabled = k == 0
+		l.position = w(h["pos"]) + Vector3(0, 1.75, 0.35)
 		l.light_color = Color(1.0, 0.7, 0.4).lerp(TEAM[h["i"] % 4], 0.15)
-		l.light_energy = 2.0 + 0.25 * sin(_time * 11.0 + h["i"] * 2.0)
+		l.light_energy = 1.5 + 0.12 * sin(_time * 11.0 + h["i"] * 2.0)
 		l.omni_range = 7.5
 		k += 1
 	var c := w(e.anchor())
+	var n := 0
 	var near := _sconces.duplicate()
 	near.sort_custom(func(a, b): return a.distance_squared_to(c) < b.distance_squared_to(c))
 	for s in near:
 		if k >= _lights.size():
 			break
 		var l := _lights[k]
-		l.position = s + Vector3(0, 0.1, 0.2)
+		l.visible = true
+		l.shadow_enabled = n < 3
+		n += 1
+		l.position = s + Vector3(0, 0.25, 0.35)
 		l.light_color = Color(1.0, 0.6, 0.25)
-		l.light_energy = 1.4 + 0.3 * sin(_time * 9.0 + s.x)
-		l.omni_range = 4.5
+		l.light_energy = 2.6 + 0.3 * sin(_time * 9.0 + s.x) + 0.15 * sin(_time * 23.0 + s.z)
+		l.omni_range = 6.0
 		k += 1
 	while k < _lights.size():
-		_lights[k].light_energy = 0.0
+		_lights[k].visible = false
 		k += 1
 
 
