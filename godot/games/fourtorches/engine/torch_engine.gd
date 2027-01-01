@@ -19,6 +19,7 @@ signal event(kind: String, data: Dictionary)
 
 enum Phase { READY, PLAY, EXIT, OVER }
 const TICK := 1.0 / 60.0
+const LEAVE := 5.2                       ## seconds the party takes to go down the stairs
 const W := 44
 const H := 30
 const R := 0.34
@@ -556,7 +557,7 @@ func _hero(h: Dictionary, c: Vector2) -> void:
 	if tile(here) == 3 and leaders().has(h):
 		jump = exits.get(here, 1)
 		phase = Phase.EXIT
-		phase_t = 2.5
+		phase_t = LEAVE
 		for o in heroes:
 			o["score"] += 200 if not o["dead"] else 0
 		event.emit("exit", {"h": h["i"], "jump": jump})

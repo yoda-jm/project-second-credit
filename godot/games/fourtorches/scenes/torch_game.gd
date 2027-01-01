@@ -126,6 +126,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			start(0)
 			get_viewport().set_input_as_handled()
 		return
+	if engine.phase == T.Phase.EXIT and engine.phase_t < T.LEAVE - 0.5 and event.is_action_pressed("ui_accept") and not event.is_echo():
+		engine.phase_t = 0.0      # no need to watch everyone go down
+		return
 	if over and event.is_action_pressed("ui_accept"):
 		start(0)
 		return

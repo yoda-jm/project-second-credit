@@ -33,6 +33,8 @@ var _time := 0.0
 var _shake := 0.0
 var _cam_pos := Vector3.ZERO
 var _cam_look := Vector3.ZERO
+var _way := {}                    ## exit cell -> the side its stairs are entered from
+var _leave := {}                  ## the party going down: {at, side, from: [Vector3 per hero]}
 
 
 func _ready() -> void:
@@ -128,6 +130,8 @@ func _on_level(e: TorchEngine) -> void:
 	_shots.clear()
 	_gens.clear()
 	_sconces.clear()
+	_way.clear()
+	_leave.clear()
 	_build_dungeon(e)
 	_heroes.clear()
 	for h in e.heroes:
@@ -171,8 +175,7 @@ func _on_level(e: TorchEngine) -> void:
 		holder.add_child(n)
 		_stage.add_child(holder)
 		_gens.append(holder)
-	if _cam_pos == Vector3.ZERO:
-		_place_camera(e, 1.0, true)
+	_place_camera(e, 1.0, true)
 	_warm(e)
 
 
@@ -194,7 +197,7 @@ func _build_dungeon(e: TorchEngine) -> void:
 				0:
 					if e.tile(c + Vector2i(0, 1)) == 1 and not busy.has(c):   # a wall that faces the camera
 						if (x * 7 + y * 3) % 6 == 0:
-							_sconce(wc(c) + Vector3(0, 0.72, 0.54))
+							_sconce(wc(c) + Vector3(0, -0.06, 0.5))
 						elif h % 9 == 0:
 							_decor("banner", wc(c) + Vector3(0, 1.3, 0.55), 0.0, 1.0)
 				1:
@@ -218,8 +221,10 @@ func _build_dungeon(e: TorchEngine) -> void:
 					var glow := Color(1.0, 0.72, 0.25) if e.exits.get(c, 1) > 1 else Color(0.35, 0.75, 1.0)   # gold: the shortcut
 					var st := TorchStone.stairs(glow)
 					st.position = wc(c)
+					_way[c] = TorchStone.entry(e, c)
+					st.rotation.y = atan2(_way[c].x, _way[c].z)
 					_stage.add_child(st)
-					for l: Array in [[Vector3(0, -0.35, -0.25), 1.8, 2.0], [Vector3(0, 0.9, 0), 1.6, 4.0]]:
+					for l: Array in [[Vector3(0, -0.45, -0.3), 0.9, 2.2], [Vector3(0, 0.9, 0), 1.6, 4.0]]:
 						var el := OmniLight3D.new()
 						el.light_color = glow
 						el.light_energy = l[1]
@@ -333,8 +338,8 @@ func _on_event(kind: String, d: Dictionary) -> void:
 			var h := e.heroes[d["h"]]
 			_fx.burst(w(h["pos"]) + Vector3(0, 0.5, 0), TEAM[d["h"] % 4], 30, 3.0, 0.9, 0.08, 1.0, -2.0, 1.0, "glow")
 		"exit":
-			for h in e.heroes:
-				_fx.burst(w(h["pos"]) + Vector3(0, 0.5, 0), Color(0.5, 0.85, 1.0), 30, 3.0, 1.0, 0.08, 1.0, 2.0, 1.0, "glow")
+			_start_leaving(e, d["h"])
+			_fx.burst(w(e.heroes[d["h"]]["pos"]), Color(0.5, 0.85, 1.0), 14, 1.2, 1.4, 0.03, 1.0, 1.0, 1.0, "glow")
 		"rejoin":
 			_fx.burst(w(d["pos"]) + Vector3(0, 0.5, 0), TEAM[d["h"] % 4], 24, 2.5, 0.7, 0.08, 1.0, 1.0, 1.0, "glow")
 		"crumble":
@@ -383,11 +388,13 @@ func _place_hero(e: TorchEngine, i: int, delta: float) -> void:
 	var f: Vector2 = h["face"]
 	n.rotation.y = lerp_angle(n.rotation.y, atan2(f.x, f.y), minf(1.0, delta * 14.0))
 	n.visible = not h["dead"] or rec["last"] == "die"
+	if not _leave.is_empty() and not h["dead"]:
+		_go_down(e, i, n)
 	var want := "idle"
 	if h["dead"]:
 		want = "die"
 	elif e.phase == T.Phase.EXIT:
-		want = "cheer"
+		want = "run"
 	elif h["fire"]:
 		want = "attack"
 	elif (h["move"] as Vector2).length() > 0.1:
@@ -496,6 +503,40 @@ func _place_shots(e: TorchEngine, delta: float) -> void:
 			n.rotation.y = atan2(v.x, v.y)
 
 
+## The party leaves: each hero in turn to the head of the stairs, then down into the light.
+func _start_leaving(e: TorchEngine, who: int) -> void:
+	var c := Vector2i(e.heroes[who]["pos"].floor())
+	if not _way.has(c):
+		return
+	var side: Vector3 = _way[c]
+	var from := []
+	var order := {}
+	var n := 1
+	order[who] = 0
+	for i in e.heroes.size():
+		if i != who and not e.heroes[i]["dead"]:
+			order[i] = n
+			n += 1
+	for i in e.heroes.size():
+		var k: int = order.get(i, 0)
+		from.append(wc(c) + side * (0.55 + 0.75 * k) + side.cross(Vector3.UP) * (0.16 if k % 2 else -0.16))
+	var room := e.tile(c - Vector2i(roundi(side.x), roundi(side.z))) != 0     # floor beyond the stairs, or a wall to look over?
+	_leave = {"far": 1.35 if room else 1.0, "high": 2.05 if room else 2.7, "at": wc(c), "side": side, "from": from, "order": order}
+
+
+func _go_down(e: TorchEngine, i: int, n: Node3D) -> void:
+	var t := T.LEAVE - e.phase_t
+	var a: Vector3 = _leave["from"][i]
+	var gone := maxf(0.0, t * 0.85 - 0.15)
+	var at: Vector3 = a - _leave["side"] * gone
+	var into := (at - _leave["at"] as Vector3).dot(_leave["side"])      # 0.5 at the top step, -0.5 at the last
+	at.y = -clampf((0.5 - into) * 0.95, 0.0, 2.2)
+	n.position = at
+	n.rotation.y = atan2(-_leave["side"].x, -_leave["side"].z)
+	n.visible = at.y > -1.45
+	(n.get_child(n.get_child_count() - 1) as Node3D).visible = false      # the ring at their feet
+
+
 ## The heroes' torches, and the nearest sconces, get the real lights.
 func _place_lights(e: TorchEngine) -> void:
 	var k := 0
@@ -505,9 +546,9 @@ func _place_lights(e: TorchEngine) -> void:
 		var l := _lights[k]
 		l.visible = true
 		l.shadow_enabled = k == 0
-		l.position = w(h["pos"]) + Vector3(0, 1.75, 0.35)
+		l.position = (_heroes[h["i"]]["node"].position if not _leave.is_empty() else w(h["pos"])) + Vector3(0, 1.75, 0.35)
 		l.light_color = Color(1.0, 0.7, 0.4).lerp(TEAM[h["i"] % 4], 0.15)
-		l.light_energy = 1.5 + 0.12 * sin(_time * 11.0 + h["i"] * 2.0)
+		l.light_energy = (0.5 if not _leave.is_empty() else 1.5) + 0.12 * sin(_time * 11.0 + h["i"] * 2.0)
 		l.omni_range = 7.5
 		k += 1
 	var c := w(e.anchor())
@@ -521,7 +562,7 @@ func _place_lights(e: TorchEngine) -> void:
 		l.visible = true
 		l.shadow_enabled = n < 3
 		n += 1
-		l.position = s + Vector3(0, 0.25, 0.35)
+		l.position = s + Vector3(0, 1.3, 0.45)
 		l.light_color = Color(1.0, 0.6, 0.25)
 		l.light_energy = 2.6 + 0.3 * sin(_time * 9.0 + s.x) + 0.15 * sin(_time * 23.0 + s.z)
 		l.omni_range = 6.0
@@ -539,6 +580,15 @@ func _place_camera(e: TorchEngine, delta: float, snap := false) -> void:
 	var pos := look + Vector3(0, sin(el), cos(el)) * dist
 	var j := Vector3(sin(_time * 47.0), 0, cos(_time * 41.0)) * _shake * _shake * (0.3 if Settings.camera_shake else 0.0)
 	var k := 1.0 if snap else minf(1.0, delta * 4.0)
+	var fov := 40.0
+	if not _leave.is_empty():            # from beyond the stairs, above the walls: everyone comes down towards us
+		var s: Vector3 = _leave["side"]
+		var t := T.LEAVE - e.phase_t
+		pos = _leave["at"] - s * _leave["far"] + s.cross(Vector3.UP) * (0.7 - 0.16 * t) + Vector3(0, _leave["high"] - 0.04 * t, 0)
+		look = _leave["at"] + s * 0.6 + Vector3(0, 0.25, 0)
+		k = 1.0 if snap else minf(1.0, delta * 5.0)
+		fov = 50.0
+	camera.fov = lerpf(camera.fov, fov, k)
 	_cam_pos = _cam_pos.lerp(pos, k)
 	_cam_look = _cam_look.lerp(look, k)
 	camera.position = _cam_pos + j

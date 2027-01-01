@@ -93,10 +93,14 @@ func _draw() -> void:
 	if e.phase == T.Phase.READY:
 		HudKit.banner(self, vp, vp.y * 0.36, e.title, "LEVEL %d  -  FIND THE EXIT  -  SMASH THE GENERATORS  -  DON'T SHOOT THE FOOD" % (e.level + 1), ACCENT, clampf(e.phase_t * 2.0, 0.0, 1.0))
 	elif e.phase == T.Phase.EXIT:
-		HudKit.banner(self, vp, vp.y * 0.36, "DOWN THE STAIRS" if e.jump == 1 else "A SHORTCUT!", "LEVEL %d" % (e.level + 1 + e.jump), HudKit.GOLD, clampf((2.5 - e.phase_t) * 3.0, 0.0, 1.0))
+		HudKit.banner(self, vp, vp.y * 0.86, "DOWN THE STAIRS" if e.jump == 1 else "A SHORTCUT!", "LEVEL %d" % (e.level + 1 + e.jump), HudKit.GOLD, clampf((T.LEAVE - e.phase_t) * 3.0, 0.0, 1.0) * clampf((e.phase_t - T.LEAVE + 1.8) * 2.0, 0.0, 1.0))
 	if game.over:
 		HudKit.banner(self, vp, vp.y * 0.42, "THE TORCHES ARE OUT", "PRESS ENTER" if not game.demo else "", HudKit.BAD, 1.0)
 	elif not game.demo and e.level == 0 and e.time < 14.0:
 		HudKit.hints(self, Vector2(vp.x * 0.5, vp.y - 50), [["ARROWS", "MOVE"], ["SPACE", "ATTACK"], ["P", "POTION"], ["F2 - F4", "MORE HEROES"]])
+	# out of one level into the dark, and from the dark into the next
+	var dark := clampf(1.0 - e.phase_t * 1.8, 0.0, 1.0) if e.phase == T.Phase.EXIT else (clampf((e.phase_t - 1.5) * 2.0, 0.0, 1.0) if e.phase == T.Phase.READY else 0.0)
+	if dark > 0.0:
+		draw_rect(Rect2(Vector2.ZERO, vp), Color(0, 0, 0, dark))
 	if game.demo:
 		HudKit.text(self, Vector2(vp.x * 0.5, vp.y - 14), "DEMO  -  PRESS ANY KEY TO PLAY", 18, HudKit.INK, HudKit.label_font(), HudKit.CENTER)

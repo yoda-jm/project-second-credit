@@ -46,13 +46,14 @@ static func photo() -> Photo:
 		"rag": _cloth(Color(0.42, 0.33, 0.26)), "cream": _cloth(Color(1.4, 1.3, 1.1)), "fur": _cloth(Color(0.9, 0.8, 0.66)), "beard": _cloth(Color(1.6, 1.58, 1.5)),
 		"red": _cloth(Color(1.0, 0.07, 0.045)), "blue": _cloth(Color(0.07, 0.24, 0.95)), "yellow": _cloth(Color(1.15, 0.95, 0.12)), "green": _cloth(Color(0.1, 0.62, 0.13)),
 		"robe": _cloth(Color(0.42, 0.13, 0.62)), "shroud": _cloth(Color(0.075, 0.06, 0.085)), "ogre": _hide(Color(1.15, 1.9, 0.75)), "devil": _hide(Color(3.0, 0.62, 0.36)),
+		"skin": _hide(Color(2.5, 2.0, 1.75)),
 		"elixir": {"scan": "", "tint": Color(0.03, 0.2, 0.95), "rough_lo": 0.13, "rough_hi": 0.13, "specular": 0.8, "coat": 1.0}.merged(DULL),
 	}
 	_photo = Photo.new(T, kinds, {
 		"knight_team": "red", "shieldmaiden_team": "blue", "mage_team": "yellow", "ranger_team": "green", "banner_team": "red",
 		"knight_lining": "rag", "ranger_lining": "rag", "ranger_cloth": "cream", "shieldmaiden_legging": "rag", "mage_trim": "cream", "mage_slipper": "leather",
 		"ranger_brass": "gold", "banner_trim": "gold", "banner_emblem": "gold", "sorcerer_robe": "robe", "sorcerer_trim": "gold", "deathshade_robe": "shroud",
-		"grunt_skin": "ogre", "grunt_belly": "ogre", "grunt_hide": "leather", "grunt_cloth": "rag", "grunt_tusk": "bone", "imp_skin": "devil", "imp_belly": "devil", "imp_wing": "devil",
+		"grunt_skin": "ogre", "shieldmaiden_lip": "skin", "grunt_belly": "ogre", "grunt_hide": "leather", "grunt_cloth": "rag", "grunt_tusk": "bone", "imp_skin": "devil", "imp_belly": "devil", "imp_wing": "devil",
 		"imp_horn": "bone", "gen_bones_horn": "bone", "gen_brazier_horn": "bone", "gen_bones_wax": "cream", "gen_hut_hide": "leather", "gen_hut_thatch": "rag", "gen_hut_rope": "rag",
 		"gen_brazier_coal": "stone_dark", "rubble_dust": "stone_dark", "bones_decor_dark": "stone_dark", "pillar_moss": "stone_dark", "throw_sword_grip": "leather", "potion_glass": "elixir", "food_ham_plate": "steel", "food_bowl_clay": "leather", "food_cider_clay": "leather"})
 	return _photo

@@ -201,13 +201,21 @@ static func weak() -> Node3D:
 	return n
 
 
+## The side a way down is entered from: an open one, the camera's side if it can be.
+static func entry(e: TorchEngine, c: Vector2i) -> Vector3:
+	for d: Vector2i in [Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, -1)]:
+		if e.tile(c + d) != 0:
+			return Vector3(d.x, 0, d.y)
+	return Vector3(0, 0, 1)
+
+
 ## The way down: steps sinking away from the camera, with the next level's light coming up.
 static func stairs(glow: Color) -> Node3D:
 	var n := Node3D.new()
 	for k in 4:
 		var s := single("cope", "flag_h_%d" % (k % 3), 1.1 - 0.12 * k)
-		s.scale = Vector3(1, 1.6, 0.56)
-		s.position = Vector3(0, -0.2 - 0.2 * k, 0.37 - 0.25 * k)
+		s.scale = Vector3(1, 2.4, 0.66)
+		s.position = Vector3(0, -0.3 - 0.2 * k, 0.37 - 0.25 * k)
 		n.add_child(s)
 	for side in [[Vector3(-0.53, -0.5, 0), Vector3(0.08, 1.0, 1.1)], [Vector3(0.53, -0.5, 0), Vector3(0.08, 1.0, 1.1)], [Vector3(0, -0.5, -0.53), Vector3(1.1, 1.0, 0.08)]]:
 		var b := MeshInstance3D.new()
