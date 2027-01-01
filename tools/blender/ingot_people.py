@@ -498,7 +498,7 @@ def guard():
     rig_export("guard", OUT, C.actions({"heavy": True, "arms": C.guard_arms}, "guard"), C.SCALE, skeleton=sk, fps=C.FPS, on_mesh=cut_threads)
 
 
-for k, f in {"runner": runner, "guard": guard}.items():
+for k, f in {"runner": runner, "guard": guard}.items() if __name__ == "__main__" else ():      # (fourtorches_heroes.py borrows the tailor)
     if not WANT or k in WANT:
         clear()
         f()

@@ -12,6 +12,7 @@ const PLANK := Color(0.648, 0.505, 0.338)
 const DULL := {"edge": 0.0, "dirt": 0.0}
 
 static var _photo: Photo
+static var _worn: Photo          ## the same, laid by UV2: stays put on a body that moves (the heroes, fourtorches_heroes.py)
 static var _glows := {}
 
 
@@ -49,21 +50,32 @@ static func photo() -> Photo:
 		"skin": _hide(Color(2.5, 2.0, 1.75)),
 		"elixir": {"scan": "", "tint": Color(0.03, 0.2, 0.95), "rough_lo": 0.13, "rough_hi": 0.13, "specular": 0.8, "coat": 1.0}.merged(DULL),
 	}
-	_photo = Photo.new(T, kinds, {
+	var names := {
 		"knight_team": "red", "shieldmaiden_team": "blue", "mage_team": "yellow", "ranger_team": "green", "banner_team": "red",
 		"knight_lining": "rag", "ranger_lining": "rag", "ranger_cloth": "cream", "shieldmaiden_legging": "rag", "mage_trim": "cream", "mage_slipper": "leather",
 		"ranger_brass": "gold", "banner_trim": "gold", "banner_emblem": "gold", "sorcerer_robe": "robe", "sorcerer_trim": "gold", "deathshade_robe": "shroud",
 		"grunt_skin": "ogre", "shieldmaiden_lip": "skin", "grunt_belly": "ogre", "grunt_hide": "leather", "grunt_cloth": "rag", "grunt_tusk": "bone", "imp_skin": "devil", "imp_belly": "devil", "imp_wing": "devil",
 		"imp_horn": "bone", "gen_bones_horn": "bone", "gen_brazier_horn": "bone", "gen_bones_wax": "cream", "gen_hut_hide": "leather", "gen_hut_thatch": "rag", "gen_hut_rope": "rag",
-		"gen_brazier_coal": "stone_dark", "rubble_dust": "stone_dark", "bones_decor_dark": "stone_dark", "pillar_moss": "stone_dark", "throw_sword_grip": "leather", "potion_glass": "elixir", "food_ham_plate": "steel", "food_bowl_clay": "leather", "food_cider_clay": "leather"})
+		"gen_brazier_coal": "stone_dark", "rubble_dust": "stone_dark", "bones_decor_dark": "stone_dark", "pillar_moss": "stone_dark", "throw_sword_grip": "leather", "potion_glass": "elixir", "food_ham_plate": "steel", "food_bowl_clay": "leather", "food_cider_clay": "leather"}
+	_photo = Photo.new(T, kinds, names)
+	var worn := {}
+	for k: String in kinds:
+		worn[k] = (kinds[k] as Dictionary).merged({"by_uv2": true}, true)
+	worn["eye"] = {"scan": "", "tint": Color(0.13, 0.1, 0.085), "rough_lo": 0.13, "rough_hi": 0.13}.merged(DULL)
+	worn["dark"] = {"scan": "", "tint": Color(0.01, 0.01, 0.01), "rough_lo": 1.0, "rough_hi": 1.0, "specular": 0.05}.merged(DULL)
+	_worn = Photo.new(T, worn, names.merged({"knight_slit": "dark", "ranger_lining": "rag", "shieldmaiden_white": "cream", "shieldmaiden_hair": "hair",
+		"ranger_leather_hair": "hair"}, true))
+	worn["hair"] = _cloth(Color(0.75, 0.42, 0.14)).merged({"by_uv2": true}, true)
 	return _photo
 
 
 ## Dresses a model; what glows keeps its colour instead of burning white.
 static func dress(root: Node) -> Node:
-	photo().dress(root)
+	photo()
 	for n in root.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
+		var worn := ((mi.mesh as ArrayMesh).surface_get_format(0) & Mesh.ARRAY_FORMAT_TEX_UV2) != 0
+		(_worn if worn else _photo).dress(mi)
 		for i in mi.mesh.get_surface_count():
 			var m := mi.mesh.surface_get_material(i) as BaseMaterial3D
 			if m and m.emission_enabled:
