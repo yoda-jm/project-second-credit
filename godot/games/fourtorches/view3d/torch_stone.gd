@@ -16,7 +16,11 @@ const PART := 11             ## the stones are cut into parts this many tiles wi
 static var _meshes := {}
 static var _mats := {}
 
-var _lists := {}
+var _lists := {}              ## "kind@mesh@part" -> the stones' places, as a MultiMesh wants them (PackedFloat32Array)
+var _bed := []
+var _body := []
+var _rock := []
+var _task := -1
 var _rng := RandomNumberGenerator.new()
 
 
@@ -44,67 +48,90 @@ static func material(kind: String) -> ShaderMaterial:
 	return _mats[kind]
 
 
+## Works the stones out on a thread (a third of a second) while the screen is dark, then shows them all at once.
 func build(e: TorchEngine) -> void:
+	mesh("block_0")
+	material("wall")
+	_task = WorkerThreadPool.add_task(_lay.bind(e))
+
+
+func _process(_delta: float) -> void:
+	if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+		_show()
+		set_process(false)
+
+
+func _exit_tree() -> void:
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+
+
+func _lay(e: TorchEngine) -> void:
 	_rng.seed = e.level * 71 + 3
 	var gens := {}
 	for g in e.gens:
 		gens[g["cell"]] = true
-	var bed := []
-	var body := []
-	var rock := []
 	var taken := {}
 	for y in range(-12, E.H + 12):
 		for x in range(-16, E.W + 16):
 			var c := Vector2i(x, y)
 			if e.tile(c) != 0 or gens.has(c):
 				if e.tile(c) != 3:
-					bed.append(Transform3D(Basis(), Vector3(x + 0.5, -0.07, y + 0.5)))
+					_bed.append(Transform3D(Basis(), Vector3(x + 0.5, -0.07, y + 0.5)))
 					_flag(e, c, gens, taken)
 				continue
 			var beside := false
 			for d: Vector2i in NEAR:
 				beside = beside or e.tile(c + d) != 0 or gens.has(c + d)
 			if beside:
-				body.append(Transform3D(Basis().scaled(Vector3(0.94, TOP - 0.06, 0.94)), Vector3(x + 0.5, (TOP - 0.06) * 0.5, y + 0.5)))
+				_body.append(Transform3D(Basis().scaled(Vector3(0.94, TOP - 0.06, 0.94)), Vector3(x + 0.5, (TOP - 0.06) * 0.5, y + 0.5)))
 				_wall(c)
 			else:
-				rock.append(Transform3D(Basis(), Vector3(x + 0.5, TOP - 0.12, y + 0.5)))
-				var far := 9                       # the rock behind shows for two more rows, each darker
-				for dy in range(-3, 4):
-					for dx in range(-3, 4):
-						var o := c + Vector2i(dx, dy)
-						if e.tile(o) != 0 or gens.has(o):
-							far = mini(far, maxi(absi(dx), absi(dy)))
+				_rock.append(Transform3D(Basis(), Vector3(x + 0.5, TOP - 0.12, y + 0.5)))
+				var far := _far(e, c, gens)        # the rock behind shows for two more rows, each darker
 				if far <= 3:
 					_cope(c, 0.6 if far == 2 else 0.86)
+
+
+func _show() -> void:
 	var dark := StandardMaterial3D.new()
 	dark.albedo_color = Color(0.035, 0.03, 0.027)
 	dark.roughness = 1.0
 	dark.metallic_specular = 0.1
 	var pm := PlaneMesh.new()
 	pm.size = Vector2.ONE
-	_plain(pm, dark, bed)
-	_plain(BoxMesh.new(), dark, body)
+	_plain(pm, dark, _bed)
+	_plain(BoxMesh.new(), dark, _body)
 	var black := StandardMaterial3D.new()
 	black.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	black.albedo_color = Color(0.006, 0.005, 0.006)
-	_plain(pm, black, rock)
+	_plain(pm, black, _rock)
 	for k: String in _lists:
-		var list: Array = _lists[k]
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_custom_data = true
 		mm.mesh = mesh(k.get_slice("@", 1))
-		mm.instance_count = list.size()
-		for i in list.size():
-			mm.set_instance_transform(i, list[i][0])
-			mm.set_instance_custom_data(i, list[i][1])
+		mm.instance_count = (_lists[k] as PackedFloat32Array).size() / 16
+		mm.buffer = _lists[k]
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm
 		mi.material_override = material(k.get_slice("@", 0))
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
 	_lists.clear()
+
+
+## How many tiles from the nearest floor, 2 or 3; 9 when further.
+func _far(e: TorchEngine, c: Vector2i, gens: Dictionary) -> int:
+	for r in [2, 3]:
+		for d in range(-r, r + 1):
+			for o: Vector2i in [c + Vector2i(d, -r), c + Vector2i(d, r), c + Vector2i(-r, d), c + Vector2i(r, d)]:
+				if e.tile(o) != 0 or gens.has(o):
+					return r
+	return 9
 
 
 func _plain(m: Mesh, mat: Material, xs: Array) -> void:
@@ -123,9 +150,10 @@ func _plain(m: Mesh, mat: Material, xs: Array) -> void:
 func _put(kind: String, name_: String, at: Vector3, turn: float, tone := 1.0, deep := 0.0, lean := 0.006) -> void:
 	var k := "%s@%s@%d_%d" % [kind, name_, floori(at.x / PART), floori(at.z / PART)]
 	if not _lists.has(k):
-		_lists[k] = []
+		_lists[k] = PackedFloat32Array()
 	var b := Basis.from_euler(Vector3(_rng.randf_range(-lean, lean), turn + _rng.randf_range(-lean, lean) * 1.5 + (PI if _rng.randf() < 0.5 else 0.0), _rng.randf_range(-lean, lean)))
-	_lists[k].append([Transform3D(b, at), Color(tone * _rng.randf_range(0.74, 1.14), _rng.randf(), deep, 0.0)])
+	_lists[k].append_array(PackedFloat32Array([b.x.x, b.y.x, b.z.x, at.x, b.x.y, b.y.y, b.z.y, at.y, b.x.z, b.y.z, b.z.z, at.z,
+		tone * _rng.randf_range(0.74, 1.14), _rng.randf(), deep, 0.0]))
 
 
 func _wall(c: Vector2i) -> void:
