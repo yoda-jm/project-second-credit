@@ -197,9 +197,9 @@ func _build_dungeon(e: TorchEngine) -> void:
 				0:
 					if e.tile(c + Vector2i(0, 1)) == 1 and not busy.has(c):   # a wall that faces the camera
 						if (x * 7 + y * 3) % 6 == 0:
-							_sconce(wc(c) + Vector3(0, -0.06, 0.5))
+							_sconce(wc(c) + Vector3(0, -0.38, 0.5))
 						elif h % 9 == 0:
-							_decor("banner", wc(c) + Vector3(0, 1.3, 0.55), 0.0, 1.0)
+							_decor("banner", wc(c) + Vector3(0, 1.0, 0.55), 0.0, 0.95)
 				1:
 					if busy.has(c):
 						continue
@@ -215,6 +215,7 @@ func _build_dungeon(e: TorchEngine) -> void:
 					var hd := Node3D.new()
 					hd.position = wc(c)
 					hd.add_child(_scene("door"))
+					hd.scale.y = 0.85
 					_stage.add_child(hd)
 					_doors[c] = hd
 				3:
@@ -562,7 +563,7 @@ func _place_lights(e: TorchEngine) -> void:
 		l.visible = true
 		l.shadow_enabled = n < 3
 		n += 1
-		l.position = s + Vector3(0, 1.3, 0.45)
+		l.position = s + Vector3(0, 1.45, 0.5)
 		l.light_color = Color(1.0, 0.6, 0.25)
 		l.light_energy = 2.6 + 0.3 * sin(_time * 9.0 + s.x) + 0.15 * sin(_time * 23.0 + s.z)
 		l.omni_range = 6.0
@@ -576,7 +577,7 @@ func _place_camera(e: TorchEngine, delta: float, snap := false) -> void:
 	# the screen sits on the human players (the engine keeps everyone inside VIEW round this point)
 	var look := w(e.anchor())
 	var dist := 13.0
-	var el := deg_to_rad(58.0)
+	var el := deg_to_rad(63.0)
 	var pos := look + Vector3(0, sin(el), cos(el)) * dist
 	var j := Vector3(sin(_time * 47.0), 0, cos(_time * 41.0)) * _shake * _shake * (0.3 if Settings.camera_shake else 0.0)
 	var k := 1.0 if snap else minf(1.0, delta * 4.0)

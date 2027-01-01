@@ -62,7 +62,7 @@ func _process(delta: float) -> void:
 		level += engine.jump
 		_load(engine.party())
 		return
-	_acc = minf(_acc + delta, 0.25)
+	_acc = minf(_acc + delta, 0.07)      # after a stop, the game waits rather than running after the clock
 	while _acc >= T.TICK:
 		_acc -= T.TICK
 		for i in engine.heroes.size():

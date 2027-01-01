@@ -344,22 +344,30 @@ func _bfs(from: Vector2i, extra: Array[Vector2i] = [], limit := 1 << 20) -> Pack
 		if c.x >= 0 and walkable(c):
 			d[idx(c)] = 0
 			q.append(idx(c))
+	# (the rim is always wall, so a step sideways never leaves its row)
 	var head := 0
 	while head < q.size():
-		var i: int = q[head]
+		var i := q[head]
 		head += 1
-		var dist: int = d[i] + 1
+		var dist := d[i] + 1
 		if dist > limit:
-			continue
-		var x := i % W
-		var y := i / W
-		for n in [i + 1, i - 1, i + W, i - W]:
-			if n < 0 or n >= W * H or (absi(n % W - x) > 1):
-				continue
-			var t: int = tiles[n]
-			if (t == 1 or t == 3) and d[n] > dist:
-				d[n] = dist
-				q.append(n)
+			break
+		var n := i + 1
+		if d[n] > dist and (tiles[n] == 1 or tiles[n] == 3):
+			d[n] = dist
+			q.append(n)
+		n = i - 1
+		if d[n] > dist and (tiles[n] == 1 or tiles[n] == 3):
+			d[n] = dist
+			q.append(n)
+		n = i + W
+		if d[n] > dist and (tiles[n] == 1 or tiles[n] == 3):
+			d[n] = dist
+			q.append(n)
+		n = i - W
+		if d[n] > dist and (tiles[n] == 1 or tiles[n] == 3):
+			d[n] = dist
+			q.append(n)
 	return d
 
 

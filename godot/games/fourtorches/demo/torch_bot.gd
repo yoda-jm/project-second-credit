@@ -54,7 +54,7 @@ func drive(e: TorchEngine) -> void:
 		return
 	# otherwise go somewhere
 	_replan -= 1
-	if _replan <= 0 or (_route.is_empty() and _replan < 10):
+	if (_replan <= 0 or (_route.is_empty() and _replan < 10)) and e._ticks % 4 == me % 4:     # each in turn: a plan costs a few milliseconds
 		_replan = 20
 		_goal = _pick_goal(e, h)
 		_route = _path(e, Vector2i(floori(p.x), floori(p.y)), _goal)

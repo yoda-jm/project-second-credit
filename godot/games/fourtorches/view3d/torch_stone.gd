@@ -7,7 +7,7 @@ extends Node3D
 const E = preload("res://games/fourtorches/engine/torch_engine.gd")
 const STONES := "res://games/fourtorches/art/models/stones.glb"
 const COURSE := 0.34
-const COURSES := 4
+const COURSES := 3           ## low enough that nobody is lost behind a wall
 const COPE := 0.15
 const TOP := COURSE * COURSES + COPE
 const NEAR := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1)]

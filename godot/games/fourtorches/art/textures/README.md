@@ -11,3 +11,4 @@ Scans shared with Relic Run (packed by `tools/art_relic_textures.py`), copied he
 | `cellar.hdr` | Poly Haven HDRI, `castle_zavelstein_cellar` (1K) | CC0 1.0 |
 | `iron_*`, `leather_*` | ambientCG, Metal046A, Leather030 | CC0 1.0 |
 | `detail` | ambientCG, Scratches003, Scratches005, Fingerprints002, Smear002, one in each channel | CC0 1.0 |
+| `cloud` | computed by `tools/art_lanternlinks_textures.py` | CC BY-SA 4.0 |

@@ -14,6 +14,7 @@ const DULL := {"edge": 0.0, "dirt": 0.0}
 static var _photo: Photo
 static var _worn: Photo          ## the same, laid by UV2: stays put on a body that moves (the heroes, fourtorches_heroes.py)
 static var _glows := {}
+static var _fires := {}
 
 
 static func _cloth(c: Color) -> Dictionary:
@@ -55,7 +56,7 @@ static func photo() -> Photo:
 		"knight_lining": "rag", "ranger_lining": "rag", "ranger_cloth": "cream", "shieldmaiden_legging": "rag", "mage_trim": "cream", "mage_slipper": "leather",
 		"ranger_brass": "gold", "banner_trim": "gold", "banner_emblem": "gold", "sorcerer_robe": "robe", "sorcerer_trim": "gold", "deathshade_robe": "shroud",
 		"grunt_skin": "ogre", "shieldmaiden_lip": "skin", "grunt_belly": "ogre", "grunt_hide": "leather", "grunt_cloth": "rag", "grunt_tusk": "bone", "imp_skin": "devil", "imp_belly": "devil", "imp_wing": "devil",
-		"imp_horn": "bone", "gen_bones_horn": "bone", "gen_brazier_horn": "bone", "gen_bones_wax": "cream", "gen_hut_hide": "leather", "gen_hut_thatch": "rag", "gen_hut_rope": "rag",
+		"imp_horn": "bone", "gen_bones_horn": "bone", "gen_brazier_horn": "bone", "gen_bones_wax": "cream", "gen_bones_stone": "stone", "gen_bones_stone_dark": "stone_dark", "gen_bones_dark": "stone_dark", "bones_decor_rust": "rag", "grunt_leather": "leather", "gen_hut_hide": "leather", "gen_hut_thatch": "rag", "gen_hut_rope": "rag",
 		"gen_brazier_coal": "stone_dark", "rubble_dust": "stone_dark", "bones_decor_dark": "stone_dark", "pillar_moss": "stone_dark", "throw_sword_grip": "leather", "potion_glass": "elixir", "food_ham_plate": "steel", "food_bowl_clay": "leather", "food_cider_clay": "leather"}
 	_photo = Photo.new(T, kinds, names)
 	var worn := {}
@@ -64,7 +65,7 @@ static func photo() -> Photo:
 	worn["eye"] = {"scan": "", "tint": Color(0.13, 0.1, 0.085), "rough_lo": 0.13, "rough_hi": 0.13}.merged(DULL)
 	worn["dark"] = {"scan": "", "tint": Color(0.01, 0.01, 0.01), "rough_lo": 1.0, "rough_hi": 1.0, "specular": 0.05}.merged(DULL)
 	_worn = Photo.new(T, worn, names.merged({"knight_slit": "dark", "ranger_lining": "rag", "shieldmaiden_white": "cream", "shieldmaiden_hair": "hair",
-		"ranger_leather_hair": "hair"}, true))
+		"ranger_leather_hair": "hair", "ghost_hollow": "dark", "sorcerer_hood_dark": "dark", "deathshade_dark": "dark"}, true))
 	worn["hair"] = _cloth(Color(0.75, 0.42, 0.14)).merged({"by_uv2": true}, true)
 	return _photo
 
@@ -78,7 +79,10 @@ static func dress(root: Node) -> Node:
 		(_worn if worn else _photo).dress(mi)
 		for i in mi.mesh.get_surface_count():
 			var m := mi.mesh.surface_get_material(i) as BaseMaterial3D
-			if m and m.emission_enabled:
+			var burn := _burning(m.resource_name) if m else ""
+			if burn != "":
+				mi.set_surface_override_material(i, fire(burn))
+			elif m and m.emission_enabled:
 				if not _glows.has(m):
 					var g := m.duplicate() as BaseMaterial3D
 					var hot: bool = m.resource_name.contains("core") or m.resource_name.contains("flame")
@@ -86,3 +90,42 @@ static func dress(root: Node) -> Node:
 					_glows[m] = g
 				mi.set_surface_override_material(i, _glows[m])
 	return root
+
+
+## What burns, and how: "fire", "ember" (the hot heart of it), "mist" (ghosts), or "" for what only shines.
+static func _burning(n: String) -> String:
+	if n.contains("torch_glow") or n.contains("flame_glow") or n in ["torch_wall_glow", "gen_brazier_glow", "imp_fire_glow", "fireball_glow"]:
+		return "fire"
+	if n.contains("torch_core_glow") or n in ["torch_wall_core_glow", "gen_brazier_core_glow", "imp_fire_core_glow", "fireball_core_glow"]:
+		return "ember"
+	if n == "gen_hut_glow":
+		return "hearth"
+	if n in ["ghost_glow", "ghost_wisp_glow"]:
+		return "mist"
+	return ""
+
+
+static func fire(kind: String) -> ShaderMaterial:
+	if not _fires.has(kind):
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://games/fourtorches/view3d/shaders/flame.gdshader")
+		m.set_shader_parameter("t_cloud", load(T + "cloud.jpg"))
+		match kind:
+			"ember":
+				m.set_shader_parameter("hot", Color(1.0, 0.85, 0.55))
+				m.set_shader_parameter("cool", Color(1.0, 0.45, 0.08))
+				m.set_shader_parameter("torn", 0.4)
+			"hearth":
+				m.set_shader_parameter("hot", Color(1.0, 0.42, 0.1))
+				m.set_shader_parameter("cool", Color(0.6, 0.06, 0.01))
+				m.set_shader_parameter("sway", 0.0)
+			"mist":
+				m.set_shader_parameter("hot", Color(0.75, 0.92, 1.0))
+				m.set_shader_parameter("cool", Color(0.12, 0.4, 0.75))
+				m.set_shader_parameter("rim", 0.8)
+				m.set_shader_parameter("rise", 0.25)
+				m.set_shader_parameter("torn", 0.5)
+				m.set_shader_parameter("sway", 0.02)
+				m.set_shader_parameter("strength", 1.0)
+		_fires[kind] = m
+	return _fires[kind]
