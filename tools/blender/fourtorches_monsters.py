@@ -2,6 +2,7 @@
   ghost       a torn shroud with reaching arms and a hollow face; the game gives it mist for a surface
   grunt       a heavy green brute: tusks, long ears, a loincloth, leather on one shoulder, a spiked club
   imp         small, lean and red: horns, bat wings, a tail, fire in one hand
+  skeleton    bone by bone: ribs, spine, a rusty kettle hat, a rag and a bow
   sorcerer    a violet robe, a deep hood with two eyes in the dark, a hooked staff
   deathshade  a tall black robe in rags, a skull under an iron crown, long hands of bone
 They come in hordes: 5000 to 9000 triangles each. One action, "walk" (and "idle", its first instant held).
@@ -17,6 +18,7 @@ T.BUILD.update({
     "ghost": ({OM: 1.0, "universal-male-old-averagemuscle-averageweight": 1.0}, "tunic"),
     "grunt": ({YM: 0.5, OM: 0.5, "universal-male-young-maxmuscle-averageweight": 0.9, "universal-male-young-averagemuscle-maxweight": 0.5}, "tunic"),
     "imp": ({YM: 0.4, OM: 0.6, "universal-male-young-maxmuscle-minweight": 1.0}, "tunic"),
+    "skeleton": ({OM: 1.0, "universal-male-young-maxmuscle-minweight": 0.9}, "tunic"),
     "sorcerer": ({OM: 1.0, "universal-male-old-averagemuscle-averageweight": 1.0}, "tunic"),
     "deathshade": ({OM: 1.0, "universal-male-young-maxmuscle-minweight": 0.9}, "tunic")})
 
@@ -188,18 +190,15 @@ def sorcerer():
     sphere(0.1, (0, cy, ez - 0.02), "head", dark, (hw / 0.1 + 0.15, hd / 0.1 + 0.1, 1.35), 20, 14)
     for s in (1, -1): sphere(0.015, (s * 0.034, cy - hd - 0.012, ez), "head", glow("sorcerer_eye_glow", (0.9, 0.35, 1.0), 2.0), (1.3, 0.6, 0.6), 10, 8)
     t.b.mesh("hands", t.hand, mat("sorcerer_skin", (0.6, 0.5, 0.45), 0.6))
-    tube([(0.19 * math.sin(a), 0.01 - 0.165 * math.cos(a), 1.08, 0.022) for a in np.linspace(0, math.tau, 31)], "~body", gold, 8, 0.03, ell=(1.3, 0.5), lateral=(0, 0, 1))
-    tube([(0.325 * math.sin(a), 0.01 - 0.262 * math.cos(a), 0.065, 0.013) for a in np.linspace(0, math.tau, 61)], "~skirt", gold, 6, 0.03, ell=(1.6, 0.6), lateral=(0, 0, 1))
+    tube([(0.222 * math.sin(a), 0.005 - 0.205 * math.cos(a), 1.06, 0.028) for a in np.linspace(0, math.tau, 31)], "~body", gold, 8, 0.03, ell=(1.3, 0.5), lateral=(0, 0, 1))
     g = weapon(t, "R")
     tube([(g.x, g.y + 0.6 - 0.12 * i, g.z + 0.008 * math.sin(i * 2), 0.016) for i in range(11)] + [(g.x, g.y - 0.72, g.z + 0.03, 0.014), (g.x, g.y - 0.80, g.z + 0.10, 0.012), (g.x, g.y - 0.77, g.z + 0.17, 0.010), (g.x, g.y - 0.69, g.z + 0.17, 0.005)], "hand.R", wood, 8, 0.03)
     sphere(0.035, (g.x, g.y - 0.73, g.z + 0.10), "hand.R", glow("sorcerer_rune_glow", (0.8, 0.25, 1.0), 1.6), (1, 1, 1), 10, 8)
     out(t, "sorcerer", {"arm.R": (20, 0, 16), "forearm.R": (62, 0, 0), "arm.L": (46, 0, 20), "forearm.L": (50, 0, 0)}, 0.61, 9000, stride(26, 0.8, 8, 6, 0.11))
 
 
-def deathshade():
-    t = T.Tailor("deathshade"); m = measure(t); lo, hi, cy, hw, hd, ez, ex, ey = m
-    cloth, dark, bone_, iron = mat("deathshade_robe", (0.03, 0.02, 0.04), 0.9), mat("deathshade_dark", (0.0, 0.0, 0.0), 1.0), mat("deathshade_bone", (0.75, 0.7, 0.6), 0.5), mat("deathshade_iron", (0.3, 0.3, 0.33), 0.5, 0.9)
-    robed(t, "deathshade", cloth, 0.03, 0.36, 0.34, cloth)
+def skull(t, m, bone_, dark, light):
+    lo, hi, cy, hw, hd, ez, ex, ey = m
     o = t.b.mesh("skull", t.head, bone_)
     for v in o.data.vertices:               # flesh gone: sunken cheeks, no nose, no ears
         p = v.co; f = K(cy + 0.01, cy - 0.05, p.y)
@@ -207,10 +206,58 @@ def deathshade():
         if p.y < lo[1] + 0.020 and ez - 0.06 < p.z < ez + 0.01: p.y = lo[1] + 0.022
     o.data.update()
     for s in (1, -1):
-        sphere(0.021, (s * ex, ey + 0.004, ez), "head", dark, (1.1, 0.7, 1.0), 14, 10); sphere(0.007, (s * ex, ey - 0.011, ez), "head", glow("deathshade_eye_glow", (0.6, 1.0, 0.7), 2.5), segs=8, rings=6)
+        sphere(0.021, (s * ex, ey + 0.004, ez), "head", dark, (1.1, 0.7, 1.0), 14, 10); sphere(0.007, (s * ex, ey - 0.011, ez), "head", light, segs=8, rings=6)
         tube([(s * 0.005, lo[1] + 0.018, ez - 0.026, 0.005), (s * 0.010, lo[1] + 0.020, ez - 0.046, 0.007)], "head", dark, 6, 0.01)
     for i in range(9): box((0.0075, 0.008, 0.02), ((i - 4) * 0.0085, lo[1] + 0.016 + 0.0009 * (i - 4) ** 2, ez - 0.074), "head", bone_, bevel=0.002)
     box((0.085, 0.006, 0.0035), (0, lo[1] + 0.016, ez - 0.074), "head", dark)
+
+
+def skeleton():
+    """Bone by bone along the rig, every one a little thicker than life so it reads from above."""
+    t = T.Tailor("skeleton"); m = measure(t); lo, hi, cy, hw, hd, ez, ex, ey = m; J = t.sk
+    bone_, dark, rag, rust, wood = mat("skeleton_bone", (0.8, 0.75, 0.62), 0.6), mat("skeleton_dark", (0.0, 0.0, 0.0), 1.0), mat("skeleton_rag", (0.25, 0.17, 0.1), 0.9), mat("skeleton_rust", (0.35, 0.2, 0.12), 0.8, 0.6), mat("skeleton_wood", (0.3, 0.2, 0.1), 0.8)
+    def long(a, b, r, name, off=(0, 0, 0)):        # a shaft with a knuckle at each end
+        a, b = Vector(a) + Vector(off), Vector(b) + Vector(off)
+        tube([(*a.lerp(b, q), r * k) for q, k in ((0.0, 0.9), (0.04, 1.7), (0.13, 1.25), (0.3, 0.85), (0.6, 0.8), (0.86, 1.2), (0.96, 1.65), (1.0, 0.9))], name, bone_, 8, 0.02)
+    sphere(0.1, (0, cy + 0.012, ez + 0.012), "head", bone_, (hw * 8.6, hd * 8.4, 0.92), 18, 12); sphere(0.03, (0, cy - 0.01, ez - 0.075), "head", dark, (1.1, 1.5, 0.9), 12, 8)
+    skull(t, m, bone_, dark, glow("skeleton_eye_glow", (1.0, 0.45, 0.15), 2.0))
+    for X in "LR":
+        s = 1 if X == "L" else -1
+        long(J.head("arm." + X), J.tail("arm." + X), 0.020, "arm." + X)
+        long(J.head("forearm." + X), J.tail("forearm." + X), 0.012, "forearm." + X, (0, 0.014, 0)); long(J.head("forearm." + X), J.tail("forearm." + X), 0.012, "forearm." + X, (0, -0.014, 0))
+        long(J.head("thigh." + X), J.tail("thigh." + X), 0.027, "thigh." + X)
+        long(J.head("shin." + X), J.tail("shin." + X), 0.022, "shin." + X); long(J.head("shin." + X), J.tail("shin." + X), 0.010, "shin." + X, (s * 0.030, 0.008, 0))
+        sphere(0.030, J.head("shin." + X) + Vector((0, -0.028, 0)), "shin." + X, bone_, (1, 0.6, 1.1), 10, 8)
+        f = J.head("foot." + X); sphere(0.030, (f.x, f.y + 0.035, 0.032), "foot." + X, bone_, (0.9, 1.2, 1), 10, 8)
+        for i in range(5):
+            x = f.x + s * (i - 2) * 0.014; L = 0.155 - 0.012 * i
+            tube([(f.x + s * (i - 2) * 0.006, f.y + 0.01, 0.055, 0.012), (x, f.y - L * 0.55, 0.030, 0.010), (x * 1.0 + s * (i - 2) * 0.004, f.y - L, 0.014, 0.006)], "foot." + X, bone_, 6, 0.02)
+        a = J.head("arm." + X); tube([(s * 0.012, -0.075, 1.425, 0.012), (s * 0.09, -0.085, 1.455, 0.010), (a.x, a.y - 0.01, a.z + 0.03, 0.014)], "chest", bone_, 8, 0.02)
+        extrude([(0, 0.085), (0.075, 0.06), (0.03, -0.09), (0.005, -0.08)], Vector((s * 0.065, 0.105, 1.35)), (s, 0.12, 0), (0, 0, 1), 0.012, "chest", bone_)
+        for i in range(8):                          # ribs: from the spine round to the breastbone
+            z = 1.415 - 0.040 * i; wide = 0.085 + 0.055 * math.sin(min(1.0, (i + 1) / 5) * math.pi / 2) - 0.012 * max(0, i - 5); far = 1.0 if i < 6 else 0.62
+            tube([(s * wide * math.sin(a_), 0.005 + 0.098 * math.cos(a_), z + 0.012 - 0.050 * (a_ / math.pi), 0.0095) for a_ in np.linspace(0.12, math.pi * far - 0.1, 12)], "chest" if i < 6 else "spine", bone_, 6, 0.03, ell=(1.3, 0.8), lateral=(0, 0, 1))
+        tube([(s * 0.03, 0.07, 1.02, 0.022), (s * 0.10, 0.04, 1.045, 0.024), (s * 0.135, -0.02, 1.01, 0.020), (s * 0.10, -0.055, 0.945, 0.020), (s * 0.02, -0.075, 0.90, 0.018)], "hips", bone_, 8, 0.03, ell=(1.5, 0.7))
+    tube([(0, -0.092, 1.41, 0.018), (0, -0.100, 1.30, 0.016), (0, -0.096, 1.19, 0.010)], "chest", bone_, 8, 0.03, ell=(1.3, 0.5))
+    n = 17
+    for i in range(n):                              # the spine, vertebra by vertebra
+        q = i / (n - 1); z = 0.98 + 0.60 * q; y = 0.075 + 0.020 * math.sin(q * math.tau) - 0.045 * K(0.75, 1.0, q); g = "hips" if z < 1.04 else "spine" if z < 1.20 else "chest" if z < 1.47 else "neck"
+        sphere(0.024 - 0.006 * q, (0, y, z), g, bone_, (1.15, 0.95, 0.98), 10, 6); tube([(0, y + 0.01, z, 0.008), (0, y + 0.045, z - 0.012, 0.005)], g, bone_, 5, 0.03)
+    t.b.mesh("hands", t.hand, bone_)
+    ragged(skirt(rag, 1.0, 0.62, 0.155, 0.20, 7, 1.5), 0.62, 0.22, 5.0, 7)
+    tube([(0.162 * math.sin(a), 0.01 - 0.14 * math.cos(a), 0.995, 0.020) for a in np.linspace(0, math.tau, 31)], "hips", rag, 8, 0.03, lateral=(0, 0, 1))
+    for v in lathe([(hw + 0.055, ez + 0.030), (hw + 0.030, ez + 0.045), (hw + 0.022, ez + 0.075), (hw * 0.75, hi[2] + 0.012), (0.012, hi[2] + 0.035), (0.010, hi[2] + 0.060), (0.001, hi[2] + 0.064)], (0, 0, 0), "head", rust, 28, (hd + 0.02) / (hw + 0.02)).data.vertices: v.co.y += cy + 0.012
+    g = weapon(t, "L"); bow = lambda q: (g.x, g.y + 0.56 * q, g.z + 0.17 * q * q)
+    tube([(*bow(q), 0.016 - 0.009 * abs(q)) for q in np.linspace(-1, 1, 15)], "hand.L", wood, 8, 0.03)
+    tube([(*bow(-1), 0.003), (*bow(1), 0.003)], "hand.L", rag, 5, 0.03)
+    out(t, "skeleton", {"arm.L": (48, 0, 22), "forearm.L": (20, 0, 0), "arm.R": (26, 0, 22), "forearm.R": (70, 0, 0), "head": (-4, 0, 0), "neck": (6, 0, 0)}, 0.60, 11000, stride(24, 1.0, 8, 12, 0.10, -0.05))
+
+
+def deathshade():
+    t = T.Tailor("deathshade"); m = measure(t); lo, hi, cy, hw, hd, ez, ex, ey = m
+    cloth, dark, bone_, iron = mat("deathshade_robe", (0.03, 0.02, 0.04), 0.9), mat("deathshade_dark", (0.0, 0.0, 0.0), 1.0), mat("deathshade_bone", (0.75, 0.7, 0.6), 0.5), mat("deathshade_iron", (0.3, 0.3, 0.33), 0.5, 0.9)
+    robed(t, "deathshade", cloth, 0.03, 0.36, 0.34, cloth)
+    skull(t, m, bone_, dark, glow("deathshade_eye_glow", (0.6, 1.0, 0.7), 2.5))
     top = hi[2] + 0.022
     tube([((hw + 0.055) * math.sin(a), cy + 0.016 - (hd + 0.060) * math.cos(a), top - 0.03, 0.015) for a in np.linspace(0, math.tau, 33)], "head", iron, 8, 0.02, ell=(1.5, 0.5), lateral=(0, 0, 1))
     for i in range(9):
@@ -227,7 +274,7 @@ def deathshade():
 
 
 if __name__ == "__main__":
-    for k, f in {"ghost": ghost, "grunt": grunt, "imp": imp, "sorcerer": sorcerer, "deathshade": deathshade}.items():
+    for k, f in {"ghost": ghost, "grunt": grunt, "imp": imp, "skeleton": skeleton, "sorcerer": sorcerer, "deathshade": deathshade}.items():
         if not WANT or k in WANT:
             clear()
             f()
