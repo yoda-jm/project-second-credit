@@ -107,7 +107,8 @@ const GAMES: Array[Dictionary] = [
 		"props": [["res://games/knuckles/art/models/bat.glb", "model", 0.3],
 			["res://games/knuckles/art/models/barrel.glb", "model", 0.25],
 			["res://games/knuckles/art/models/crate.glb", "model", 0.25],
-			["res://games/knuckles/art/models/knife.glb", "model", 0.2]],
+			["res://games/knuckles/art/models/hydrant.glb", "model", 0.25]],
+		"dress": "res://games/knuckles/view3d/knuckles_photo.gd",
 	},
 	{
 		"id": "flags",

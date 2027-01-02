@@ -97,7 +97,9 @@ decisions below are settled unless the owner reopens them.
    menu to load the player's original missions.
 9. Game 7, **Neon Knuckles** (working title, `godot/games/knuckles/`): playable, three stages (street, docks,
    rooftops) in `stages/*.brawl`, 1-2 players, grabs, throws, weapons, a boss. `--stage=N` starts a capture at a
-   stage. Open items: more enemy moves, a stage 4, checking timings against the arcade in MAME.
+   stage, `--last` at its last wave. Photographic look: a rainy street mirrored in its puddles (a camera under the ground, `shaders/wet_ground.gdshader`),
+   `view3d/knuckles_photo.gd`, `tools/blender/knuckles_{people,scans}.py` (the people need `MH_SRC`), `tools/art_knuckles_textures.py`; the last blow is
+   seen in slow motion. Open items: more enemy moves, a stage 4, checking timings against the arcade in MAME.
    The launcher browses games by style (chips, Tab or Q and E).
 10. Construction movies: `tools/movie_history.sh <game>` records a clip per commit (worktrees), then
    `tools/make_movie.py <game>`. GPU recording needs the monitor awake (a sleeping display stalls it): still to do
@@ -240,5 +242,5 @@ decisions below are settled unless the owner reopens them.
    The web build (`tools/build-web.sh`, `play/` on the site) downloads the games of `tools/web-games.txt` the same way;
    check new ones with `tools/test-web.sh <id>` before adding them. `--library-preview` fakes a channel for captures.
 42. **Photographic look** ([docs/photoreal.md](docs/photoreal.md)): Glimmerdeep, Bastion Coast, Brassflow, Crate Keeper, Relic Run, Lantern Links,
-   Tinplate Turbo, Whisker Alley, Frostpeak Games, Marble Drift, Nightbite, Slipfloe, Ingot Run, Inkstorm, Four Torches and Tumbletop are rebuilt with CC0 scans, baked wear masks and a shared material (`core/art/photo.gd`), with a close-up
+   Tinplate Turbo, Whisker Alley, Frostpeak Games, Marble Drift, Nightbite, Slipfloe, Ingot Run, Inkstorm, Four Torches, Tumbletop and Neon Knuckles are rebuilt with CC0 scans, baked wear masks and a shared material (`core/art/photo.gd`), with a close-up
    camera at the end of a level. Read that page before giving another game the look. Weakest so far: people and plants.
