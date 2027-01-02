@@ -33,7 +33,7 @@ func _ready() -> void:
 
 func _on_event(kind: String, d: Dictionary) -> void:
 	match kind:
-		"go": _go_t = 0.0
+		"go": _go_t = 0.0 if game.engine.wave < game.engine.level.waves.size() else 10.0
 		"hit":
 			var t := game.engine.by_id(d["target"])
 			if not t.is_empty() and t["player"] < 0:

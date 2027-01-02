@@ -425,7 +425,8 @@ FIGHTERS = {
                             1.12, boss_extras, leather=True, sole=(0.1, 0.1, 0.1), shape={"chest": 1.1, "arms": 1.1, "waist": 1.08}),
 }
 
-only = sys.argv[sys.argv.index("--") + 2:] if "--" in sys.argv else []
-for k, f in FIGHTERS.items():
-    if not only or k in only:
-        f()
+if __name__ == "__main__":
+    only = sys.argv[sys.argv.index("--") + 2:] if "--" in sys.argv else []
+    for k, f in FIGHTERS.items():
+        if not only or k in only:
+            f()

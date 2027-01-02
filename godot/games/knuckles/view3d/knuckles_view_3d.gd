@@ -1,18 +1,17 @@
 class_name KnucklesView3D
 extends Node3D
-## Neon Knuckles in 3D: a night city built along the stage (x), fighters on the street (z is depth), a side camera
-## that follows the scroll. Three themes: the street (brick fronts with lit rooms, shop windows and neon signs in
-## glass tubes, parked cars, lamps, hydrants and bins, a rain-wet road with puddles and steam from the manholes), the
-## docks (a quay with bollards and floodlights, stacked containers, a moored freighter, harbour cranes and the city
-## across the water) and the rooftops (parapets, water towers, vents, antennas, a billboard, string lights and the
-## skyline). Weapons ride the fighters' hands (bone attachments).
+## Neon Knuckles in 3D: a rainy night city built along the stage (x), fighters on the street (z is depth), a side camera
+## that follows the scroll. Three themes: the street (brick fronts, steamed-up shop windows, neon in glass tubes), the docks
+## (a pier, containers, a freighter, the lit town across the water) and the rooftops. The wet ground mirrors the scene for
+## real: a second camera, under the ground, films it (`_mirror`, shaders/wet_ground.gdshader). Materials: knuckles_photo.gd.
+## The last blow of a stage is seen in slow motion from close by, then the winners (`_close_up`).
 
 const B = preload("res://games/knuckles/engine/brawl_engine.gd")
 const M := "res://games/knuckles/art/models/"
 const MODEL := {"thug": "thug", "knifer": "knifer", "bruiser": "bruiser", "boss": "boss"}
 ## the models' build (knuckles_fighters.py): the jog covers 3.0 m per cycle-second at scale 1, so it is played
 ## at the fighter's speed over this
-const BUILD := {"knifer": 0.95, "bruiser": 1.25, "boss": 1.12}
+const BUILD := {"knifer": 0.97, "bruiser": 1.16, "boss": 1.08}
 const JOG_SPEED := 3.0
 const NEON: Array[Color] = [Color(1.0, 0.2, 0.6), Color(0.2, 0.9, 1.0), Color(0.6, 0.3, 1.0), Color(1.0, 0.75, 0.2), Color(0.3, 1.0, 0.5),
 	Color(1.0, 0.3, 0.2)]
@@ -21,13 +20,13 @@ const BLDG := {"bldg_0": 7.5, "bldg_1": 7.5, "bldg_2": 10.0, "bldg_3": 7.5, "bld
 const FRONT := -5.4  ## the building fronts on the street
 const KERB := -4.0   ## the far kerb (parked cars stand just in front of it)
 const NEAR := 3.2    ## the near kerb
+const GROUND_LAYER := 3   ## the ground itself is not in its own mirror
 const FIGHTER_LAYER := 2  ## fighters also sit on this render layer, for their own rim and key lights
 
 @export var game: KnucklesGame
 
 var _camera: Camera3D
 var _env: Environment
-var _sky_mat: ShaderMaterial
 var _set: Node3D
 var _fx: KnucklesEffects
 var _rain: CPUParticles3D
@@ -37,92 +36,119 @@ var _cam_x := 8.0
 var _time := 0.0
 var _shake := 0.0
 var _mats := {}
-var _flicker: Array = []  ## [material, base energy, phase]
+var _flicker: Array = []  ## [neon material, phase]
+var _grounds: Array[ShaderMaterial] = []
+var _mirror: SubViewport
+var _mirror_cam: Camera3D
+var _splashes: Array[Vector4] = []
+var _was: Array = []
+var _close := 0.0        ## 0: the game's view, 1: the close-up
+var _focus := Vector3.ZERO
+var _orbit := 0.0
+var _last_down := -1
+var _punch := 0.0
 
 
 func _ready() -> void:
+	_was = Photo.smooth_view(get_viewport())
 	_build_env()
+	_build_mirror()
 	_fx = KnucklesEffects.new()
 	add_child(_fx)
+	for i in 6:
+		_splashes.append(Vector4(0, 0, 1, 0))
 	game.stage_started.connect(_on_stage)
 	if game.engine:
 		_on_stage(game.engine)
 
 
+func _exit_tree() -> void:
+	Photo.restore_view(get_viewport(), _was)
+
+
 func _build_env() -> void:
-	_env = Environment.new()
-	_env.background_mode = Environment.BG_SKY
-	_sky_mat = ShaderMaterial.new()
-	_sky_mat.shader = load("res://games/knuckles/shaders/night_sky.gdshader")
-	var sky := Sky.new()
-	sky.sky_material = _sky_mat
-	sky.radiance_size = Sky.RADIANCE_SIZE_128
-	_env.sky = sky
-	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_env.ambient_light_color = Color(0.25, 0.28, 0.45)
-	_env.ambient_light_energy = 0.8
-	_env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	_env.tonemap_exposure = 1.1
+	_env = Photo.environment(KnucklesPhoto.T + "city.hdr", 0.30, 1.1 if Look.compat() else 0.50, 180.0)
+	_env.background_mode = Environment.BG_COLOR          # the photograph lights the scene; the night itself is darker
+	_env.background_color = Color(0.022, 0.024, 0.05)
+	if Look.compat():                 # the browser's renderer takes no light from a sky it does not show
+		_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		_env.ambient_light_color = Color(0.56, 0.54, 0.70)
+		_env.ambient_light_energy = 0.55
+	_env.tonemap_white = 5.0
+	_env.tonemap_exposure = 1.15
+	_env.ssao_radius = 0.5
 	_env.glow_enabled = true
-	_env.glow_intensity = 0.9
-	_env.glow_bloom = 0.12
-	_env.glow_hdr_threshold = 0.9
-	_env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
-	_env.set_glow_level(2, 1.0)
+	_env.glow_intensity = 0.75
+	_env.glow_bloom = 0.04
+	_env.glow_hdr_threshold = 1.0
+	_env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+	_env.set_glow_level(1, 0.5)
+	_env.set_glow_level(2, 0.9)
 	_env.set_glow_level(4, 0.8)
 	_env.set_glow_level(5, 0.5)
-	_env.ssao_enabled = true
-	_env.ssr_enabled = true  # the wet street mirrors the neon
-	_env.ssr_max_steps = 64
-	_env.ssr_fade_in = 0.1
-	_env.ssr_depth_tolerance = 0.3
 	Look.fog(_env, Color(0.12, 0.1, 0.22), 0.012)
-	_env.fog_sky_affect = 0.25
+	_env.fog_sky_affect = 0.0
 	_env.adjustment_enabled = true
-	_env.adjustment_saturation = 1.25
-	_env.adjustment_contrast = 1.1
+	_env.adjustment_saturation = 1.15
+	_env.adjustment_contrast = 1.06
 	var we := WorldEnvironment.new()
 	we.environment = _env
 	add_child(we)
 	var moon := DirectionalLight3D.new()
-	moon.rotation_degrees = Vector3(-45, -30, 0)
-	moon.light_color = Color(0.55, 0.62, 1.0)
-	moon.light_energy = 0.3
-	moon.shadow_enabled = true
+	moon.rotation_degrees = Vector3(-50, -30, 0)
+	moon.light_color = Color(0.55, 0.66, 1.0)
+	moon.light_energy = 0.35
 	add_child(moon)
-	# the fighters get their own soft key light from the camera side and a coloured rim from behind, so they stand
+	# the fighters get their own soft key light from the camera side and two coloured rims from behind, so they stand
 	# out from the busy set (lights on the fighter layer only)
-	var key := DirectionalLight3D.new()
-	key.rotation_degrees = Vector3(-25, 20, 0)
-	key.light_color = Color(1.0, 0.86, 0.75)
-	key.light_energy = 0.55
-	key.light_cull_mask = 1 << (FIGHTER_LAYER - 1)
-	key.light_specular = 0.3
-	add_child(key)
-	var rim := DirectionalLight3D.new()
-	rim.rotation_degrees = Vector3(-20, 160, 0)
-	rim.light_color = Color(0.55, 0.7, 1.0)
-	rim.light_energy = 1.4
-	rim.light_cull_mask = 1 << (FIGHTER_LAYER - 1)
-	add_child(rim)
-	var rim2 := DirectionalLight3D.new()
-	rim2.rotation_degrees = Vector3(-15, -150, 0)
-	rim2.light_color = Color(1.0, 0.35, 0.75)
-	rim2.light_energy = 1.0
-	rim2.light_cull_mask = 1 << (FIGHTER_LAYER - 1)
-	add_child(rim2)
+	for l: Array in [[Vector3(-28, 24, 0), Color(1.0, 0.88, 0.78), 1.5, 0.4], [Vector3(-18, 158, 0), Color(0.45, 0.72, 1.0), 2.2, 1.0], [Vector3(-14, -150, 0), Color(1.0, 0.32, 0.7), 1.7, 1.0]]:
+		var d := DirectionalLight3D.new()
+		d.rotation_degrees = l[0]
+		d.light_color = l[1]
+		d.light_energy = l[2]
+		d.light_specular = l[3]
+		d.light_cull_mask = 1 << (FIGHTER_LAYER - 1)
+		add_child(d)
 	_camera = Camera3D.new()
 	_camera.fov = 42
-	_camera.far = 600.0
+	_camera.far = 400.0
 	_camera.current = true
 	add_child(_camera)
+	if not Look.compat():
+		var at := CameraAttributesPractical.new()
+		at.dof_blur_far_distance = 7.0
+		at.dof_blur_far_transition = 5.0
+		at.dof_blur_amount = 0.06
+		_camera.attributes = at
+
+
+## The camera under the ground: what it films, upside down, is what the wet ground mirrors.
+func _build_mirror() -> void:
+	_mirror = SubViewport.new()
+	_mirror.use_hdr_2d = not Look.compat()
+	_mirror.positional_shadow_atlas_size = 0
+	_mirror.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_mirror.msaa_3d = Viewport.MSAA_DISABLED
+	add_child(_mirror)
+	_mirror_cam = Camera3D.new()
+	_mirror_cam.fov = 42
+	_mirror_cam.far = 200.0
+	_mirror_cam.cull_mask = 0xFFFFF & ~(1 << (GROUND_LAYER - 1))
+	var e := _env.duplicate() as Environment
+	e.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	e.tonemap_exposure = 1.0
+	e.glow_enabled = false
+	e.ssao_enabled = false
+	e.adjustment_enabled = false
+	_mirror_cam.environment = e
+	_mirror.add_child(_mirror_cam)
+	_mirror_cam.current = true
 
 
 # ------------------------------------------------------------------ helpers
 
 func _scene(name: String) -> Node3D:
-	return (load(M + name + ".glb") as PackedScene).instantiate()
+	return KnucklesPhoto.dress((load(M + name + ".glb") as PackedScene).instantiate())
 
 
 func _put(name: String, pos: Vector3, rot_y: float = 0.0, parent: Node3D = null) -> Node3D:
@@ -150,7 +176,10 @@ func _strip(L: float, y: float, z: float, size: Vector3, mat: Material) -> void:
 	var seg := 12.0
 	var x := -20.0
 	while x < L:
-		_box(_set, Vector3(x + seg * 0.5, y, z), Vector3(seg + 0.001, size.y, size.z), mat)
+		var b := _box(_set, Vector3(x + seg * 0.5, y, z), Vector3(seg + 0.001, size.y, size.z), mat)
+		if mat is ShaderMaterial and _grounds.has(mat):
+			b.layers = 1 << (GROUND_LAYER - 1)
+			b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		x += seg
 
 
@@ -167,41 +196,41 @@ func _glow(c: Color, energy: float) -> StandardMaterial3D:
 	return m
 
 
-## Neon in glass tubes: a pale core and a strong coloured glow.
-func _neon(c: Color, energy: float = 4.5) -> StandardMaterial3D:
+## Neon in glass tubes.
+func _neon(c: Color, energy: float = 2.6) -> ShaderMaterial:
 	var key := "neon%s%s" % [c, energy]
-	if _mats.has(key):
-		return _mats[key]
-	var m := StandardMaterial3D.new()
-	m.albedo_color = c.lerp(Color.WHITE, 0.35)
-	m.emission_enabled = true
-	m.emission = c
-	m.emission_energy_multiplier = energy
-	m.roughness = 0.2
-	_mats[key] = m
-	return m
-
-
-func _glass() -> StandardMaterial3D:
-	if not _mats.has("glass"):
-		var m := StandardMaterial3D.new()
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.albedo_color = Color(0.1, 0.13, 0.18, 0.22)
-		m.roughness = 0.03
-		m.metallic = 0.3
-		m.metallic_specular = 1.0
-		_mats["glass"] = m
-	return _mats["glass"]
-
-
-func _wet(c: Color, rough: float) -> StandardMaterial3D:
-	var key := "wet%s%s" % [c, rough]
 	if not _mats.has(key):
-		var m := StandardMaterial3D.new()
-		m.albedo_color = c
-		m.roughness = rough
-		m.metallic_specular = 1.0
+		var m := ShaderMaterial.new()
+		m.shader = load(KnucklesPhoto.S + "neon.gdshader")
+		m.set_shader_parameter("colour", c)
+		m.set_shader_parameter("power", energy)
 		_mats[key] = m
+	return _mats[key]
+
+
+func _glass() -> ShaderMaterial:
+	return KnucklesPhoto.own("shop_glass", {"t_clouds": "clouds.png"})
+
+
+## A ground that is wet: the scan it is made of, its colour, how much water stands on it.
+func _wet_ground(scan: String, mean: Color, tint: Color, scale_: float, pools: float, bump := 1.0, turned := false) -> ShaderMaterial:
+	var key := "wet" + scan
+	if not _mats.has(key):
+		var m := ShaderMaterial.new()
+		m.shader = load(KnucklesPhoto.S + "wet_ground.gdshader")
+		m.set_shader_parameter("t_col", load(KnucklesPhoto.T + scan + "_col.jpg"))
+		m.set_shader_parameter("t_nrm", load(KnucklesPhoto.T + scan + "_nrm.jpg"))
+		m.set_shader_parameter("t_clouds", load(KnucklesPhoto.T + "clouds.png"))
+		m.set_shader_parameter("t_mirror", _mirror.get_texture())
+		m.set_shader_parameter("mean", mean)
+		m.set_shader_parameter("tint", tint)
+		m.set_shader_parameter("scale", scale_)
+		m.set_shader_parameter("pools", pools)
+		m.set_shader_parameter("bump", bump)
+		m.set_shader_parameter("turned", 1.0 if turned else 0.0)
+		_mats[key] = m
+	if not _grounds.has(_mats[key]):
+		_grounds.append(_mats[key])
 	return _mats[key]
 
 
@@ -215,14 +244,14 @@ func _dress(n: Node, map: Dictionary) -> void:
 				(mi as MeshInstance3D).set_surface_override_material(i, map[m.resource_name])
 
 
-func _light(parent: Node3D, pos: Vector3, c: Color, energy: float, rng_: float) -> OmniLight3D:
+func _light(parent: Node3D, pos: Vector3, c: Color, energy: float, rng_: float, shine := 0.05) -> OmniLight3D:
 	var l := OmniLight3D.new()
 	l.position = pos
 	l.light_color = c
 	l.light_energy = energy
 	l.omni_range = rng_
 	l.omni_attenuation = 1.4
-	l.light_specular = 1.0
+	l.light_specular = shine
 	parent.add_child(l)
 	return l
 
@@ -284,7 +313,7 @@ func _make_rain(amount: int, alpha: float) -> void:
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
-	m.albedo_color = Color(0.7, 0.75, 0.95, alpha)
+	m.albedo_color = Color(0.7, 0.75, 0.95, alpha * 0.7)
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_rain.material_override = m
 	_set.add_child(_rain)
@@ -301,6 +330,8 @@ func _tower(pos: Vector3, size: Vector3, seed_: float, lit: float = 0.3) -> void
 		var m := ShaderMaterial.new()
 		m.shader = load("res://games/knuckles/shaders/tower.gdshader")
 		m.set_shader_parameter("lit_ratio", lit)
+		m.set_shader_parameter("brightness", 0.55)
+		m.set_shader_parameter("wall", Color(0.028, 0.025, 0.035))
 		_mats[key] = m
 	mi.material_override = _mats[key]
 	mi.set_instance_shader_parameter("seed", seed_)
@@ -309,12 +340,20 @@ func _tower(pos: Vector3, size: Vector3, seed_: float, lit: float = 0.3) -> void
 	_set.add_child(mi)
 
 
-func _sky(zenith: Color, horizon: Color, glow: Color, clouds: float, stars: float) -> void:
-	_sky_mat.set_shader_parameter("zenith", zenith)
-	_sky_mat.set_shader_parameter("horizon", horizon)
-	_sky_mat.set_shader_parameter("glow", glow)
-	_sky_mat.set_shader_parameter("cloud_cover", clouds)
-	_sky_mat.set_shader_parameter("star_amount", stars)
+## The lit town far away: a photograph on a long curved card.
+func _skyline(x: float, y: float, z: float, high: float, strength: float) -> void:
+	var m := KnucklesPhoto.own("skyline", {"t_town": "skyline.jpg", "strength": strength}, "skyline%s" % strength)
+	var wide := high * 875.0 / 325.0
+	for i in range(-2, 5):
+		var mi := MeshInstance3D.new()
+		var q := QuadMesh.new()
+		q.size = Vector2(wide, high)
+		mi.mesh = q
+		mi.material_override = m
+		mi.scale.x = -1.0 if i % 2 else 1.0          # mirrored every other time: no seam
+		mi.position = Vector3(x + i * wide, y + high * 0.5, z)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_set.add_child(mi)
 
 
 # ------------------------------------------------------------------ the set
@@ -327,6 +366,10 @@ func _on_stage(e: BrawlEngine) -> void:
 	_nodes.clear()
 	_items.clear()
 	_flicker.clear()
+	_grounds.clear()
+	_close = 0.0
+	_orbit = 0.0
+	_last_down = -1
 	_rain = null
 	e.event.connect(_on_event)
 	var rng := RandomNumberGenerator.new()
@@ -337,26 +380,23 @@ func _on_stage(e: BrawlEngine) -> void:
 		_: _build_street(e, rng)
 	_cam_x = e.scroll + e.view_width * 0.5
 	_place_camera(1.0, e)
+	_warm(e)
 
 
 func _build_street(e: BrawlEngine, rng: RandomNumberGenerator) -> void:
 	var L := e.level.length + 30.0
-	_sky(Color(0.01, 0.012, 0.035), Color(0.1, 0.05, 0.14), Color(0.5, 0.2, 0.32), 0.6, 0.5)
-	Look.fog(_env, Color(0.14, 0.1, 0.24), 0.014)
+	Look.fog(_env, Color(0.10, 0.085, 0.17), 0.016)
 	# the road: rain-wet asphalt, kerbs with a gutter of water, paving on both sides
-	var asphalt := Pbr.material("dark_rock", Color(0.3, 0.3, 0.36), 0.5, 0.0, 0.32)
-	var walk := Pbr.material("stone_bricks", Color(0.38, 0.37, 0.42), 0.7, 0.0, 0.55)
-	var kerb := Pbr.material("rock", Color(0.55, 0.55, 0.58), 1.0, 0.0, 0.6)
-	var water := _wet(Color(0.015, 0.015, 0.025), 0.02)
+	var asphalt := _wet_ground("asphalt", Color(0.355, 0.353, 0.332), Color(0.17, 0.17, 0.18), 0.28, 0.55)
+	var walk := _wet_ground("pavement", Color(0.526, 0.482, 0.434), Color(0.30, 0.29, 0.28), 0.42, 0.32)
+	var kerb := KnucklesPhoto.city().material("curb")
 	_strip(L, -0.1, (KERB + NEAR) * 0.5, Vector3(0, 0.2, NEAR - KERB + 0.1), asphalt)
 	_strip(L, 0.05, (FRONT - 4.0 + KERB) * 0.5, Vector3(0, 0.2, KERB - FRONT + 4.0), walk)
 	_strip(L, 0.05, NEAR + 2.0, Vector3(0, 0.2, 4.0), walk)
 	for z in [KERB + 0.08, NEAR - 0.08]:
 		_strip(L, 0.06, z, Vector3(0, 0.22, 0.18), kerb)
-	for z in [KERB + 0.3, NEAR - 0.3]:
-		_strip(L, 0.002, z, Vector3(0, 0.01, 0.28), water)  # the gutters run with rain
-	var paint := Pbr.material("rock", Color(0.85, 0.82, 0.7), 2.0, 0.0, 0.5)
-	var yellow := Pbr.material("rock", Color(0.9, 0.7, 0.2), 2.0, 0.0, 0.5)
+	var paint := KnucklesPhoto.own("road_paint", {"t_clouds": "clouds.png", "colour": Color(0.62, 0.60, 0.54)}, "paint")
+	var yellow := KnucklesPhoto.own("road_paint", {"t_clouds": "clouds.png", "colour": Color(0.66, 0.46, 0.09)}, "yellow")
 	var mid := (KERB + NEAR) * 0.5
 	for i in int(L / 4.0) + 5:  # dashed centre line, solid edge lines
 		_box(_set, Vector3(-18 + i * 4.0, 0.004, mid), Vector3(2.0, 0.01, 0.13), paint)
@@ -367,20 +407,6 @@ func _build_street(e: BrawlEngine, rng: RandomNumberGenerator) -> void:
 	while z < NEAR - 0.6:  # a zebra crossing
 		_box(_set, Vector3(cross_x, 0.005, z), Vector3(3.0, 0.01, 0.45), paint)
 		z += 0.9
-	# puddles: glossy films that mirror the neon
-	for i in int(L / 5.0):
-		var p := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = 1.0
-		cm.bottom_radius = 1.0
-		cm.height = 0.01
-		cm.radial_segments = 24
-		p.mesh = cm
-		p.material_override = water
-		p.position = Vector3(-12 + i * 5.0 + rng.randf_range(-2, 2), 0.004, rng.randf_range(KERB + 0.4, NEAR - 0.4))
-		p.scale = Vector3(rng.randf_range(0.5, 1.6), 1, rng.randf_range(0.3, 0.7))
-		p.rotation.y = rng.randf_range(-0.4, 0.4)
-		_set.add_child(p)
 	# manholes, a few breathing steam (outside the fighters' band)
 	var mx := 8.0
 	while mx < L:
@@ -416,11 +442,11 @@ func _build_street(e: BrawlEngine, rng: RandomNumberGenerator) -> void:
 		sl.position = Vector3(lx, 5.0, KERB + 0.95)
 		sl.rotation_degrees = Vector3(-90, 0, 0)
 		sl.light_color = Color(1.0, 0.78, 0.5)
-		sl.light_energy = 6.0
+		sl.light_energy = 9.0
 		sl.spot_range = 9.0
 		sl.spot_angle = 50.0
 		sl.spot_attenuation = 0.8
-		sl.shadow_enabled = true
+		sl.shadow_enabled = not Look.compat()   # its shadows speckle there
 		_set.add_child(sl)
 		_light(_set, Vector3(lx, 4.6, KERB + 1.0), Color(1.0, 0.8, 0.55), 0.8, 9.0)
 		_light(_set, Vector3(lx + 7.0, 4.0, NEAR + 2.5), Color(1.0, 0.78, 0.55), 2.6, 10.0)  # the lamps behind the camera
@@ -428,8 +454,8 @@ func _build_street(e: BrawlEngine, rng: RandomNumberGenerator) -> void:
 	# parked cars in the far lane, never in front of the fight
 	var cx := 11.0
 	while cx < L:
-		_put("car_%d" % rng.randi_range(0, 2), Vector3(cx, 0, KERB + 0.95), 0.0 if rng.randf() < 0.5 else PI)
-		cx += 7.0 * rng.randi_range(3, 5)
+		_put("covered_car", Vector3(cx, 0, KERB + 1.05), PI * 0.5 if rng.randf() < 0.5 else -PI * 0.5)
+		cx += 7.0 * rng.randi_range(4, 6)
 	# street furniture on the far sidewalk
 	var fx := 2.0
 	while fx < L:
@@ -444,8 +470,10 @@ func _build_street(e: BrawlEngine, rng: RandomNumberGenerator) -> void:
 				_put("trash_bags", Vector3(fx, 0.15, FRONT + 0.5))
 				_put("trash_bags", Vector3(fx + 0.7, 0.15, FRONT + 0.4), 1.3)
 			5:
-				_put("barrel", Vector3(fx, 0.15, FRONT + 0.7))
-				_light(_set, Vector3(fx, 1.5, FRONT + 1.2), Color(1.0, 0.5, 0.2), 1.6, 5.0)
+				_put("barrel", Vector3(fx, 0.15, FRONT + 0.7), rng.randf() * 6.0)
+				_put("carton", Vector3(fx + 0.85, 0.15, FRONT + 0.6), rng.randf() * 6.0)
+				if rng.randf() < 0.6:
+					_put("carton", Vector3(fx + 0.8, 0.64, FRONT + 0.6), rng.randf() * 6.0)
 		fx += rng.randf_range(4.0, 8.0)
 	_make_rain(1600, 0.16)
 
@@ -453,43 +481,51 @@ func _build_street(e: BrawlEngine, rng: RandomNumberGenerator) -> void:
 ## One street building, dressed: brick tint, the sign's two neon colours, the shop's glow, the awning's stripes.
 func _building(name: String, pos: Vector3, rng: RandomNumberGenerator) -> void:
 	var n := _put(name, pos)
-	var tint := Color.from_hsv(rng.randf_range(0.0, 0.08), rng.randf_range(0.25, 0.5), rng.randf_range(0.4, 0.62))
-	if rng.randf() < 0.25:  # a painted front now and then
-		tint = Color.from_hsv(rng.randf_range(0.45, 0.62), 0.2, 0.45)
+	var wall: String = _pick(rng, ["brick_red", "brick_red", "brick_dark", "brick_grey"])
 	var c1: Color = _pick(rng, NEON)
 	var c2: Color = _pick(rng, NEON)
 	while c2 == c1:
 		c2 = _pick(rng, NEON)
-	var shop := c1.lerp(Color(1.0, 0.9, 0.75), 0.45)
-	var neon1 := _neon(c1, 5.0)
+	var shop := Color(1.0, 0.80, 0.56).lerp(c1, 0.12)
+	var neon1 := _neon(c1)
 	if rng.randf() < 0.3:  # a sign with a tired transformer, buzzing on and off
 		neon1 = neon1.duplicate()
-		_flicker.append([neon1, 5.0, rng.randf() * 10.0])
-	_dress(n, {"brick": Pbr.material("stone_bricks", tint, 0.5), "glass": _glass(), "neon": neon1, "neon2": _neon(c2, 4.0),
-		"shop_glow": _glow(shop, 0.75), "awning_a": Pbr.material("planks", c2.darkened(0.45), 2.0), "awning_b": Pbr.material("planks", Color(0.8, 0.78, 0.72), 2.0)})
-	_light(_set, pos + Vector3(0, 3.6, 1.6), c1, 2.4, 8.0)          # the sign lights the pavement
-	_light(_set, pos + Vector3(rng.randf_range(-2, 2), 3.5, 5.6), c1.lerp(Color(0.6, 0.6, 1.0), 0.4), 1.4, 9.0)  # and the road
-	_light(_set, pos + Vector3(0, 1.4, 1.4), shop, 1.2, 6.0)         # the shop window's spill
-	_light(_set, pos + Vector3(0, 5.8, 1.0), Color(1.0, 0.7, 0.45), 0.5, 5.0)  # the lit rooms above
+		_flicker.append([neon1, rng.randf() * 10.0])
+	var cloth := KnucklesPhoto.people().material("rib")
+	_dress(n, {"brick": KnucklesPhoto.city().material(wall), "glass": _glass(), "neon": neon1, "neon2": _neon(c2, 2.2), "shop_glow": KnucklesPhoto.own("pane", {"t_clouds": "clouds.png", "colour": shop, "power": 0.55}, "pane%s" % c1), "bulb": _glow(Color(1.0, 0.85, 0.62), 3.0),
+		"goods_a": _glow(Color(0.30, 0.07, 0.05), 0.12), "goods_b": _glow(Color(0.35, 0.26, 0.10), 0.12), "goods_c": _glow(Color(0.10, 0.17, 0.26), 0.12), "goods_d": _glow(Color(0.42, 0.38, 0.32), 0.12), "counter": KnucklesPhoto.city().material("tank_wood"),
+		"room_warm": _glow(Color(0.85, 0.48, 0.20), 0.28), "room_side": _glow(Color(0.50, 0.30, 0.16), 0.2), "room_cool": _glow(Color(0.30, 0.42, 0.66), 0.4), "room_cool_side": _glow(Color(0.2, 0.26, 0.4), 0.15), "blind": _glow(Color(0.6, 0.42, 0.24), 0.18),
+		"curtain_red": _glow(Color(0.35, 0.06, 0.06), 0.12), "curtain_teal": _glow(Color(0.06, 0.22, 0.22), 0.12), "tv": _glow(Color(0.3, 0.5, 0.9), 1.2),
+		"awning_a": KnucklesPhoto.own("awning", {"t_col": "burlap_col.jpg", "t_nrm": "burlap_nrm.jpg", "t_clouds": "clouds.png", "colour": c2.darkened(0.5).lerp(Color(0.2, 0.05, 0.05), 0.4)}, "aw%s" % c2),
+		"awning_b": KnucklesPhoto.own("awning", {"t_col": "burlap_col.jpg", "t_nrm": "burlap_nrm.jpg", "t_clouds": "clouds.png", "colour": Color(0.55, 0.52, 0.46)}, "aw")})
+	_light(_set, pos + Vector3(-BLDG[name] * 0.2, 3.5, 1.3), c1, 2.6, 7.0)          # the sign lights the front and the pavement
+	_light(_set, pos + Vector3(BLDG[name] * 0.22, 3.5, 1.3), c1.lerp(c2, 0.35), 2.2, 7.0)
+	_light(_set, pos + Vector3(rng.randf_range(-2, 2), 3.2, 5.0), c1.lerp(Color(0.6, 0.6, 1.0), 0.3), 1.8, 8.0)  # and the road
+	_light(_set, pos + Vector3(0, 1.5, 1.2), shop, 1.6, 5.0)         # the shop window's spill
+	_light(_set, pos + Vector3(0, 6.4, 1.6), Color(1.0, 0.72, 0.5), 1.0, 5.0)  # the lit rooms above
+	if rng.randf() < 0.5:
+		_put("camera", pos + Vector3(rng.randf_range(-1.0, 1.0), 4.2, 0.05))
 
 
 ## A narrow alley: a back wall with a caged bulb, a dumpster, steam from a vent.
 func _alley(x: float, rng: RandomNumberGenerator) -> void:
-	var brick := Pbr.material("stone_bricks", Color(0.3, 0.22, 0.2), 0.5)
-	_box(_set, Vector3(x + 1.5, 4.0, FRONT - 3.4), Vector3(3.2, 8.0, 0.4), brick)
-	_box(_set, Vector3(x + 1.5, 0.05, FRONT - 1.6), Vector3(3.2, 0.2, 3.6), Pbr.material("dark_rock", Color(0.25, 0.25, 0.3), 0.5, 0.0, 0.4))
-	_box(_set, Vector3(x + 1.5, 2.8, FRONT - 3.15), Vector3(0.18, 0.18, 0.12), _glow(Color(0.7, 1.0, 0.8), 6.0))
-	_light(_set, Vector3(x + 1.5, 2.6, FRONT - 2.4), Color(0.55, 1.0, 0.75), 2.0, 5.5)
-	_put("dumpster", Vector3(x + 1.5, 0.15, FRONT - 2.4), rng.randf_range(-0.15, 0.15))
+	_box(_set, Vector3(x + 1.5, 4.0, FRONT - 3.4), Vector3(3.2, 8.0, 0.4), KnucklesPhoto.city().material("brick_dark"))
+	_box(_set, Vector3(x + 1.5, 0.05, FRONT - 1.6), Vector3(3.2, 0.2, 3.6), _wet_ground("asphalt", Color(), Color(), 0.0, 0.0)).layers = 1 << (GROUND_LAYER - 1)
+	_put("shutter_door", Vector3(x + 1.0, 0.15, FRONT - 3.1)).scale = Vector3(1.25, 1.0, 1.0)
+	_put("utility_box", Vector3(x + 2.45, 1.1, FRONT - 3.2))
+	_box(_set, Vector3(x + 1.5, 3.1, FRONT - 3.1), Vector3(0.7, 0.07, 0.09), _neon(Color(0.75, 1.0, 0.85), 2.4))
+	_light(_set, Vector3(x + 1.5, 2.9, FRONT - 2.4), Color(0.6, 1.0, 0.78), 2.6, 5.5)
+	_put("trash_bags", Vector3(x + 2.2, 0.15, FRONT - 1.5), rng.randf() * 6.0)
+	_put("bin", Vector3(x + 2.5, 0.15, FRONT - 0.6), rng.randf() * 6.0)
+	_put("carton", Vector3(x + 0.5, 0.15, FRONT - 1.9), rng.randf() * 6.0)
 	_steam(Vector3(x + 0.6, 0.2, FRONT - 1.2), 10)
 
 
 func _build_docks(e: BrawlEngine, rng: RandomNumberGenerator) -> void:
 	var L := e.level.length + 30.0
-	_sky(Color(0.008, 0.015, 0.04), Color(0.06, 0.07, 0.13), Color(0.4, 0.22, 0.25), 0.5, 1.0)
-	Look.fog(_env, Color(0.1, 0.11, 0.2), 0.006)
-	var planks := Pbr.material("planks", Color(0.4, 0.36, 0.33), 0.7, 0.0, 0.4)
-	var concrete := Pbr.material("rock", Color(0.42, 0.42, 0.45), 0.8, 0.0, 0.8)
+	Look.fog(_env, Color(0.07, 0.085, 0.16), 0.006)
+	var planks := _wet_ground("pier", Color(0.42, 0.37, 0.32), Color(0.20, 0.175, 0.155), 0.30, 0.18, 1.0, true)
+	var concrete := KnucklesPhoto.city().material("concrete")
 	_strip(L, -0.1, -3.0, Vector3(0, 0.2, 19.0), planks)   # the pier deck, from the quay edge to past the camera
 	_strip(L, -0.35, -12.6, Vector3(0, 0.7, 1.2), concrete)  # the quay's edge beam
 	_strip(L, 0.02, -11.9, Vector3(0, 0.06, 0.25), _glow(Color(0.8, 0.6, 0.1), 0.05))  # the edge's yellow line
@@ -539,12 +575,7 @@ func _build_docks(e: BrawlEngine, rng: RandomNumberGenerator) -> void:
 		_put("crane", Vector3(cx + rng.randf_range(-4, 4), 0.0, -58.0 - rng.randf_range(0, 6)), rng.randf_range(-0.6, 0.6) + PI * 0.5)
 	# the far quay and the city across the water
 	_box(_set, Vector3(L * 0.5, -0.5, -62.0), Vector3(L + 300, 2.0, 12.0), concrete)
-	for i in 26:
-		var wx := -60.0 + i * (L + 150.0) / 26.0 + rng.randf_range(-3, 3)
-		_tower(Vector3(wx, 0.0, -68.0 - rng.randf_range(0, 6)), Vector3(rng.randf_range(10, 16), rng.randf_range(5, 10), 8.0), float(i), 0.12)
-	for i in 60:
-		var tx := rng.randf_range(-100, L + 100)
-		_tower(Vector3(tx, 0.0, rng.randf_range(-150, -110)), Vector3(rng.randf_range(6, 14), rng.randf_range(12, 60), rng.randf_range(6, 14)), 100.0 + i, 0.35)
+	_skyline(40.0, -4.0, -92.0, 46.0, 0.55)
 	for i in 10:  # dock lights across the water, their reflections in the swell
 		_box(_set, Vector3(-40 + i * (L + 80) / 10.0, 9.0, -64.0), Vector3(0.35, 0.15, 0.15), _glow(Color(1.0, 0.7, 0.35), 6.0))
 	# stacks of containers behind the fight, with gaps that let the harbour show through
@@ -574,7 +605,6 @@ func _build_docks(e: BrawlEngine, rng: RandomNumberGenerator) -> void:
 			1: _put("rope_coil", Vector3(px, 0, -3.5))
 			2:
 				_put("barrel", Vector3(px, 0, -3.7))
-				_light(_set, Vector3(px, 1.5, -3.2), Color(1.0, 0.5, 0.2), 1.6, 5.0)
 			3:
 				_put("crate", Vector3(px, 0, -3.7), 0.3)
 				_put("crate", Vector3(px + 0.1, 0.6, -3.7), 1.0)
@@ -583,18 +613,15 @@ func _build_docks(e: BrawlEngine, rng: RandomNumberGenerator) -> void:
 
 func _build_rooftops(e: BrawlEngine, rng: RandomNumberGenerator) -> void:
 	var L := e.level.length + 30.0
-	_sky(Color(0.02, 0.012, 0.05), Color(0.14, 0.07, 0.2), Color(0.6, 0.22, 0.4), 0.35, 1.0)
-	Look.fog(_env, Color(0.16, 0.08, 0.24), 0.006)
-	var tar := Pbr.material("rock", Color(0.3, 0.3, 0.34), 0.6, 0.0, 0.7)
-	var brick := Pbr.material("stone_bricks", Color(0.45, 0.36, 0.34), 0.5)
-	var coping := Pbr.material("rock", Color(0.6, 0.58, 0.55), 1.0)
-	_strip(L, -0.1, 0.0, Vector3(0, 0.2, 14.0), tar)
-	_strip(L, -10.0, -1.0, Vector3(0, 20.0, 10.0), brick)
+	Look.fog(_env, Color(0.12, 0.08, 0.19), 0.006)
+	var tar := _wet_ground("gravel", Color(0.251, 0.235, 0.213), Color(0.15, 0.15, 0.17), 0.45, 0.5)
+	var brick := KnucklesPhoto.city().material("brick_red")
+	var coping := KnucklesPhoto.city().material("stone")
+	_strip(L, -0.1, 2.0, Vector3(0, 0.2, 18.0), tar)
+	_strip(L, -10.3, -1.0, Vector3(0, 20.0, 10.0), brick)
 	_strip(L, 0.55, -6.3, Vector3(0, 1.1, 0.35), brick)       # the parapet
 	_strip(L, 1.15, -6.3, Vector3(0, 0.1, 0.5), coping)
 	_strip(L, 0.08, -5.95, Vector3(0, 0.16, 0.3), coping)      # the flashing along its foot
-	_strip(L, 0.3, 5.7, Vector3(0, 0.6, 0.3), brick)           # the low wall along the near edge
-	_strip(L, 0.64, 5.7, Vector3(0, 0.08, 0.42), coping)
 	# the kit between the fight and the parapet
 	var x := -6.0
 	var kinds := ["water_tank", "ac_unit", "vents", "antenna", "stair_hut", "ac_unit", "vents"]
@@ -619,7 +646,7 @@ func _build_rooftops(e: BrawlEngine, rng: RandomNumberGenerator) -> void:
 		for j in 2:
 			var t := MeshInstance3D.new()
 			t.mesh = tube
-			t.material_override = _neon(c if j == 0 else NEON[(k + 2) % NEON.size()], 5.0)
+			t.material_override = _neon(c if j == 0 else NEON[(k + 2) % NEON.size()], 2.6)
 			t.position = Vector3(lx, 1.45 + j * 0.2, -6.08)
 			t.rotation.z = PI * 0.5
 			_set.add_child(t)
@@ -629,24 +656,6 @@ func _build_rooftops(e: BrawlEngine, rng: RandomNumberGenerator) -> void:
 		lx += 10.0
 		k += 1
 	_string_lights(L)
-	# the near side of the roof: a pipe run on low stands
-	var pipe := Pbr.material("metal", Color(0.45, 0.45, 0.5), 1.0, 0.8, 0.6)
-	var pm := CylinderMesh.new()
-	pm.top_radius = 0.09
-	pm.bottom_radius = 0.09
-	pm.height = 12.0
-	pm.radial_segments = 12
-	var px := -20.0
-	while px < L:
-		var pmi := MeshInstance3D.new()
-		pmi.mesh = pm
-		pmi.material_override = pipe
-		pmi.position = Vector3(px + 6.0, 0.28, NEAR + 0.9)
-		pmi.rotation.z = PI * 0.5
-		_set.add_child(pmi)
-		for sx in [px + 1.0, px + 6.0, px + 11.0]:
-			_box(_set, Vector3(sx, 0.1, NEAR + 0.9), Vector3(0.08, 0.2, 0.3), pipe)
-		px += 12.0
 	# the neighbours' roofs, lower, with a billboard and water towers; then the skyline
 	var nx := -20.0
 	var b := 0
@@ -658,22 +667,24 @@ func _build_rooftops(e: BrawlEngine, rng: RandomNumberGenerator) -> void:
 		if b % 2 == 0:
 			var bb := _put("billboard_%d" % ((b / 2) % 2), Vector3(nx + w * 0.5, h, -14.0))
 			var c: Color = _pick(rng, NEON)
-			_dress(bb, {"neon": _neon(c, 5.0), "neon2": _neon(_pick(rng, NEON), 4.0)})
+			_dress(bb, {"neon": _neon(c), "neon2": _neon(_pick(rng, NEON), 2.2)})
 			_light(_set, Vector3(nx + w * 0.5, h + 4.0, -11.0), c, 3.0, 14.0)
 		else:
 			_put("water_tank", Vector3(nx + w * 0.3, h, -12.0))
 			_put("water_tank", Vector3(nx + w * 0.65, h, -15.0))
 		nx += w
 		b += 1
-	for i in 70:
+	_skyline(30.0, -12.0, -95.0, 50.0, 0.55)
+	for i in 12:
 		var tx := rng.randf_range(-40, L + 40)
-		var th := rng.randf_range(20, 70)
+		var th := rng.randf_range(-4, 12)
 		var tz := rng.randf_range(-80, -32)
 		var tw := rng.randf_range(6, 12)
 		_tower(Vector3(tx, -30.0, tz), Vector3(tw, th + 30.0, tw * rng.randf_range(0.7, 1.3)), float(i), 0.3)
 		_box(_set, Vector3(tx, th + 0.15, tz), Vector3(0.3, 0.3, 0.3), _glow(Color(1, 0.1, 0.1), 6.0))
 		if rng.randf() < 0.15:  # a neon crown on some towers
-			_box(_set, Vector3(tx, th - 1.0, tz + tw * 0.5 + 0.1), Vector3(tw * 0.9, 0.25, 0.1), _neon(_pick(rng, NEON), 4.0))
+			_box(_set, Vector3(tx, th - 1.0, tz + tw * 0.5 + 0.1), Vector3(tw * 0.9, 0.25, 0.1), _neon(_pick(rng, NEON), 2.2))
+	_make_rain(900, 0.12)
 
 
 ## Warm bulbs on a wire, sagging between poles along the parapet (one multimesh).
@@ -698,7 +709,7 @@ func _string_lights(L: float) -> void:
 			mm.set_instance_transform(i * per + j, Transform3D(Basis(), Vector3(px, py, -5.9)))
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
-	mi.material_override = _glow(Color(1.0, 0.8, 0.5), 5.0)
+	mi.material_override = _glow(Color(1.0, 0.8, 0.5), 3.0)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_set.add_child(mi)
 	var wire := _glow(Color(0.05, 0.05, 0.05), 0.0)
@@ -723,7 +734,7 @@ func _fighter_node(f: Dictionary) -> Dictionary:
 		slot = BoneAttachment3D.new()
 		slot.bone_name = "hand.R"
 		skel.add_child(slot)
-	return {"node": n, "anim": ap, "slot": slot, "weapon": "", "wnode": null, "last": "", "build": BUILD.get(name, 1.0)}
+	return {"node": n, "anim": ap, "slot": slot, "weapon": "", "wnode": null, "last": "", "build": BUILD.get(name, 1.0), "from": Vector3.INF, "to": Vector3.INF, "stamp": -1.0}
 
 
 func _set_weapon(d: Dictionary, kind: String) -> void:
@@ -763,18 +774,49 @@ func _on_event(kind: String, d: Dictionary) -> void:
 	var e := game.engine
 	match kind:
 		"hit":
-			_fx.hit(d["pos"] + Vector3(0, 0, 0.3), d["damage"] >= 14)
-			_shake = 0.35 if d["damage"] >= 14 else 0.15
+			var by := e.by_id(d["id"])
+			var heavy: bool = d["damage"] >= 14
+			_fx.hit(d["pos"] + Vector3(0, 0, 0.3), heavy, float(by.get("facing", 1)))
+			_shake = maxf(_shake, 0.45 if heavy else 0.18)
+			_punch = maxf(_punch, 1.0 if heavy else 0.35)
+			var v := e.by_id(d["target"])
+			if not v.is_empty() and v["player"] < 0:
+				_last_down = d["target"]
 		"knockdown", "slam":
-			_fx.dust(d["pos"] + Vector3(0, 0.1, 0))
+			_splash(d["pos"], 1.0 if kind == "slam" else 0.6)
+			_fx.splash(d["pos"] + Vector3(0, 0.08, 0), kind == "slam")
 			if kind == "slam":
-				_shake = 0.6
+				_shake = 0.7
+				_punch = 1.0
 		"ko":
-			_fx.ko(d["pos"] + Vector3(0, 1.0, 0))
+			_fx.ko(d["pos"] + Vector3(0, 0.5, 0))
 		"weapon_break":
 			var f := e.by_id(d["id"])
 			if not f.is_empty():
 				_fx.splinters(f["pos"] + Vector3(f["facing"] * 0.8, 1.2, 0))
+
+
+func _splash(at: Vector3, strength: float) -> void:
+	_splashes.pop_back()
+	_splashes.push_front(Vector4(at.x, at.z, 0.0, strength))
+
+
+## Everything the stage will need is drawn once, tiny, behind the loading screen: no stop when it first appears.
+func _warm(e: BrawlEngine) -> void:
+	var box := Node3D.new()
+	_set.add_child(box)
+	box.position = Vector3(_cam_x, 1.2, 0.0)
+	var kinds := {"bat": 1, "knife": 1, "crate": 1, "hero_a": 1, "hero_b": 1}
+	for w in e.level.waves:
+		for f in w["enemies"]:
+			kinds[MODEL.get(f["kind"], "thug")] = 1
+	for m: String in kinds:
+		var n := _scene(m)
+		n.scale = Vector3.ONE * 0.003
+		box.add_child(n)
+	for tex in ["glow", "smoke", "soft"]:
+		_fx.burst(box.position, Color.BLACK, 1, 0.1, 0.1, 0.001, 0.0, 0.0, 1.0, tex)
+	get_tree().create_timer(0.5).timeout.connect(box.queue_free)
 
 
 # ------------------------------------------------------------------ per frame
@@ -784,6 +826,7 @@ func _process(delta: float) -> void:
 	if e == null or _set == null:
 		return
 	_time += delta
+	var pace: float = 0.0 if game.frozen() else game.pace
 	var alive := {}
 	for f in e.fighters:
 		alive[f["id"]] = true
@@ -791,9 +834,16 @@ func _process(delta: float) -> void:
 			_nodes[f["id"]] = _fighter_node(f)
 		var d: Dictionary = _nodes[f["id"]]
 		var n: Node3D = d["node"]
-		n.position = f["pos"]
-		n.rotation.y = lerp_angle(n.rotation.y, PI * 0.5 * f["facing"], 1.0 - exp(-delta * 20.0))
-		var a := _anim_for(f)
+		if d["stamp"] != e.time:                  # between two ticks: slow motion stays smooth
+			d["from"] = d["to"] if (d["to"] as Vector3).distance_to(f["pos"]) < 0.8 else f["pos"]
+			d["to"] = f["pos"]
+			d["stamp"] = e.time
+		n.position = (d["from"] as Vector3).lerp(d["to"], game.alpha)
+		if pace == 0.0 and f["state"] in [B.S.HITSTUN, B.S.DOWN]:
+			n.position.x += sin(_time * 190.0) * 0.022           # the blow shakes whoever takes it
+		var won: bool = e.phase == B.Phase.CLEAR and f["player"] >= 0 and f["alive"]
+		n.rotation.y = lerp_angle(n.rotation.y, 0.25 * f["facing"] if won else PI * 0.5 * f["facing"], 1.0 - exp(-delta * (5.0 if won else 20.0)))
+		var a := "victory" if won and game.end_time > 0.25 else _anim_for(f)
 		var ap: AnimationPlayer = d["anim"]
 		if a != d["last"] or (f["state"] == B.S.ATTACK and f["t"] < 0.02):
 			ap.play(a, 0.06, 1.3 if f["state"] == B.S.ATTACK else 1.0)
@@ -802,16 +852,16 @@ func _process(delta: float) -> void:
 			d["last"] = a
 		if a == "walk":  # the jog's feet keep pace with the ground
 			var v: Vector3 = f["vel"]
-			ap.speed_scale = clampf(Vector2(v.x, v.z).length() / (JOG_SPEED * d["build"]), 0.6, 1.8)
+			ap.speed_scale = clampf(Vector2(v.x, v.z).length() / (JOG_SPEED * d["build"]), 0.6, 1.8) * pace
 		else:
-			ap.speed_scale = 1.0
+			ap.speed_scale = pace
 		_set_weapon(d, f["weapon"])
-		# the fallen fade away; blinking while invulnerable
-		n.visible = f["state"] != B.S.DEAD or ap.is_playing() or fmod(_time, 0.2) < 0.1
-		if f["state"] == B.S.DEAD and not ap.is_playing():
-			n.scale = n.scale.lerp(Vector3(1, 0.01, 1), delta * 2.0)
-		if f["invuln"] > 0.0:
-			n.visible = fmod(_time, 0.12) < 0.07
+		# the fallen sink away once the fight has moved on; blinking while invulnerable
+		n.visible = not (f["invuln"] > 0.0 and fmod(_time, 0.12) >= 0.07)
+		if f["state"] == B.S.DEAD and not ap.is_playing() and f["player"] < 0:
+			d["gone"] = d.get("gone", 0.0) + delta
+			n.position.y = -0.5 * smoothstep(2.0, 4.0, d["gone"])
+			n.visible = d["gone"] < 4.0
 	# items on the ground
 	var seen := {}
 	for it in e.items:
@@ -827,18 +877,87 @@ func _process(delta: float) -> void:
 			_items[id].queue_free()
 			_items.erase(id)
 	for f in _flicker:  # buzzing signs: mostly on, dropping out in short stutters
-		var ph: float = _time * 1.7 + f[2]
-		var off := fmod(ph, 6.0) < 0.35 and sin(ph * 60.0) > -0.2
-		(f[0] as StandardMaterial3D).emission_energy_multiplier = f[1] * (0.08 if off else 1.0)
+		var ph: float = _time * 1.7 + f[1]
+		(f[0] as ShaderMaterial).set_shader_parameter("on", 0.1 if fmod(ph, 6.0) < 0.35 and sin(ph * 60.0) > -0.2 else 1.0)
+	_ground(delta * pace, e)
 	_place_camera(delta, e)
 	if _rain:
 		_rain.position = Vector3(_cam_x + 1.0, 8.5, -1.0)
 
 
+## Who stands on the wet ground (a soft shadow under each) and what fell into it.
+func _ground(delta: float, e: BrawlEngine) -> void:
+	var on: Array[Vector4] = []
+	for f in e.fighters:
+		var d: Dictionary = _nodes.get(f["id"], {})
+		if d.is_empty() or not (d["node"] as Node3D).visible or on.size() >= 14:
+			continue
+		var n: Node3D = d["node"]
+		var lying: bool = f["state"] in [B.S.DOWN, B.S.DEAD]
+		on.append(Vector4(n.position.x - (0.6 * f["facing"] if lying else 0.0), n.position.z, 1.0 if lying else 0.5, 0.75 * clampf(1.0 - n.position.y * 0.5, 0.2, 1.0)))
+	while on.size() < 14:
+		on.append(Vector4(0, 0, 1, 0))
+	for i in _splashes.size():
+		_splashes[i].z = minf(_splashes[i].z + delta * 0.8, 1.0)
+	for m in _grounds:
+		m.set_shader_parameter("body", on)
+		m.set_shader_parameter("splash", _splashes)
+
+
 func _place_camera(delta: float, e: BrawlEngine) -> void:
 	_cam_x = lerpf(_cam_x, e.scroll + e.view_width * 0.5, 1.0 - exp(-delta * 4.0))
 	_shake = maxf(0.0, _shake - delta * 3.0)
+	_punch = maxf(0.0, _punch - delta * 6.0)
 	var s := _shake * _shake * (0.25 if Settings.camera_shake else 0.0)
 	var j := Vector3(sin(_time * 70.0), sin(_time * 61.0), 0) * s
-	_camera.position = Vector3(_cam_x, 3.4, 10.5) + j
-	_camera.look_at(Vector3(_cam_x, 1.1, -0.3) + j)
+	var at := Transform3D(Basis(), Vector3(_cam_x, 2.45, 10.3 - 0.10 * _punch)).looking_at(Vector3(_cam_x, 1.85, -0.3))
+	var fov := 42.0
+	var near: bool = game.ending or e.phase == B.Phase.CLEAR
+	_close = move_toward(_close, 1.0 if near else 0.0, delta / (0.55 if near else 1.0))
+	if _close > 0.0:
+		var c := _close_up(delta, e)
+		var k := smoothstep(0.0, 1.0, _close)
+		at = at.interpolate_with(c, k)
+		fov = lerpf(fov, 34.0, k)
+	_camera.transform = at
+	_camera.position += j * (1.0 - 0.7 * _close)
+	_camera.fov = fov
+	if _camera.attributes:
+		(_camera.attributes as CameraAttributesPractical).dof_blur_far_enabled = _close > 0.15
+	# the same eye under the ground
+	var size := Vector2i(get_viewport().get_visible_rect().size * get_viewport().get_screen_transform().get_scale() * (0.35 if Look.compat() else 0.5))
+	size = size.clamp(Vector2i(64, 64), Vector2i(1280, 720))
+	if _mirror.size != size:
+		_mirror.size = size
+	var look := -_camera.basis.z
+	var p := _camera.position
+	_mirror_cam.transform = Transform3D(Basis(), Vector3(p.x, -p.y, p.z)).looking_at(Vector3(p.x + look.x, -p.y - look.y, p.z + look.z))
+	_mirror_cam.fov = fov
+
+
+## Near the last one to fall, then slowly round the winners.
+func _close_up(delta: float, e: BrawlEngine) -> Transform3D:
+	var to := _focus
+	var won := e.phase == B.Phase.CLEAR
+	if won:
+		to = Vector3.ZERO
+		var n := 0
+		for f in e.players():
+			if f["alive"] and _nodes.has(f["id"]):
+				to += (_nodes[f["id"]]["node"] as Node3D).position
+				n += 1
+		to = to / maxf(n, 1)
+		_orbit += delta
+	elif _nodes.has(_last_down):
+		to = (_nodes[_last_down]["node"] as Node3D).position
+	_focus = to if _close < 0.05 else _focus.lerp(to, 1.0 - exp(-delta * (2.2 if won else 9.0)))
+	var spread := 0.0
+	if won:
+		for f in e.players():
+			if f["alive"]:
+				spread = maxf(spread, absf(f["pos"].x - to.x))
+	var a := (-0.42 + 0.16 * _orbit) if won else -0.30
+	var far := 3.9 + spread * 1.5
+	var from := _focus + Vector3(sin(a) * far, 0.95 + 0.06 * _orbit, cos(a) * far)
+	from.z = maxf(from.z, KERB + 1.5)
+	return Transform3D(Basis(), from).looking_at(_focus + Vector3(0, 1.08 if won else 0.9, 0))

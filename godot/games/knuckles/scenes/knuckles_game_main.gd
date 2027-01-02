@@ -17,6 +17,8 @@ func _ready() -> void:
 	if first > 0:
 		game.stage = first
 		game._start_stage()
+	if args.has("--last"):
+		game.skip_to_last()
 	var pause := PauseMenu.new()
 	add_child(pause)
 	pause.restart_requested.connect(func(): game.start())

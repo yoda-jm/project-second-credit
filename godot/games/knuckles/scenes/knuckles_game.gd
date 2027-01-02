@@ -19,6 +19,10 @@ var demo := false
 var demo_locked := false
 var end_time := 0.0
 var over := false
+var ending := false   ## the last one is falling
+var pace := 1.0       ## 1 in play, slower for the last blow of a stage
+var alpha := 1.0      ## how far the picture is between two ticks
+var _slow := 0.0      ## seconds of slow motion left
 var _acc := 0.0
 var _freeze := 0  ## hit-stop ticks left
 var _bots := [BrawlBot.new(1), BrawlBot.new(2)]
@@ -44,12 +48,35 @@ func _start_stage() -> void:
 	engine.score = _carry_score
 	engine.event.connect(_on_event)
 	end_time = 0.0
+	pace = 1.0
+	_slow = 0.0
+	ending = false
 	stage_started.emit(engine)
 
 
 func _on_event(kind: String, d: Dictionary) -> void:
 	if kind == "hit":
-		_freeze = 4 if d["damage"] >= 14 else 2
+		_freeze = 7 if d["damage"] >= 14 else 3
+	if kind in ["hit", "throw"] and engine.wave == engine.level.waves.size() - 1 and engine.enemies().all(func(f): return f["hp"] <= 0):
+		_slow = 1.9
+		ending = true
+
+
+## The blow lands and everything stops for a moment.
+func frozen() -> bool:
+	return _freeze > 0
+
+
+## For captures: straight to the last wave, its people already tired.
+func skip_to_last() -> void:
+	engine.wave = engine.level.waves.size() - 1
+	engine.scroll = engine.level.waves[engine.wave]["at"] - engine.view_width * 0.9
+	engine.lock_right = engine.level.waves[engine.wave]["at"]
+	for p in engine.players():
+		p["pos"].x += engine.scroll + 3.0
+	engine.event.connect(func(kind, d):
+		if kind == "spawn":
+			engine.by_id(d["id"])["hp"] = 20)
 
 
 func _process(delta: float) -> void:
@@ -57,7 +84,9 @@ func _process(delta: float) -> void:
 		return
 	if engine.phase != B.Phase.PLAY:
 		end_time += delta
-		if end_time > 4.0:
+		pace = 1.0
+		alpha = 1.0
+		if end_time > (6.5 if engine.phase == B.Phase.CLEAR else 4.0):
 			if engine.phase == B.Phase.CLEAR and stage + 1 < stages.size():
 				_carry_score = engine.score
 				stage += 1
@@ -68,7 +97,9 @@ func _process(delta: float) -> void:
 				if demo:
 					get_tree().create_timer(6.0).timeout.connect(func(): start(_seed + 1))
 		return
-	_acc = minf(_acc + delta, 0.25)
+	_slow = maxf(0.0, _slow - delta)
+	pace = 0.24 if _slow > 0.35 else lerpf(1.0, 0.24, _slow / 0.35)
+	_acc = minf(_acc + delta * pace, 0.1)
 	while _acc >= B.TICK:
 		_acc -= B.TICK
 		if _freeze > 0:
@@ -80,6 +111,9 @@ func _process(delta: float) -> void:
 		else:
 			_read_input()
 		engine.tick()
+		if engine.phase != B.Phase.PLAY:
+			break
+	alpha = 1.0 if _freeze > 0 else clampf(_acc / B.TICK, 0.0, 1.0)
 
 
 func _read_input() -> void:
@@ -110,6 +144,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		if not demo_locked and (event is InputEventKey or event is InputEventJoypadButton) and not event.is_action("ui_cancel"):
 			demo = false
 			start(-1, 1)
+		return
+	if engine.phase == B.Phase.CLEAR and not over and end_time > 1.2 and event.is_action("ui_accept"):
+		end_time = 99.0
 		return
 	if over and event.is_action("ui_accept"):
 		start()
