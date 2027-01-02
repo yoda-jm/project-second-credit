@@ -19,6 +19,7 @@ var over := false
 var high := 0
 var _acc := 0.0
 var _bot: TumbleBot
+var last := 0             ## captures: the first round starts with only this many cubes to paint
 var hopped := false      ## the player has made a hop (the how-to card stays up until then)
 var _click := ""
 
@@ -33,6 +34,10 @@ func start(at := 0) -> void:
 func _load(lives: int, score: int) -> void:
 	engine = TumbleEngine.new(level, round, lives, score)
 	_bot = TumbleBot.new()
+	if last > 0:
+		for i in range(last, TumbleEngine.cell_count()):
+			engine.tiles[i] = engine.target()
+		last = 0
 	level_started.emit(engine)
 
 
@@ -53,7 +58,7 @@ func _process(delta: float) -> void:
 			level += 1
 		_load(engine.lives, engine.score)
 		return
-	_acc = minf(_acc + delta, 0.25)
+	_acc = minf(_acc + delta, 0.07)
 	while _acc >= T.TICK:
 		_acc -= T.TICK
 		if demo:

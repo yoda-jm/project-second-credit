@@ -84,8 +84,8 @@ func _draw() -> void:
 		HudKit.banner(self, vp, vp.y * 0.3, "ROUND %d" % (e.round + 1), "LEVEL %d  -  %s" % [e.level + 1, str(theme["name"]).to_upper()],
 			ACCENT, clampf(e.phase_t * 2.0, 0.0, 1.0))
 	elif e.phase == TumbleEngine.Phase.CLEARED:
-		HudKit.banner(self, vp, vp.y * 0.3, "ROUND CLEAR", "BONUS %d" % (1000 + 250 * (e.level * TumbleEngine.ROUNDS + e.round)), tops[2],
-			clampf((3.0 - e.phase_t) * 3.0, 0.0, 1.0))
+		HudKit.banner(self, vp, vp.y * 0.76, "ROUND CLEAR", "BONUS %d" % (1000 + 250 * (e.level * TumbleEngine.ROUNDS + e.round)), tops[2],
+			clampf(minf((TumbleEngine.CLEAR_TIME - e.phase_t) * 3.0, (e.phase_t - 1.0) * 3.0), 0.0, 1.0))
 	elif e.phase == TumbleEngine.Phase.OVER or game.over:
 		HudKit.banner(self, vp, vp.y * 0.42, "GAME OVER", "PRESS ENTER" if not game.demo else "", HudKit.BAD, 1.0)
 	# how to hop: a card that stays up until the first hop, then fades

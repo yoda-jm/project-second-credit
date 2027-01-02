@@ -20,6 +20,7 @@ const HOP := 0.32            ## seconds a hop takes
 const FALL_TIME := 1.4
 const RIDE_TIME := 2.2
 const FREEZE_TIME := 4.0
+const CLEAR_TIME := 4.8      ## the slats spin, then the curtain falls
 const DIRS := {"ur": Vector2i(-1, 0), "ul": Vector2i(-1, -1), "dr": Vector2i(1, 1), "dl": Vector2i(1, 0)}
 ## per level: steps to reach the target, and whether hopping on a finished cube undoes a step
 const RULES := [
@@ -243,7 +244,7 @@ func _paint(c: Vector2i) -> void:
 
 func _clear() -> void:
 	phase = Phase.CLEARED
-	phase_t = 3.0
+	phase_t = CLEAR_TIME
 	var bonus := 1000 + 250 * (level * ROUNDS + round)
 	score += bonus
 	_extra()

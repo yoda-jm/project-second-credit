@@ -1,6 +1,7 @@
 extends Node
 ## Game 22 main scene: the pyramid in 3D, the HUD, sound and the pause menu. "--demo" (user argument) lets the
-## autopilot play, which is what the captures record; any key takes over. "--level=N" starts at a level.
+## autopilot play, which is what the captures record; any key takes over. "--level=N" starts at a level, "--last=N" with
+## only N cubes left to paint.
 
 @onready var game: TumbleGame = $Game
 
@@ -13,6 +14,8 @@ func _ready() -> void:
 	for a in args:
 		if a.begins_with("--level="):
 			at = int(a.substr(8)) - 1
+		if a.begins_with("--last="):
+			game.last = int(a.substr(7))
 	game.start(at)
 	var pause := PauseMenu.new()
 	add_child(pause)
