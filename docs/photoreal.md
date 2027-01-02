@@ -1,7 +1,7 @@
 # The photographic look
 
 Fifteen games are rebuilt this way: Glimmerdeep, Bastion Coast, Brassflow, Crate Keeper, Relic Run, Lantern Links, Tinplate Turbo,
-Whisker Alley, Frostpeak Games, Marble Drift, Nightbite, Slipfloe, Ingot Run, Inkstorm and Four Torches. The rules, levels
+Whisker Alley, Frostpeak Games, Marble Drift, Nightbite, Slipfloe, Ingot Run, Inkstorm, Four Torches and Tumbletop. The rules, levels
 and controls did not change; only what you see did.
 
 ## How it is made
@@ -157,6 +157,10 @@ On the capture scene, `--from=N` saves only the end of a demo, `--jpg=1` writes 
 - Realism must not cost legibility. In play Slipfloe calms its floor, edges its blocks and reddens its crabs (`calm` in `lake.gdshaderinc`), and lets go
   of all that in close-ups; Ingot Run gives its gold a gleam and its bars bright steel.
 - Slow motion that slows fixed ticks stutters: draw what moves between two ticks (`seen()` in `floe_game.gd`).
+- An abstract game can ask "what machine would have played this?": Tumbletop became an automaton, and its rule (a cube changes colour) became
+  something one wants to watch (slats that turn, like an old revolving sign). Find that object first, the rest follows.
+- A material's kind is found by the first name it contains: "velvet_red" wore red gloss paint for an hour. Give such names a line in `names`.
+- A curtain between rounds hides the change of scene, and the time to draw once, behind it, all that will appear later.
 - Fire is a closed shape seen through, not a surface: bright where the eye crosses its middle, nothing at its rim, torn by a cloud that rises
   (`fourtorches/view3d/shaders/flame.gdshader`). The same shader with its rim lit instead makes a ghost.
 - A horde can have real bodies: 6000 to 11,000 triangles each are enough when the cloth is one simple shape with a torn hem.

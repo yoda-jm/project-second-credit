@@ -162,7 +162,10 @@ decisions below are settled unless the owner reopens them.
    patrol; each cavern carries a route the demo plays and a test checks. `--level=N`.
 25. Game 22, **Tumbletop** (Q*bert-like, `godot/games/tumbletop/`): a 28-cube pyramid, four painting rules cycling
    by level (one step, two steps, and both with undo), red/green/purple balls, the serpent lured off cloud-discs,
-   imps undoing colours; the autopilot plans safe paths (Dijkstra) and a test checks it clears each rule. `--level=N`.
+   imps undoing colours; the autopilot plans safe paths (Dijkstra) and a test checks it clears each rule. Photographic look: an old
+   fairground automaton, boxes topped with three-sided slats that turn (`view3d/tumble_slats.gd`, `shaders/slat.gdshader`), a toy theatre
+   (`tumble_theatre.gd`), `tumble_photo.gd`, `tools/blender/tumbletop_automaton.py` (`tumbletop_models.py` is the old look). `--level=N`, `--last=N`
+   leaves N cubes.
 26. Game 23, **Pop Voyage** (Pang-like, `godot/games/popvoyage/`): eight stages in `stages/voyage.pop` (our format:
    balloons, blocks), four balloon sizes, items, the clock; a look-ahead autopilot (a test checks it clears every
    stage); a landmark diorama per stage (`view3d/pop_backdrop.gd`, `tools/blender/popvoyage_backdrops.py`). `--level=N`.
@@ -237,5 +240,5 @@ decisions below are settled unless the owner reopens them.
    The web build (`tools/build-web.sh`, `play/` on the site) downloads the games of `tools/web-games.txt` the same way;
    check new ones with `tools/test-web.sh <id>` before adding them. `--library-preview` fakes a channel for captures.
 42. **Photographic look** ([docs/photoreal.md](docs/photoreal.md)): Glimmerdeep, Bastion Coast, Brassflow, Crate Keeper, Relic Run, Lantern Links,
-   Tinplate Turbo, Whisker Alley, Frostpeak Games, Marble Drift, Nightbite, Slipfloe, Ingot Run, Inkstorm and Four Torches are rebuilt with CC0 scans, baked wear masks and a shared material (`core/art/photo.gd`), with a close-up
+   Tinplate Turbo, Whisker Alley, Frostpeak Games, Marble Drift, Nightbite, Slipfloe, Ingot Run, Inkstorm, Four Torches and Tumbletop are rebuilt with CC0 scans, baked wear masks and a shared material (`core/art/photo.gd`), with a close-up
    camera at the end of a level. Read that page before giving another game the look. Weakest so far: people and plants.

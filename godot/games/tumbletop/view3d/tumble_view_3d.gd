@@ -96,10 +96,7 @@ func _ready() -> void:
 		camera.attributes = _lens
 	add_child(camera)
 	_was = Photo.smooth_view(get_viewport())
-	RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_LOW, true, 0.5, 2, 50, 300)     # 3 ms less
-	tree_exiting.connect(func():
-		Photo.restore_view(get_viewport(), _was)
-		RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_MEDIUM, true, 0.5, 2, 50, 300))
+	tree_exiting.connect(func(): Photo.restore_view(get_viewport(), _was))
 	_set = TumbleTheatre.new()
 	add_child(_set)
 	_slats = TumbleSlats.new()

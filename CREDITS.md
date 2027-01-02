@@ -230,8 +230,9 @@ Second Credit stands on the work of many people. Everything below is free and op
 
 - Inspired by *Q\*bert* (Gottlieb, 1982). None of its code, graphics, sounds or characters are in this repo: Pip, the
   serpent, the imps, the cloud-discs and the toybox score are original.
-- Models by `tools/blender/tumbletop_models.py`; sound effects and music by `tools/audio/tumbletop_sfx.py` and
-  `tumbletop_music.py`; cube, plate and cloud-sea shaders written for the game.
+- Models by `tools/blender/tumbletop_automaton.py`; sound effects and music by `tools/audio/tumbletop_sfx.py` and
+  `tumbletop_music.py`; slat and backcloth shaders written for the game. Wood, brass, steel, velvet and canvas are CC0 scans
+  from Poly Haven and ambientCG, listed in `godot/games/tumbletop/art/textures/README.md`.
 
 ## Game 23 (Pop Voyage, working title)
 

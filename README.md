@@ -50,7 +50,7 @@ Games 1 to 8 are the ladder that built the stack; games 9 onwards follow the cat
 | 19 | Rick Dangerous (1989): **Relic Run** | Flip-screen platforming with traps, pistol and dynamite, demo routes |
 | 20 | Chuckie Egg (1983): **Henhouse Heist** | Ladders, lifts, wandering hens and the goose, a graph-planning autopilot |
 | 21 | Manic Miner (1983): **Deep Breath** | Single-screen caverns, air running out, fixed-arc jumps, conveyors, crumbling floors, a helmet lamp in the dark |
-| 22 | Q*bert (1982): **Tumbletop** | A pyramid of cubes to recolour under four rules, bouncing balls, a chasing serpent, cloud-discs, a sky per level |
+| 22 | Q*bert (1982): **Tumbletop** | An old fairground automaton: a pyramid of boxes to recolour under four rules, bouncing balls, a chasing serpent, discs on wires, a painted backcloth per level |
 | 23 | Pang (1989): **Pop Voyage** | A harpoon wire against bouncing, splitting balloons, blocks and items, eight landmark dioramas from a lighthouse to the aurora |
 | 24 | Blobby Volley (2000): **Jelly Spike** | Jelly-blob beach volleyball, a CPU that reads the ball, two players on one keyboard, a beach from noon to a moonlit luau |
 | 25 | Space Invaders (1978): **Nova Wardens** | The marching fleet (a ripple that quickens), eroding voxel shields, the mothership, a black glass arena over a neon city that reddens as the fleet descends, the last shot in slow motion |
