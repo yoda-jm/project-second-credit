@@ -293,6 +293,11 @@ func _physics(f: Dictionary) -> void:
 			f["t"] -= TICK
 			if f["t"] <= 0.0:
 				f["state"] = S.IDLE  # wriggles free
+	if f["pos"].y > 0.0 and not f["state"] in [S.JUMP, S.THROWN]:  # struck in the air: down he comes
+		f["drop"] = f.get("drop", 0.0) + GRAVITY * TICK
+		f["pos"].y = maxf(0.0, f["pos"].y - f["drop"] * TICK)
+	else:
+		f["drop"] = 0.0
 	# the jump kick lands with the fighter
 	if f["state"] == S.JUMP and f["attack"] == "jump_kick":
 		f["t"] += TICK
@@ -329,7 +334,7 @@ func _hits() -> void:
 				f["hit_done"] = true
 				_damage(o, a[4], f)
 				var dir: float = f["facing"] * (-1.0 if f["attack"] == "elbow" else 1.0)
-				if a[6] or o["hp"] <= 0:
+				if a[6] or o["hp"] <= 0 or o["pos"].y > 0.15:  # a blow in mid-air always knocks down
 					o["vel"] = Vector3(dir * a[5], 0, 0)
 					_knock_down(o)
 				elif o["state"] != S.GRABBED:

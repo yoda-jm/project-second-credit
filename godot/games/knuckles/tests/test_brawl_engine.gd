@@ -160,3 +160,22 @@ func test_two_demo_bots_clear_the_first_stage() -> void:
 		e.tick()
 		n += 1
 	assert_int(e.phase).is_equal(B.Phase.CLEAR)
+
+
+func test_struck_in_the_air_falls_to_the_ground() -> void:
+	var e := BrawlEngine.new(_level(), 1, 1)
+	var p := e.players()[0]
+	var t := _enemy(e, "thug", p["pos"].x + 0.9, p["pos"].z)
+	t["think"] = 99.0
+	t["facing"] = -1
+	e.set_input(0, Vector2.ZERO, false, true)
+	e.tick()
+	_run(e, 0.2)
+	assert_float(p["pos"].y).is_greater(0.5)
+	e._start_attack(t, "kick")
+	t["t"] = 0.13
+	p["pos"].y = 1.0
+	_run(e, 0.1)
+	assert_int(p["state"]).is_equal(B.S.DOWN)
+	_run(e, 0.9)
+	assert_float(p["pos"].y).is_equal(0.0)
