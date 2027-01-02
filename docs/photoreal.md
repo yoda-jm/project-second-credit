@@ -1,7 +1,7 @@
 # The photographic look
 
 Fifteen games are rebuilt this way: Glimmerdeep, Bastion Coast, Brassflow, Crate Keeper, Relic Run, Lantern Links, Tinplate Turbo,
-Whisker Alley, Frostpeak Games, Marble Drift, Nightbite, Slipfloe, Ingot Run and Inkstorm. The rules, levels
+Whisker Alley, Frostpeak Games, Marble Drift, Nightbite, Slipfloe, Ingot Run, Inkstorm and Four Torches. The rules, levels
 and controls did not change; only what you see did.
 
 ## How it is made
@@ -157,3 +157,8 @@ On the capture scene, `--from=N` saves only the end of a demo, `--jpg=1` writes 
 - Realism must not cost legibility. In play Slipfloe calms its floor, edges its blocks and reddens its crabs (`calm` in `lake.gdshaderinc`), and lets go
   of all that in close-ups; Ingot Run gives its gold a gleam and its bars bright steel.
 - Slow motion that slows fixed ticks stutters: draw what moves between two ticks (`seen()` in `floe_game.gd`).
+- Fire is a closed shape seen through, not a surface: bright where the eye crosses its middle, nothing at its rim, torn by a cloud that rises
+  (`fourtorches/view3d/shaders/flame.gdshader`). The same shader with its rim lit instead makes a ghost.
+- A horde can have real bodies: 6000 to 11,000 triangles each are enough when the cloth is one simple shape with a torn hem.
+- From above, low walls and a steep camera come before any detail: people half hidden behind a parapet look like a fault.
+- A freeze in a demo may be the CPU players all planning in the same tick: give each its turn, and cap the time a slow picture may owe the rules.

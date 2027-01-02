@@ -71,7 +71,7 @@ static func photo() -> Photo:
 
 
 ## Dresses a model; what glows keeps its colour instead of burning white.
-static func dress(root: Node) -> Node:
+static func dress(root: Node, _name := "", _tint := Color(0, 0, 0, 0)) -> Node:
 	photo()
 	for n in root.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D

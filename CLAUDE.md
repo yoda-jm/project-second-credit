@@ -219,7 +219,9 @@ decisions below are settled unless the owner reopens them.
    shieldmaiden, mage, ranger; any seat the CPU, F2-F4), five authored crypts in `levels/crypts.torch` (our format, legend
    in the file) then generated dungeons; hordes from generators, monsters and generators ranked 1-3 (a hit takes a rank
    off), doors and keys, crumbling walls, a skip exit, health draining, food (shots smash it), potions; CPU heroes
-   follow the players (the screen sits on them, `anchor()`), plan on distance maps (`demo/torch_bot.gd`).
+   follow the players (the screen sits on them, `anchor()`), plan on distance maps (`demo/torch_bot.gd`). Photographic look: halls laid stone by
+   stone on a thread (`view3d/torch_stone.gd`), `torch_photo.gd`, fire and mist in `shaders/flame.gdshader`, people and monsters on MakeHuman bodies
+   (`tools/blender/fourtorches_{heroes,monsters,stone}.py`, need `MH_SRC`); a level ends on the stairs (`--exit` starts there).
    `--players=N`, `--humans=N`, `--level=N`.
 39. Checks: `godot/tools/leak/leak_probe.tscn` runs a game's demo headless and prints node, object, resource and
    static-memory counts (`--scene=... --frames=N --every=N`); a Label3D whose font size changes each frame leaks a
@@ -235,5 +237,5 @@ decisions below are settled unless the owner reopens them.
    The web build (`tools/build-web.sh`, `play/` on the site) downloads the games of `tools/web-games.txt` the same way;
    check new ones with `tools/test-web.sh <id>` before adding them. `--library-preview` fakes a channel for captures.
 42. **Photographic look** ([docs/photoreal.md](docs/photoreal.md)): Glimmerdeep, Bastion Coast, Brassflow, Crate Keeper, Relic Run, Lantern Links,
-   Tinplate Turbo, Whisker Alley, Frostpeak Games, Marble Drift, Nightbite, Slipfloe, Ingot Run and Inkstorm are rebuilt with CC0 scans, baked wear masks and a shared material (`core/art/photo.gd`), with a close-up
+   Tinplate Turbo, Whisker Alley, Frostpeak Games, Marble Drift, Nightbite, Slipfloe, Ingot Run, Inkstorm and Four Torches are rebuilt with CC0 scans, baked wear masks and a shared material (`core/art/photo.gd`), with a close-up
    camera at the end of a level. Read that page before giving another game the look. Weakest so far: people and plants.

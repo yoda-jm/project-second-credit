@@ -483,6 +483,7 @@ const GAMES: Array[Dictionary] = [
 		"scene": "res://games/fourtorches/scenes/fourtorches_game.tscn",
 		"card": "res://core/ui/cards/fourtorches.png",
 		"accent": Color(1.0, 0.6, 0.25),
+		"dress": "res://games/fourtorches/view3d/torch_photo.gd",
 		"props": [["res://games/fourtorches/art/models/knight.glb", "model", 0.5],
 			["res://games/fourtorches/art/models/ghost.glb", "model", 0.4],
 			["res://games/fourtorches/art/models/chest.glb", "model", 0.35]],
